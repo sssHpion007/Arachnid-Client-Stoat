@@ -117,7 +117,6 @@
     "pluginActions": "Spraudņu darbības",
     "openPlugins": "Spraudņu mape",
     "catalog": "Spraudņu katalogs",
-    "catalogIntro": "Spraudņi no Arachnid Client repozitorija. Lejupielādēts spraudnis ir izslēgts — ieslēdziet to spraudņu sarakstā.",
     "catalogLoading": "Ielādē katalogu…",
     "catalogEmpty": "Katalogā vēl nav spraudņu.",
     "catalogFailed": "Katalogs netika ielādēts: {0}",

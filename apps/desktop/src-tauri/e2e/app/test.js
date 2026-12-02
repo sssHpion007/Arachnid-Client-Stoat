@@ -1670,6 +1670,7 @@ ${sidebarGroup("", [
         tileHeights,
         columns: catalogDialog ? getComputedStyle(catalogDialog.querySelector(".arachnid-catalog-grid") ?? catalogDialog).gridTemplateColumns : null,
         meta: translatorTile?.querySelector(".arachnid-tile-meta")?.textContent ?? null,
+        intro: catalogDialog?.querySelector(".arachnid-catalog > .arachnid-label")?.textContent ?? null,
         error: catalogDialog?.querySelector(".arachnid-catalog-status[data-error]")?.textContent ?? null,
       };
       await check(
@@ -1680,6 +1681,7 @@ ${sidebarGroup("", [
           tileHeights[0] === 236 &&
           String(catalogUi.columns).trim().split(/\s+/).length >= 2 &&
           /translator$/.test(catalogUi.meta ?? "") &&
+          catalogUi.intro === null &&
           !catalogUi.error,
         catalogUi,
       );

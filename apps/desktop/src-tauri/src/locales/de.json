@@ -117,7 +117,6 @@
     "pluginActions": "Plugin-Aktionen",
     "openPlugins": "Plugin-Ordner",
     "catalog": "Plugin-Katalog",
-    "catalogIntro": "Plugins aus dem Arachnid-Client-Repository. Ein heruntergeladenes Plugin ist aus — schalte es in der Plugin-Liste ein.",
     "catalogLoading": "Katalog wird geladen…",
     "catalogEmpty": "Im Katalog gibt es noch keine Plugins.",
     "catalogFailed": "Der Katalog wurde nicht geladen: {0}",

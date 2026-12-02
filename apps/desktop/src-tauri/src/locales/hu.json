@@ -117,7 +117,6 @@
     "pluginActions": "Plugin-műveletek",
     "openPlugins": "Pluginok mappája",
     "catalog": "Bővítménykatalógus",
-    "catalogIntro": "Bővítmények az Arachnid Client tárolójából. A letöltött bővítmény ki van kapcsolva — kapcsold be a bővítménylistában.",
     "catalogLoading": "Katalógus betöltése…",
     "catalogEmpty": "A katalógusban még nincsenek bővítmények.",
     "catalogFailed": "A katalógus nem töltődött be: {0}",

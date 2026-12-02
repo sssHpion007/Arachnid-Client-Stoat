@@ -117,7 +117,6 @@
     "pluginActions": "Pluginåtgärder",
     "openPlugins": "Pluginmapp",
     "catalog": "Tilläggskatalog",
-    "catalogIntro": "Tillägg från Arachnid Clients kodförråd. Ett nedladdat tillägg är avstängt — slå på det i tilläggslistan.",
     "catalogLoading": "Läser in katalogen…",
     "catalogEmpty": "Katalogen har inga tillägg ännu.",
     "catalogFailed": "Katalogen lästes inte in: {0}",

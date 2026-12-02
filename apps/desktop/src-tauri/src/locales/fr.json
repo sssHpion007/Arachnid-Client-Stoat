@@ -117,7 +117,6 @@
     "pluginActions": "Actions des plugins",
     "openPlugins": "Dossier des plugins",
     "catalog": "Catalogue de plugins",
-    "catalogIntro": "Plugins du dépôt Arachnid Client. Un plugin téléchargé est désactivé — activez-le dans la liste des plugins.",
     "catalogLoading": "Chargement du catalogue…",
     "catalogEmpty": "Le catalogue ne contient encore aucun plugin.",
     "catalogFailed": "Le catalogue ne s’est pas chargé : {0}",

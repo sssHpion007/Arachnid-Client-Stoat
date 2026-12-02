@@ -2385,7 +2385,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       } else {
         content = null;
       }
-      setChildren(body, h("span", { class: "arachnid-label" }, text.catalogIntro), statusLine(), content);
+      setChildren(body, statusLine(), content);
     }
 
     const view = { body, render, load, progress: onProgress };

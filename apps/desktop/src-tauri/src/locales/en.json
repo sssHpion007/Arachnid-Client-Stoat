@@ -117,7 +117,6 @@
     "pluginActions": "Plugin Actions",
     "openPlugins": "Plugins Folder",
     "catalog": "Plugin Catalog",
-    "catalogIntro": "Plugins from the Arachnid Client repository. A downloaded plugin is off — turn it on in the plugin list.",
     "catalogLoading": "Loading the catalog…",
     "catalogEmpty": "There are no plugins in the catalog yet.",
     "catalogFailed": "The catalog did not load: {0}",
