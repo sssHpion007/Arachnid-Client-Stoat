@@ -127,7 +127,7 @@
     "retry": "Försök igen",
     "install": "Ladda ned",
     "update": "Uppdatera till {0}",
-    "reinstall": "Ladda ned igen",
+    "reinstall": "Installera om",
     "removePlugin": "Ta bort",
     "removeTitle": "Ta bort ”{0}”?",
     "removeIntro": "Tillägget tas bort tillsammans med sina inställningar och data.",

@@ -127,7 +127,7 @@
     "retry": "Mēģināt vēlreiz",
     "install": "Lejupielādēt",
     "update": "Atjaunināt uz {0}",
-    "reinstall": "Lejupielādēt vēlreiz",
+    "reinstall": "Pārinstalēt",
     "removePlugin": "Noņemt",
     "removeTitle": "Noņemt “{0}”?",
     "removeIntro": "Spraudnis tiks noņemts kopā ar tā iestatījumiem un datiem.",

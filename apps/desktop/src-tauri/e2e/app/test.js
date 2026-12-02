@@ -2347,7 +2347,6 @@ ${sidebarGroup("", [
       );
       folderDialog?.querySelector(".arachnid-dialog-actions > :last-child")?.click();
       await invoke("extensions_reset_plugin", { file: FOLDER });
-      settingsPage.remove();
 
       // каталог плагинов: translator из папки plugins/ репозитория скачивается,
       // отмечается установленным и удаляется вместе с настройками
@@ -2375,6 +2374,37 @@ ${sidebarGroup("", [
         catalogState.disabled = (await pluginInfo("translator"))?.enabled === false;
         const again = await invoke("extensions_install_plugin", { id: "translator", language: "ru" });
         catalogState.reinstalled = again.find((plugin) => plugin.id === "translator")?.installed;
+
+        // У установленного плагина повторная установка должна быть подписана,
+        // а не оставаться одним значком скачивания.
+        const pluginHeader = settingsPage.querySelector("[data-arachnid-panel] > .arachnid-page-header");
+        pluginHeader?.querySelector(".arachnid-button")?.click();
+        const installedTile = await waitFor(
+          () =>
+            [...document.querySelectorAll("[data-arachnid-catalog-plugin]")].find(
+              (tile) => tile.dataset.arachnidCatalogPlugin === "translator" && tile.hasAttribute("data-installed"),
+            ),
+          5000,
+          50,
+        );
+        const reinstallText = window.__arachnidI18n.text("settings").reinstall;
+        const reinstallButton = [...(installedTile?.querySelectorAll(".arachnid-tile-actions > .arachnid-button") ?? [])].find(
+          (button) => button.textContent.trim() === reinstallText,
+        );
+        const downloadIcon = [...(installedTile?.querySelectorAll(".arachnid-tile-actions .arachnid-icon-button") ?? [])].some(
+          (button) => button.getAttribute("aria-label") === reinstallText,
+        );
+        catalogState.reinstallLabel = reinstallButton?.textContent.trim() ?? null;
+        catalogState.reinstallNamed = Boolean(reinstallButton && !downloadIcon);
+        await check(
+          "каталог плагинов: у установленного плагина повторная установка подписана",
+          catalogState.reinstallNamed,
+          { installedTile: Boolean(installedTile), label: catalogState.reinstallLabel, downloadIcon },
+        );
+        document.querySelector("[data-arachnid-catalog] .arachnid-dialog-actions > :last-child")?.click();
+        await waitFor(() => !document.querySelector("[data-arachnid-catalog]"), 3000, 50);
+        settingsPage.remove();
+
         await invoke("extensions_remove_plugin", { file: "translator" });
         const removed = await invoke("extensions_catalog", { language: "ru", refresh: false });
         catalogState.removed = removed.find((plugin) => plugin.id === "translator")?.installed === false;

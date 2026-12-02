@@ -2276,7 +2276,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         actions = [
           plugin.update
             ? button(text.update(plugin.version), () => install(plugin), "filled")
-            : iconButton("download", text.reinstall, () => install(plugin)),
+            : button(text.reinstall, () => install(plugin), "text"),
           iconButton("delete", text.removePlugin, () => confirmRemove(plugin.id, name, () => load())),
         ];
       }

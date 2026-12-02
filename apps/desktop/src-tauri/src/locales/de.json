@@ -127,7 +127,7 @@
     "retry": "Erneut versuchen",
     "install": "Herunterladen",
     "update": "Auf {0} aktualisieren",
-    "reinstall": "Erneut herunterladen",
+    "reinstall": "Neu installieren",
     "removePlugin": "Entfernen",
     "removeTitle": "„{0}“ entfernen?",
     "removeIntro": "Das Plugin wird samt seinen Einstellungen und Daten entfernt.",

@@ -127,7 +127,7 @@
     "retry": "Proovi uuesti",
     "install": "Laadi alla",
     "update": "Uuenda versioonile {0}",
-    "reinstall": "Laadi uuesti alla",
+    "reinstall": "Installi uuesti",
     "removePlugin": "Eemalda",
     "removeTitle": "Kas eemaldada „{0}“?",
     "removeIntro": "Plugin eemaldatakse koos selle seadete ja andmetega.",

@@ -127,7 +127,7 @@
     "retry": "Újra",
     "install": "Letöltés",
     "update": "Frissítés erre: {0}",
-    "reinstall": "Újbóli letöltés",
+    "reinstall": "Telepítés újra",
     "removePlugin": "Eltávolítás",
     "removeTitle": "Eltávolítod: „{0}”?",
     "removeIntro": "A bővítmény a beállításaival és adataival együtt törlődik.",
