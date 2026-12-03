@@ -1924,6 +1924,25 @@ ${sidebarGroup("", [
       document.head.append(newMessagesStyle);
       const newMessagesPill = document.createElement("div");
       newMessagesPill.dataset.e2eNewMessages = "";
+      const newMessagesRipple = document.createElement("md-ripple");
+      const newMessagesText = document.createElement("span");
+      newMessagesText.textContent = "New messages";
+      const newMessagesJump = document.createElement("span");
+      newMessagesJump.textContent = "Jump to the beginning";
+      const newMessagesCancel = document.createElement("div");
+      const newMessagesClose = document.createElement("span");
+      newMessagesClose.className = "material-symbols-outlined";
+      newMessagesClose.textContent = "close";
+      newMessagesCancel.append(newMessagesClose);
+      newMessagesPill.append(newMessagesRipple, newMessagesText, newMessagesJump, newMessagesCancel);
+      let newMessagesJumps = 0;
+      let newMessagesDismissals = 0;
+      newMessagesPill.addEventListener("click", () => newMessagesJumps++);
+      newMessagesCancel.addEventListener("click", (event) => {
+        event.stopPropagation();
+        newMessagesDismissals++;
+        newMessagesPill.remove();
+      });
       newMessagesSlot.append(newMessagesPill);
       newMessagesAnchor.append(newMessagesSlot);
       const chatList = document.createElement("div");
@@ -1993,6 +2012,17 @@ ${sidebarGroup("", [
           barState.returned &&
           barState.closed,
         barState,
+        { measured: true },
+      );
+
+      newMessagesPill.click();
+      const newMessagesDismissed = Boolean(
+        await waitFor(() => !newMessagesPill.isConnected && newMessagesDismissals === 1, 1000, 50),
+      );
+      await check(
+        "плашка «Новые сообщения»: переход по ней закрывает плашку",
+        newMessagesJumps === 1 && newMessagesDismissed,
+        { jumps: newMessagesJumps, dismissals: newMessagesDismissals, removed: !newMessagesPill.isConnected },
         { measured: true },
       );
 

@@ -138,11 +138,11 @@
 // (шестерёнка в его строке): `interface` — реакции, значки ролей, заголовки
 // групп участников, подсветка кнопок при наведении (см. «подсветка при
 // наведении» ниже), меню браузера там, где у for-web нет своего (см. «меню
-// браузера»), и дата присоединения в профиле (см. «дата присоединения»),
-// `emoji_picker` — окно эмодзи. Они действуют сразу:
-// стили и значки ролей меняются на месте, пункт «Скачать изображение» в меню
-// сообщения появляется и пропадает сразу, окно эмодзи меняется со следующего
-// открытия.
+// браузера»), дата присоединения в профиле (см. «дата присоединения»),
+// закрытие плашки «Новые сообщения» после перехода по ней, `emoji_picker` —
+// окно эмодзи. Они действуют сразу: стили и значки ролей меняются на месте,
+// пункт «Скачать изображение» в меню сообщения появляется и пропадает сразу,
+// окно эмодзи меняется со следующего открытия.
 // Работает только там, где bridge.js создал window.__arachnidDesktop
 // (страница веб-клиента из config.toml).
 (() => {
@@ -2181,6 +2181,29 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     event.preventDefault();
   }
 
+  /** NewMessages прыгает к последнему прочитанному, но не вызывает dismiss. */
+  function onNewMessagesClick(event) {
+    if (!(event.target instanceof Element)) return;
+    const main = event.target.closest(".app_body main");
+    if (!main) return;
+
+    // for-web: FloatingIndicator > md-ripple, текст, подпись и CancelIcon.
+    // Для закрытия используем штатный обработчик крестика: он очищает lastId.
+    for (let indicator = event.target; indicator && indicator !== main; indicator = indicator.parentElement) {
+      if (indicator.firstElementChild?.localName !== "md-ripple") continue;
+      const cancel = indicator.lastElementChild;
+      const icon = cancel?.querySelector(".material-symbols-outlined");
+      if (icon?.textContent.trim() !== "close") continue;
+      if (cancel.contains(event.target)) return;
+
+      // Сначала пусть обработчик плашки выполнит переход, затем очищаем её.
+      queueMicrotask(() => {
+        if (cancel.isConnected) cancel.click();
+      });
+      return;
+    }
+  }
+
   const INTERFACE_STYLE_ID = "arachnid-interface-style";
   let interfaceOn = false;
 
@@ -2195,12 +2218,14 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       watchRoleIcons();
       watchProfiles();
       addEventListener("contextmenu", onBrowserMenu);
+      document.addEventListener("click", onNewMessagesClick);
     } else {
       document.getElementById(INTERFACE_STYLE_ID)?.remove();
       unwatchRoleIcons();
       unwatchImages();
       unwatchProfiles();
       removeEventListener("contextmenu", onBrowserMenu);
+      document.removeEventListener("click", onNewMessagesClick);
     }
     applyRipple();
   }
