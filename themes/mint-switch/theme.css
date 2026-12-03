@@ -82,9 +82,9 @@ mdui-checkbox:focus-visible::part(control) {
   isolation: isolate;
   box-sizing: border-box;
   width: 100%;
-  height: 64px !important;
-  min-height: 64px !important;
-  max-height: 64px !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
   padding: 5px !important;
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -93,7 +93,7 @@ mdui-checkbox:focus-visible::part(control) {
   gap: 0 !important;
   direction: ltr;
   overflow: hidden;
-  border-radius: var(--borderRadius-full, 9999px);
+  border-radius: 18px;
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
 }
 
@@ -104,7 +104,7 @@ mdui-checkbox:focus-visible::part(control) {
   inset-block: 5px;
   inset-inline-start: 5px;
   width: calc((100% - 10px) / 3);
-  border-radius: var(--borderRadius-full, 9999px);
+  border-radius: 14px;
   background: var(--md-sys-color-primary);
   pointer-events: none;
   transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
@@ -116,9 +116,9 @@ mdui-checkbox:focus-visible::part(control) {
   z-index: 1;
   box-sizing: border-box;
   min-width: 0;
-  height: 54px !important;
-  min-height: 0 !important;
-  max-height: 54px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
   margin: 0 !important;
   padding: 0 8px !important;
   display: inline-flex !important;
@@ -126,7 +126,7 @@ mdui-checkbox:focus-visible::part(control) {
   justify-content: center;
   gap: 7px;
   border: 0 !important;
-  border-radius: var(--borderRadius-full, 9999px) !important;
+  border-radius: 14px !important;
   background: transparent !important;
   color: var(--md-sys-color-on-surface-variant) !important;
   fill: currentColor;
@@ -177,8 +177,15 @@ mdui-checkbox:focus-visible::part(control) {
   transform: translateX(100%);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:hover:not(.eOBqVF.cjWqMF.dArcBN) {
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
   color: var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
+  color: var(--md-sys-color-on-primary) !important;
 }
 
 .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:focus-visible {
