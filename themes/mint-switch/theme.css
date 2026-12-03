@@ -1,4 +1,4 @@
-/* Rounded-square switches: keep the switch order and colors in this theme only. */
+/* Rounded-square switches: order and state colors belong to this theme only. */
 mdui-checkbox::part(control) {
   box-sizing: border-box;
   width: 55px;
@@ -8,12 +8,20 @@ mdui-checkbox::part(control) {
   overflow: hidden;
   border-radius: 14px;
   background-color: var(
+    --md-sys-color-surface-container-highest,
+    var(--md-sys-color-surface, var(--mdui-color-surface, currentColor))
+  );
+  transition: background-color 180ms ease;
+}
+
+mdui-checkbox[checked]::part(control) {
+  background-color: var(
     --md-sys-color-on-primary-container,
     var(--md-sys-color-on-surface, var(--mdui-color-on-primary, currentColor))
   );
 }
 
-/* The checked icon is the moving thumb; retain the contrasting container color. */
+/* The checked icon is the moving thumb. Unchecked stays neutral; checked uses the accent container. */
 mdui-checkbox:not([checked])::part(checked-icon),
 mdui-checkbox[checked]::part(checked-icon) {
   top: 8px;
@@ -22,8 +30,8 @@ mdui-checkbox[checked]::part(checked-icon) {
   margin: 0;
   border-radius: 6px;
   background-color: var(
-    --md-sys-color-primary-container,
-    var(--md-sys-color-surface-container-highest, var(--mdui-color-primary, currentColor))
+    --md-sys-color-outline,
+    var(--md-sys-color-on-surface-variant, var(--mdui-color-outline, currentColor))
   );
   color: transparent !important;
   font-size: 0 !important;
@@ -41,6 +49,10 @@ mdui-checkbox:not([checked])::part(checked-icon) {
 
 mdui-checkbox[checked]::part(checked-icon) {
   left: 26px;
+  background-color: var(
+    --md-sys-color-primary-container,
+    var(--md-sys-color-surface-container-highest, var(--mdui-color-primary, currentColor))
+  );
 }
 
 mdui-checkbox::part(unchecked-icon),
@@ -70,10 +82,13 @@ mdui-checkbox:focus-visible::part(control) {
   isolation: isolate;
   box-sizing: border-box;
   width: 100%;
-  min-height: 56px;
-  padding: 5px;
+  height: 64px !important;
+  min-height: 64px !important;
+  max-height: 64px !important;
+  padding: 5px !important;
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   gap: 0 !important;
   direction: ltr;
@@ -101,7 +116,10 @@ mdui-checkbox:focus-visible::part(control) {
   z-index: 1;
   box-sizing: border-box;
   min-width: 0;
-  min-height: 46px;
+  height: 54px !important;
+  min-height: 0 !important;
+  max-height: 54px !important;
+  margin: 0 !important;
   padding: 0 8px !important;
   display: inline-flex !important;
   align-items: center;
