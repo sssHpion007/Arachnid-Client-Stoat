@@ -244,6 +244,38 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-collapse-list mdui-radio { pointer-events: none; }
 .arachnid-radio { width: 20px; height: 20px; margin: 10px; accent-color: currentColor; pointer-events: none; }
 .arachnid-buttons { display: flex; flex-wrap: wrap; gap: var(--gap-sm, 8px); }
+.arachnid-theme-mode-setting { display: flex; flex-direction: column; gap: 8px; }
+.arachnid-theme-mode {
+  position: relative; isolation: isolate; box-sizing: border-box; width: 100%; min-height: 56px;
+  padding: 5px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch;
+  direction: ltr; overflow: hidden; border-radius: var(--borderRadius-full, 9999px);
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+}
+.arachnid-theme-mode::before {
+  content: ""; position: absolute; z-index: 0; inset-block: 5px; inset-inline-start: 5px;
+  width: calc((100% - 10px) / 3); border-radius: var(--borderRadius-full, 9999px);
+  background: var(--md-sys-color-primary); pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+.arachnid-theme-mode[data-mode="system"]::before { transform: translateX(100%); }
+.arachnid-theme-mode[data-mode="light"]::before { transform: translateX(200%); }
+.arachnid-theme-mode-button {
+  position: relative; z-index: 1; box-sizing: border-box; min-width: 0; min-height: 46px; padding: 0 10px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: var(--borderRadius-full, 9999px); background: transparent;
+  color: var(--md-sys-color-on-surface-variant); font: inherit; font-size: 14px; font-weight: 550;
+  white-space: nowrap; cursor: pointer; transition: color 180ms ease;
+}
+.arachnid-theme-mode-button[aria-pressed="true"] { color: var(--md-sys-color-on-primary); }
+.arachnid-theme-mode-button:not([aria-pressed="true"]):hover { color: var(--md-sys-color-on-surface); }
+.arachnid-theme-mode-button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+.arachnid-theme-mode-button .arachnid-icon { font-size: 18px; flex-shrink: 0; }
+@media (max-width: 520px) {
+  .arachnid-theme-mode-button { gap: 4px; padding-inline: 4px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arachnid-theme-mode::before, .arachnid-theme-mode-button { transition: none; }
+}
 .arachnid-button {
   height: 40px; padding: 0 24px; border: none; flex-shrink: 0;
   display: inline-flex; align-items: center; gap: 8px;
@@ -1654,8 +1686,359 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   // ───────────────────────────── «Внешний вид» ─────────────────────────────
-  /** Обработанная страница: { root, picker, colours, block, title, label, actions } */
+  /** Обработанная страница: { root, picker, modeSelector, colours, block, title, label, actions } */
   let appearance = null;
+
+  const THEME_MODE_KEY = "arachnid:appearance:color-mode";
+  const THEME_MODE_KIND_KEY = "arachnid:appearance:color-mode-kind";
+  const THEME_MODE_BUTTONS = [
+    { mode: "dark", label: "themeModeDark", icon: "dark_mode" },
+    { mode: "system", label: "themeModeSystem", icon: "computer" },
+    { mode: "light", label: "themeModeLight", icon: "light_mode" },
+  ];
+  const NATIVE_MODE_BUTTONS = "button, [role=button], [role=radio], mdui-button";
+  let activeColorModeSource = null;
+  let systemColorScheme = null;
+
+  function savedColorMode() {
+    try {
+      const mode = localStorage.getItem(THEME_MODE_KEY);
+      return ["dark", "system", "light"].includes(mode) ? mode : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveColorMode(mode, kind) {
+    try {
+      if (kind === "fallback") {
+        localStorage.setItem(THEME_MODE_KEY, mode);
+        localStorage.setItem(THEME_MODE_KIND_KEY, kind);
+      } else {
+        localStorage.removeItem(THEME_MODE_KEY);
+        localStorage.removeItem(THEME_MODE_KIND_KEY);
+      }
+    } catch {
+      // The native selector still works if storage is unavailable.
+    }
+  }
+
+  function savedColorModeKind() {
+    try {
+      return localStorage.getItem(THEME_MODE_KIND_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  function colorModeFromLabel(element) {
+    const label = `${element.getAttribute("aria-label") ?? ""} ${element.getAttribute("title") ?? ""} ${element.textContent ?? ""}`
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/ё/g, "е");
+    if (/amoled/.test(label)) return "amoled";
+    if (/system|систем|automatic|авто/.test(label)) return "system";
+    if (/dark|night|темн/.test(label)) return "dark";
+    if (/light|светл/.test(label)) return "light";
+    return null;
+  }
+
+  /** Найти кнопки цветовой схемы Stoat и скрыть их дубликат в исходном блоке */
+  function findNativeColorMode(colours) {
+    if (!colours) return null;
+    const controls = [...colours.querySelectorAll(NATIVE_MODE_BUTTONS)];
+    const modes = {};
+    for (const control of controls) {
+      const mode = colorModeFromLabel(control);
+      if (mode && !modes[mode]) modes[mode] = control;
+    }
+
+    // Если текст кнопок неизвестен, используем стабильный порядок группы
+    // AppearanceMenu: Light, Dark, System; в старой разметке — Dark, AMOLED, Light.
+    const rows = new Map();
+    for (const control of controls) {
+      if (!control.parentElement) continue;
+      const row = rows.get(control.parentElement) ?? [];
+      row.push(control);
+      rows.set(control.parentElement, row);
+    }
+    const modeRow = [...rows.entries()].find(
+      ([parent, row]) => row.length === 3 && parent.querySelectorAll(NATIVE_MODE_BUTTONS).length === 3,
+    );
+    if (modeRow) {
+      const [, row] = modeRow;
+      const amoledIndex = row.findIndex((control) => colorModeFromLabel(control) === "amoled");
+      if (amoledIndex >= 0) {
+        modes.dark ??= row[0];
+        modes.amoled ??= row[amoledIndex];
+        modes.light ??= row[2];
+      } else {
+        modes.light ??= row[0];
+        modes.dark ??= row[1];
+        modes.system ??= row[2];
+      }
+    }
+    if (!modes.dark || !modes.light) return null;
+
+    const modeControls = [...new Set([modes.dark, modes.system, modes.light, modes.amoled].filter(Boolean))];
+    modes.controls = modeControls;
+    const row = modeControls[0]?.parentElement;
+    const siblings = row ? [...row.querySelectorAll(NATIVE_MODE_BUTTONS)] : [];
+    if (row && modeControls.every((control) => control.parentElement === row) && siblings.length === modeControls.length) {
+      row.dataset.arachnidHidden = "";
+      modes.row = row;
+    } else {
+      for (const control of modeControls) control.dataset.arachnidHidden = "";
+      modes.row = null;
+    }
+    return modes;
+  }
+
+  function nativeColorMode(source) {
+    if (!source) return null;
+    const entries = ["dark", "system", "light", "amoled"]
+      .map((mode) => [mode, source[mode]])
+      .filter(([, control]) => control);
+    for (const [mode, control] of entries) {
+      for (const attribute of ["aria-pressed", "aria-selected", "aria-checked", "data-active", "data-selected", "data-state"]) {
+        const value = control.getAttribute(attribute)?.toLowerCase();
+        if (["true", "active", "selected", "checked", "on"].includes(value)) return mode;
+        if (!value && !attribute.startsWith("aria-") && attribute !== "data-state" && control.hasAttribute(attribute)) return mode;
+      }
+      if (control.hasAttribute("selected") || control.hasAttribute("checked")) return mode;
+    }
+
+    const backgrounds = new Map();
+    for (const [mode, control] of entries) {
+      const background = getComputedStyle(control).backgroundColor;
+      if (!background || background === "transparent" || background === "rgba(0, 0, 0, 0)") continue;
+      const list = backgrounds.get(background) ?? [];
+      list.push(mode);
+      backgrounds.set(background, list);
+    }
+    const unique = [...backgrounds.values()].filter((modes) => modes.length === 1);
+    if (unique.length === 1) return unique[0][0];
+    return null;
+  }
+
+  function prefersDarkColorScheme() {
+    try {
+      return window.matchMedia("(prefers-color-scheme: dark)").matches;
+    } catch {
+      return false;
+    }
+  }
+
+  function openForWebDatabase() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) return resolve(null);
+      let request;
+      try {
+        request = indexedDB.open("localforage");
+      } catch {
+        return resolve(null);
+      }
+      request.onupgradeneeded = () => {
+        // Do not create the database if for-web has not opened it yet.
+        try {
+          request.transaction?.abort();
+        } catch {
+          // Already aborted.
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
+    });
+  }
+
+  function readForWebValue(db, storeName, key) {
+    return new Promise((resolve) => {
+      if (!db.objectStoreNames.contains(storeName)) return resolve(null);
+      try {
+        const request = db.transaction(storeName, "readonly").objectStore(storeName).get(key);
+        request.onsuccess = () => resolve(request.result ?? null);
+        request.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  async function forWebThemeStore(db) {
+    const stores = [...db.objectStoreNames];
+    if (stores.includes("global")) {
+      const auth = await readForWebValue(db, "global", "auth");
+      const userId = auth?.session?.userId ?? auth?.session?.user_id ?? auth?.userId;
+      if (userId && stores.includes(`@${userId}`)) return `@${userId}`;
+    }
+    const accountStores = stores.filter((name) => /^@[0-9A-Za-z]+$/.test(name));
+    if (accountStores.length === 1) return accountStores[0];
+    if (stores.includes("keyvaluepairs")) return "keyvaluepairs";
+    return null;
+  }
+
+  async function readForWebThemeMode() {
+    const db = await openForWebDatabase();
+    if (!db) return null;
+    try {
+      const store = await forWebThemeStore(db);
+      const theme = store && await readForWebValue(db, store, "theme");
+      return typeof theme?.mode === "string" ? theme.mode : null;
+    } finally {
+      db.close();
+    }
+  }
+
+  async function writeForWebThemeMode(mode) {
+    const db = await openForWebDatabase();
+    if (!db) return false;
+    const store = await forWebThemeStore(db);
+    if (!store) {
+      db.close();
+      return false;
+    }
+    return new Promise((resolve) => {
+      let changed = false;
+      try {
+        const transaction = db.transaction(store, "readwrite");
+        const objectStore = transaction.objectStore(store);
+        const request = objectStore.get("theme");
+        request.onsuccess = () => {
+          const current = request.result && typeof request.result === "object" ? request.result : {};
+          if (current.mode === mode) return;
+          objectStore.put({ ...current, mode }, "theme");
+          changed = true;
+        };
+        transaction.oncomplete = () => {
+          db.close();
+          resolve(changed);
+        };
+        transaction.onerror = transaction.onabort = () => {
+          db.close();
+          resolve(false);
+        };
+      } catch {
+        db.close();
+        resolve(false);
+      }
+    });
+  }
+
+  function updateSystemColorMode() {
+    if (savedColorMode() !== "system" || savedColorModeKind() !== "fallback") return;
+    const mode = prefersDarkColorScheme() ? "dark" : "light";
+    const source = activeColorModeSource;
+    if (source?.[mode]?.isConnected) {
+      if (nativeColorMode(source) !== mode) source[mode].click();
+      return;
+    }
+    // Old for-web builds without a System button can still follow the OS:
+    // update their persisted mode and reload only when the settings controls are gone.
+    void writeForWebThemeMode(mode).then((changed) => {
+      if (changed && document.visibilityState !== "hidden") window.location.reload();
+    });
+  }
+
+  function listenForSystemColorMode() {
+    if (systemColorScheme || !window.matchMedia) return;
+    systemColorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+    systemColorScheme.addEventListener("change", updateSystemColorMode);
+  }
+
+  /** Создать сегментный переключатель цветовой схемы и связать его с for-web */
+  function createThemeModeSelector(colours) {
+    const source = findNativeColorMode(colours);
+    if (!source) return null;
+    activeColorModeSource = source;
+
+    const stored = savedColorMode();
+    const detected = nativeColorMode(source);
+    let current = stored ?? detected ?? (source.system ? "system" : prefersDarkColorScheme() ? "dark" : "light");
+    if (current === "amoled") current = "dark";
+    if (!["dark", "system", "light"].includes(current)) current = "system";
+
+    const group = h("div", { class: "arachnid-theme-mode", role: "group", "aria-label": text.themeColorMode, dataset: { mode: current } });
+    const buttons = new Map();
+    const updateVisual = (mode) => {
+      group.dataset.mode = mode;
+      for (const [value, button] of buttons) button.setAttribute("aria-pressed", String(value === mode));
+    };
+
+    const setMode = (mode) => {
+      if (!["dark", "system", "light"].includes(mode)) return;
+      const liveSource = findNativeColorMode(colours) ?? source;
+      activeColorModeSource = liveSource;
+      updateVisual(mode);
+      if (mode === "system" && !liveSource.system) {
+        saveColorMode(mode, "fallback");
+        listenForSystemColorMode();
+        liveSource[prefersDarkColorScheme() ? "dark" : "light"]?.click();
+      } else {
+        saveColorMode(mode, "native");
+        liveSource[mode]?.click();
+      }
+    };
+
+    for (const option of THEME_MODE_BUTTONS) {
+      const button = h(
+        "button",
+        {
+          type: "button",
+          class: "arachnid-theme-mode-button",
+          dataset: { mode: option.mode },
+          "aria-pressed": String(option.mode === current),
+          onClick: () => setMode(option.mode),
+        },
+        icon(option.icon),
+        h("span", {}, text[option.label]),
+      );
+      buttons.set(option.mode, button);
+      group.append(button);
+    }
+
+    const node = h(
+      "div",
+      { class: "arachnid-theme-mode-setting" },
+      h("span", { class: "arachnid-subtitle" }, text.themeColorMode),
+      group,
+    );
+
+    if (current === "system" && !source.system) {
+      saveColorMode("system", "fallback");
+      listenForSystemColorMode();
+      source[prefersDarkColorScheme() ? "dark" : "light"]?.click();
+    } else if (current === "system" && source.system && stored) {
+      source.system.click();
+      saveColorMode("system", "native");
+    } else if (!stored && detected === "amoled") {
+      saveColorMode("dark", "native");
+      source.dark.click();
+    } else if (stored) {
+      saveColorMode(current, source.system || current !== "system" ? "native" : "fallback");
+    }
+
+    if (!stored && !detected) {
+      void readForWebThemeMode().then((mode) => {
+        if (!node.isConnected || savedColorMode()) return;
+        const next = mode === "amoled" ? "dark" : mode;
+        if (!["dark", "system", "light"].includes(next)) return;
+        updateVisual(next);
+        if (mode === "amoled") {
+          saveColorMode("dark", "native");
+          source.dark.click();
+        } else if (next === "system" && !source.system) {
+          saveColorMode("system", "fallback");
+          listenForSystemColorMode();
+          source[prefersDarkColorScheme() ? "dark" : "light"]?.click();
+        } else if (next === "system") {
+          saveColorMode("system", "native");
+        }
+      });
+    }
+
+    return { node, source };
+  }
 
   /** Текст заголовка страницы for-web (без своих кнопок) */
   const titleText = (title, actions) =>
@@ -1722,9 +2105,22 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     if (!found) return;
 
     const { root, welcome } = found;
+    activeColorModeSource = null;
     // за приветствием — блок «Colours»: это настройки стандартного оформления
     const colours = welcome.nextElementSibling;
     const coloursTitle = colours?.firstElementChild?.textContent.trim();
+    const nativeColours = coloursTitle === "Colours" ? colours : null;
+    const modeSelector = createThemeModeSelector(nativeColours);
+    const hasOtherColourSettings = Boolean(
+      nativeColours &&
+        modeSelector &&
+        [...nativeColours.children].some(
+          (child) =>
+            child !== nativeColours.firstElementChild &&
+            !modeSelector.source.controls.some((control) => child === control || child.contains(control)),
+        ),
+    );
+    if (nativeColours && modeSelector && !hasOtherColourSettings) nativeColours.dataset.arachnidHidden = "";
     const picker = h("div", { class: "arachnid-column", dataset: { arachnidAppearance: "picker" } });
     const block = h("div", { class: "arachnid-column", dataset: { arachnidAppearance: "theme" } });
     welcome.setAttribute("data-arachnid-hidden", "");
@@ -1742,12 +2138,15 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     appearance = {
       root,
       picker,
-      colours: coloursTitle === "Colours" ? colours : null,
+      modeSelector,
+      modeSource: modeSelector?.source ?? null,
+      colours: hasOtherColourSettings ? nativeColours : null,
       block,
       title: titled ? title : null,
       label: titled ? titleText(title, actions) : "",
       actions,
     };
+    activeColorModeSource = appearance.modeSource;
     syncAppearanceActions();
     renderAppearance();
     void refresh();
@@ -1770,6 +2169,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     setChildren(
       appearance.picker,
+      appearance.modeSelector?.node,
       // как выбор языка в for-web
       categorySelect({
         iconName: "palette",
@@ -2744,6 +3144,10 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
   function start() {
     mountStyle();
+    if (savedColorMode() === "system" && savedColorModeKind() === "fallback") {
+      listenForSystemColorMode();
+      setTimeout(updateSystemColorMode, 1500);
+    }
     new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true });
     queueScan();
   }
