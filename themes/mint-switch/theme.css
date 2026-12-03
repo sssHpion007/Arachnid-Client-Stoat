@@ -267,23 +267,24 @@ mdui-checkbox:focus-visible::part(control) {
   transition: color 180ms ease !important;
 }
 
-.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+/* Standard-group buttons switch to the square shape when active; match filled classes without the round-radius token. */
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(1):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
   transform: translateX(0);
 }
 
-.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(2):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
   transform: translateX(100%);
 }
 
-.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(3):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
   transform: translateX(200%);
 }
 
-.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(4):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
   transform: translateX(300%);
 }
 
-.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]) {
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]) {
   color: var(--md-sys-color-on-primary) !important;
 }
 
@@ -294,7 +295,7 @@ mdui-checkbox:focus-visible::part(control) {
   color: var(--md-sys-color-on-surface) !important;
 }
 
-.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]):hover {
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]):hover {
   color: var(--md-sys-color-on-primary) !important;
 }
 
