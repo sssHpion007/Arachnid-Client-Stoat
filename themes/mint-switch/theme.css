@@ -193,6 +193,115 @@ mdui-checkbox:focus-visible::part(control) {
   outline-offset: -2px;
 }
 
+/* Dropdown panels float over following settings instead of expanding the page. */
+.arachnid-group:has(> .arachnid-collapse[data-open]) {
+  position: relative;
+  z-index: 10001;
+  overflow: visible !important;
+}
+
+.arachnid-collapse {
+  position: relative;
+}
+
+.arachnid-collapse[data-open] {
+  z-index: 10002;
+}
+
+.arachnid-collapse[data-open] > .arachnid-item {
+  margin-bottom: 0 !important;
+}
+
+.arachnid-collapse-list {
+  position: absolute !important;
+  inset-inline: 0;
+  top: calc(100% + 8px);
+  z-index: 10003;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 18px;
+  background: var(--md-sys-color-surface-container-low);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  overflow-y: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+}
+
+.arachnid-collapse-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.arachnid-collapse-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+
+.arachnid-collapse-list > .arachnid-item {
+  box-sizing: border-box;
+  min-height: 60px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiary"] {
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiary"][data-clickable]:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiaryAlt"] {
+  border: 1px solid var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+/* The other generated selects already use a fixed popover; match its surface and scroll behavior. */
+.arachnid-select-menu {
+  z-index: 10010 !important;
+  box-sizing: border-box;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px !important;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+}
+
+.arachnid-select-menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.arachnid-select-menu::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+
+.arachnid-select-item {
+  box-sizing: border-box;
+  height: 48px;
+  min-height: 48px;
+  padding-inline: 16px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+}
+
+.arachnid-select-item[aria-selected="true"] {
+  border: 1px solid var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+}
+
 @media (max-width: 520px) {
   .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button {
     gap: 4px;
