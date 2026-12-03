@@ -870,14 +870,22 @@ mdui-checkbox:focus-visible::part(control) {
     overflow: hidden !important;
   }
 
-  /* Keep the action rail compact instead of letting it absorb the window's spare width. */
+  /* Let the main pane use available width while reserving only a compact action rail. */
+  .settings_overlay > .settings_sidebar + div > .settings_cont {
+    box-sizing: border-box;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 840px !important;
+    padding-inline-end: 0 !important;
+  }
+
   .settings_overlay > .settings_sidebar + div > div:has(> .close) {
     box-sizing: border-box;
     flex: 0 0 auto !important;
     width: auto !important;
-    min-width: 72px !important;
+    min-width: 40px !important;
     max-width: none !important;
-    padding: 16px 8px var(--gap-xl) !important;
+    padding: 16px 0 var(--gap-xl) !important;
     align-self: stretch !important;
     align-items: center !important;
     justify-content: flex-end !important;
