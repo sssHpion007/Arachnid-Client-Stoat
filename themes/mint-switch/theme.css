@@ -225,6 +225,14 @@ mdui-checkbox:focus-visible::part(control) {
   border-radius: 14px !important;
 }
 
+/* In Quality of Life settings, reserve room for the right-aligned checkbox. */
+.arachnid-scrim[data-arachnid-plugin-settings="builtin:qol"] .arachnid-setting-hint {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px !important;
+  padding-inline-end: 56px;
+}
+
 /* Dropdown panels float over following settings instead of expanding the page. */
 .arachnid-group:has(> .arachnid-collapse[data-open]) {
   position: relative;
