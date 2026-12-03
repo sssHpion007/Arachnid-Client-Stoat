@@ -1915,9 +1915,39 @@ ${sidebarGroup("", [
       barContent.style.display = "flex";
       const barMain = document.createElement("main");
       barMain.style.cssText = "flex-grow:1;display:flex;flex-direction:column";
+      // Структура NewMessages в for-web: BelowFloatingHeader > div > FloatingIndicator.
+      const newMessagesAnchor = document.createElement("div");
+      newMessagesAnchor.style.cssText = "position:relative;z-index:10;height:0";
+      const newMessagesSlot = document.createElement("div");
+      const newMessagesStyle = document.createElement("style");
+      newMessagesStyle.textContent = "[data-e2e-new-messages]{position:absolute;top:var(--gap-md,8px);width:280px;height:32px}";
+      document.head.append(newMessagesStyle);
+      const newMessagesPill = document.createElement("div");
+      newMessagesPill.dataset.e2eNewMessages = "";
+      const newMessagesRipple = document.createElement("md-ripple");
+      const newMessagesText = document.createElement("span");
+      newMessagesText.textContent = "New messages";
+      const newMessagesJump = document.createElement("span");
+      newMessagesJump.textContent = "Jump to the beginning";
+      const newMessagesCancel = document.createElement("div");
+      const newMessagesClose = document.createElement("span");
+      newMessagesClose.className = "material-symbols-outlined";
+      newMessagesClose.textContent = "close";
+      newMessagesCancel.append(newMessagesClose);
+      newMessagesPill.append(newMessagesRipple, newMessagesText, newMessagesJump, newMessagesCancel);
+      let newMessagesJumps = 0;
+      let newMessagesDismissals = 0;
+      newMessagesPill.addEventListener("click", () => newMessagesJumps++);
+      newMessagesCancel.addEventListener("click", (event) => {
+        event.stopPropagation();
+        newMessagesDismissals++;
+        newMessagesPill.remove();
+      });
+      newMessagesSlot.append(newMessagesPill);
+      newMessagesAnchor.append(newMessagesSlot);
       const chatList = document.createElement("div");
       chatList.style.minHeight = "200px";
-      barMain.append(chatList);
+      barMain.append(newMessagesAnchor, chatList);
       const barMembers = document.createElement("div");
       barMembers.style.cssText = "flex-shrink:0;width:200px";
       barContent.append(barMain, barMembers);
@@ -1941,6 +1971,7 @@ ${sidebarGroup("", [
       const nowBar = () => barMain.querySelector(".ap-now");
       const firstTrack = audioMessage();
       const listTop = chatList.getBoundingClientRect().top;
+      const newMessagesTopBefore = newMessagesPill.getBoundingClientRect().top;
       (await waitFor(() => firstTrack.message.querySelector(".ap-cover"), 3000, 50))?.click();
       const barState = {
         shown: Boolean(await waitFor(() => nowBar() && !firstTrack.audio.paused, 5000, 50)),
@@ -1948,8 +1979,18 @@ ${sidebarGroup("", [
       };
       const barBox = nowBar()?.getBoundingClientRect();
       const mainBox = barMain.getBoundingClientRect();
+      const newMessagesTopAfter = newMessagesPill.getBoundingClientRect().top;
       barState.inChat = Boolean(barBox && barBox.left >= mainBox.left - 0.5 && barBox.right <= mainBox.right + 0.5 && barBox.width > 0);
       barState.notShifted = Math.abs(chatList.getBoundingClientRect().top - listTop) < 0.5;
+      barState.newMessagesPosition = {
+        before: newMessagesTopBefore,
+        after: newMessagesTopAfter,
+        top: getComputedStyle(newMessagesPill).top,
+        playerBottom: barBox?.bottom ?? null,
+      };
+      barState.newMessagesBelow = Boolean(
+        barBox && newMessagesTopAfter > newMessagesTopBefore && newMessagesTopAfter >= barBox.bottom + 1,
+      );
       chatList.replaceChildren();
       barState.kept = Boolean(
         await waitFor(() => firstTrack.audio.parentElement?.classList.contains("ap-keep") && !firstTrack.audio.paused && nowBar(), 3000, 50),
@@ -1960,19 +2001,107 @@ ${sidebarGroup("", [
       );
       nowBar()?.querySelector(":scope > .ap-edge")?.click();
       barState.closed = Boolean(await waitFor(() => !document.querySelector(".ap-now") && firstTrack.audio.paused, 3000, 50));
-      appBody.remove();
-      URL.revokeObjectURL(silence);
       await check(
         "панель воспроизведения: поверх ленты чата, название трека, звук не прерывается при смене канала, элемент возвращается в сообщение, ✕ закрывает",
         barState.shown &&
           barState.title === "e2e" &&
           barState.inChat &&
           barState.notShifted &&
+          barState.newMessagesBelow &&
           barState.kept &&
           barState.returned &&
           barState.closed,
         barState,
+        { measured: true },
       );
+
+      newMessagesPill.click();
+      const newMessagesDismissed = Boolean(
+        await waitFor(() => !newMessagesPill.isConnected && newMessagesDismissals === 1, 1000, 50),
+      );
+      await check(
+        "плашка «Новые сообщения»: переход по ней закрывает плашку",
+        newMessagesJumps === 1 && newMessagesDismissed,
+        { jumps: newMessagesJumps, dismissals: newMessagesDismissals, removed: !newMessagesPill.isConnected },
+        { measured: true },
+      );
+
+      // Крестик панели останавливает видео и закрывает PiP. Событие
+      // leavepictureinpicture может прийти прямо из pause — не переходить
+      // к сообщению, когда панель уже закрывается.
+      const videoChannel = "01J2E2E0000000000000000000";
+      const previousUrl = `${location.pathname}${location.search}${location.hash}`;
+      history.pushState(null, "", `/channel/${videoChannel}`);
+      const videoMessage = document.createElement("div");
+      videoMessage.id = "01E2EVIDEOMESSAGE000000000";
+      const videoHost = document.createElement("div");
+      videoHost.style.display = "grid";
+      const mockPlayingVideo = document.createElement("video");
+      mockPlayingVideo.controls = true;
+      let mockVideoPaused = true;
+      Object.defineProperty(mockPlayingVideo, "paused", { configurable: true, get: () => mockVideoPaused });
+      mockPlayingVideo.play = () => {
+        mockVideoPaused = false;
+        mockPlayingVideo.dispatchEvent(new Event("play"));
+        return Promise.resolve();
+      };
+      let leaveBeforePause = false;
+      mockPlayingVideo.pause = () => {
+        if (leaveBeforePause) {
+          leaveBeforePause = false;
+          mockPlayingVideo.dispatchEvent(new Event("leavepictureinpicture"));
+        }
+        mockVideoPaused = true;
+        mockPlayingVideo.dispatchEvent(new Event("pause"));
+      };
+      videoHost.append(mockPlayingVideo);
+      videoMessage.append(videoHost);
+      chatList.append(videoMessage);
+      const enhancedVideo = Boolean(await waitFor(() => videoHost.querySelector(".ap-video"), 3000, 50));
+      mockPlayingVideo.play();
+      const videoStarted = !mockVideoPaused;
+      videoMessage.remove();
+      const videoDetached = Boolean(
+        await waitFor(
+          () => mockPlayingVideo.parentElement?.classList.contains("ap-keep") && nowBar(),
+          3000,
+          50,
+        ),
+      );
+      const videoLink = nowBar()?.querySelector(".ap-now-title")?.getAttribute("href") ?? null;
+      const expectedVideoLink = `/channel/${videoChannel}/${videoMessage.id}`;
+      const messageNavigations = [];
+      const nativeAnchorClick = HTMLAnchorElement.prototype.click;
+      let videoClosed = false;
+      try {
+        HTMLAnchorElement.prototype.click = function () {
+          if (this.hidden && this.getAttribute("href")?.includes(expectedVideoLink)) {
+            messageNavigations.push(this.getAttribute("href"));
+            return;
+          }
+          nativeAnchorClick.call(this);
+        };
+        leaveBeforePause = true;
+        nowBar()?.querySelector(":scope > .ap-edge")?.click();
+        videoClosed = Boolean(await waitFor(() => !nowBar() && mockVideoPaused, 3000, 50));
+      } finally {
+        HTMLAnchorElement.prototype.click = nativeAnchorClick;
+        history.pushState(null, "", previousUrl);
+      }
+      await check(
+        "панель воспроизведения: крестик во время видео закрывает PiP без перехода к сообщению",
+        enhancedVideo &&
+          videoStarted &&
+          videoDetached &&
+          videoLink === expectedVideoLink &&
+          videoClosed &&
+          messageNavigations.length === 0,
+        { enhancedVideo, videoStarted, videoDetached, videoLink, videoClosed, messageNavigations },
+        { measured: true },
+      );
+      newMessagesStyle.remove();
+      appBody.remove();
+      URL.revokeObjectURL(silence);
 
       // настройки действуют сразу: избранное в открытом окне GIF
       qolInput("favorite_gifs")?.click();
