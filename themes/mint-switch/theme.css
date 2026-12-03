@@ -343,6 +343,7 @@ mdui-checkbox:focus-visible::part(control) {
   z-index: 10003;
   box-sizing: border-box;
   width: 100%;
+  height: auto !important;
   max-height: min(340px, 55vh) !important;
   padding: 8px !important;
   gap: 6px !important;
@@ -355,6 +356,7 @@ mdui-checkbox:focus-visible::part(control) {
   scrollbar-width: thin !important;
   scrollbar-color: var(--md-sys-color-outline-variant) transparent;
   overscroll-behavior: contain;
+  transition: opacity 180ms ease !important;
 }
 
 .settings_cont div.open:has(> summary + div) > summary + div::-webkit-scrollbar {

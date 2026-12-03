@@ -662,6 +662,52 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   /** Открытая сейчас шторка выбора: закрывается при открытии другой */
   let openSelect = null;
 
+  // for-web keeps CategoryButton.Select open-state per instance, so opening a
+  // second overlay otherwise leaves the first one visible underneath it. Close
+  // sibling and outside-click menus through their own trigger to keep component
+  // state in sync; this also coordinates Arachnid's custom theme selector.
+  let closingSettingsDropdowns = false;
+
+  function settingsDropdownRoot(start) {
+    let node = start instanceof Element ? start : null;
+    while (node && node !== document.documentElement) {
+      if (node instanceof HTMLDivElement && node.closest(".settings_cont")) {
+        const first = node.firstElementChild;
+        const categorySelect = first?.tagName === "SUMMARY" && first.nextElementSibling?.tagName === "DIV";
+        const arachnidSelect =
+          node.classList.contains("arachnid-collapse") &&
+          first?.classList.contains("arachnid-item") &&
+          node.lastElementChild?.classList.contains("arachnid-collapse-list");
+        if (categorySelect || arachnidSelect) return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (closingSettingsDropdowns) return;
+      const current = settingsDropdownRoot(event.target);
+      const open = [...document.querySelectorAll(".settings_cont div.open, .settings_cont .arachnid-collapse[data-open]")]
+        .filter((node) => settingsDropdownRoot(node) === node);
+      const otherOpen = open.filter((node) => node !== current);
+      if (!otherOpen.length) return;
+
+      closingSettingsDropdowns = true;
+      try {
+        for (const dropdown of otherOpen) {
+          const trigger = dropdown.firstElementChild;
+          if (trigger instanceof HTMLElement) trigger.click();
+        }
+      } finally {
+        closingSettingsDropdowns = false;
+      }
+    },
+    true,
+  );
+
   /**
    * Выпадающий список как FloatingSelect в for-web: поле с плавающей
    * подписью и шторка под ним. Шторка живёт в <body> с position: fixed —
