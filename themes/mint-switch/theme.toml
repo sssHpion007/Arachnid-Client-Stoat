@@ -1,4 +1,4 @@
-name = "Mint Switches"
+name = "Rounded Switches"
 version = "1.0.0"
-description = "Wide pill-shaped toggles with a mint track and a dark-green thumb."
+description = "Wide toggle tracks with rounded-square thumbs colored by the active Stoat theme."
 main = "theme.css"

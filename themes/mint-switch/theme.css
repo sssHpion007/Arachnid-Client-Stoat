@@ -1,12 +1,4 @@
-/* Mint Switches: rounded-square thumb on a mint toggle, matched to the supplied reference. */
-:root {
-  --arachnid-toggle-track: #8ef5d3;
-  --arachnid-toggle-thumb: #174536;
-  /* The SVG keeps the thumb's corners square-rounded rather than circular. */
-  --arachnid-toggle-thumb-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='25'%20height='24'%20viewBox='0%200%2025%2024'%3E%3Crect%20width='25'%20height='24'%20rx='6'%20fill='%23174536'/%3E%3C/svg%3E");
-}
-
-/* Stoat for-web renders its settings as mdui-checkbox web components. */
+/* Rounded-square switch thumb, tinted by Stoat's active Material theme. */
 mdui-checkbox::part(control) {
   box-sizing: border-box;
   width: 55px;
@@ -14,22 +6,45 @@ mdui-checkbox::part(control) {
   margin: 4px;
   overflow: hidden;
   border-radius: 14px;
-  background-color: var(--arachnid-toggle-track);
-  background-image: var(--arachnid-toggle-thumb-image);
-  background-repeat: no-repeat;
-  background-size: 25px 24px;
-  background-position: 4px center;
-  transition: background-position 180ms ease;
+  background-color: var(
+    --md-sys-color-primary-container,
+    var(--md-sys-color-surface-container-highest, var(--mdui-color-primary, currentColor))
+  );
 }
 
-mdui-checkbox[checked]::part(control) {
-  background-position: right 4px center;
+/* Reuse the exposed checked-icon slot as a movable thumb; hide its glyph. */
+mdui-checkbox:not([checked])::part(checked-icon),
+mdui-checkbox[checked]::part(checked-icon) {
+  top: 8px;
+  width: 25px;
+  height: 24px;
+  margin: 0;
+  border-radius: 6px;
+  background-color: var(
+    --md-sys-color-on-primary-container,
+    var(--md-sys-color-on-surface, var(--mdui-color-on-primary, currentColor))
+  );
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0;
+  opacity: 1 !important;
+  transform: none !important;
+  transition:
+    left 180ms ease,
+    background-color 180ms ease;
 }
 
-mdui-checkbox::part(checked-icon),
+mdui-checkbox:not([checked])::part(checked-icon) {
+  left: 4px;
+}
+
+mdui-checkbox[checked]::part(checked-icon) {
+  left: 26px;
+}
+
 mdui-checkbox::part(unchecked-icon),
 mdui-checkbox::part(indeterminate-icon) {
-  display: none;
+  display: none !important;
 }
 
 mdui-checkbox[disabled]::part(control) {
@@ -37,31 +52,6 @@ mdui-checkbox[disabled]::part(control) {
 }
 
 mdui-checkbox:focus-visible::part(control) {
-  outline: 2px solid var(--arachnid-toggle-thumb);
+  outline: 2px solid var(--md-sys-color-primary, currentColor);
   outline-offset: 2px;
-}
-
-/* Fallback for Arachnid's native checkbox when MDUI hasn't loaded yet. */
-.arachnid-checkbox {
-  appearance: none;
-  box-sizing: border-box;
-  width: 55px;
-  height: 40px;
-  margin: 4px;
-  border: 0;
-  border-radius: 14px;
-  background-color: var(--arachnid-toggle-track);
-  background-image: var(--arachnid-toggle-thumb-image);
-  background-repeat: no-repeat;
-  background-size: 25px 24px;
-  background-position: 4px center;
-  transition: background-position 180ms ease;
-}
-
-.arachnid-checkbox:checked {
-  background-position: right 4px center;
-}
-
-.arachnid-checkbox:disabled {
-  opacity: 0.55;
 }
