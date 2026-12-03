@@ -1993,6 +1993,7 @@ ${sidebarGroup("", [
           barState.returned &&
           barState.closed,
         barState,
+        { measured: true },
       );
 
       // Крестик панели останавливает видео и закрывает PiP. Событие
@@ -2066,6 +2067,7 @@ ${sidebarGroup("", [
           videoClosed &&
           messageNavigations.length === 0,
         { enhancedVideo, videoStarted, videoDetached, videoLink, videoClosed, messageNavigations },
+        { measured: true },
       );
       newMessagesStyle.remove();
       appBody.remove();
