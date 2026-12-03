@@ -1788,8 +1788,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       details ? h("span", { class: "arachnid-label", style: { whiteSpace: "pre-line" } }, details) : null,
     );
 
-    appearance.block.toggleAttribute("data-arachnid-hidden", !active);
-    appearance.block.replaceChildren(...(active ? themeSettings(active) : []));
+    // A CSS-only theme has nothing to configure: hide the empty panel instead
+    // of implying that the theme itself is missing or failed to load.
+    const showThemeSettings = Boolean(active && (active.error || !active.supported || active.settings.length));
+    appearance.block.toggleAttribute("data-arachnid-hidden", !showThemeSettings);
+    appearance.block.replaceChildren(...(showThemeSettings ? themeSettings(active) : []));
   }
 
   /** Настройки выбранной темы — на месте блока «Colours» */
@@ -1797,7 +1800,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const title = h("span", { class: "arachnid-subtitle" }, text.themeSettings);
     if (theme.error) return [title, h("span", { class: "arachnid-label" }, text.broken(theme.error))];
     if (!theme.supported) return [title, h("span", { class: "arachnid-label" }, text.unsupported(theme.preprocessor))];
-    if (!theme.settings.length) return [title, h("span", { class: "arachnid-label" }, text.noThemeSettings)];
+    if (!theme.settings.length) return [];
 
     const set = (name, value) =>
       // поле уже показывает новое значение: перерисовывать не нужно
