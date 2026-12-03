@@ -330,6 +330,76 @@ mdui-checkbox:focus-visible::part(control) {
   outline-offset: -2px;
 }
 
+/* Keep Stoat's inline accent colors untouched; restyle only the Material You picker row. */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) {
+  position: relative;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button {
+  order: 0;
+  box-sizing: border-box;
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 !important;
+  flex: 0 0 40px !important;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 18%, transparent) !important;
+  border-radius: 50% !important;
+  overflow: hidden;
+  animation: none !important;
+  transition: none !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child {
+  order: 0;
+  box-sizing: border-box;
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 !important;
+  flex: 0 0 40px !important;
+  border-radius: 14px !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+  box-shadow:
+    0 0 0 2px var(--md-sys-color-surface),
+    0 0 0 4px var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child:focus-visible,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: 3px;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"])::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 14px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -60%) rotate(45deg);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
 /* The outer group also clips its child, so reduce both radii to avoid a pill-shaped trigger. */
 .arachnid-group:has(> .arachnid-collapse) {
   border-radius: 14px !important;

@@ -1,4 +1,4 @@
 name = "Rounded Switches"
-version = "1.6.10"
-description = "Rounded-square toggles and a theme-colored, animated Light / System / Dark selector."
+version = "1.6.11"
+description = "Rounded-square toggles, Stoat-colored Material You swatches, and an animated Light / System / Dark selector."
 main = "theme.css"
