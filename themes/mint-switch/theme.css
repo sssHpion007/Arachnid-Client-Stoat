@@ -388,26 +388,32 @@ mdui-checkbox:focus-visible::part(control) {
   border-radius: 999px;
   background: var(--md-sys-color-outline-variant);
 }
-
-.settings_cont div.open:has(> summary + div) > summary + div > a {
+/*
+ * CategoryButton's tertiary options carry the host app's accent and a 100ms
+ * background-color transition. Style them while the panel is still closed and
+ * remove that transition, so the original yellow/red option colors never flash
+ * through on the first frame of opening.
+ */
+.settings_cont div:has(> summary + div) > summary + div > a {
   box-sizing: border-box;
   min-height: 60px;
   flex: 0 0 auto;
   border-radius: 14px !important;
   background: var(--md-sys-color-surface-container-high) !important;
   color: var(--md-sys-color-on-surface) !important;
+  transition: none !important;
 }
 
-.settings_cont div.open:has(> summary + div) > summary + div > a:hover:not(:has(mdui-radio[checked])) {
+.settings_cont div:has(> summary + div) > summary + div > a:hover:not(:has(mdui-radio[checked])) {
   background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
 }
 
-.settings_cont div.open:has(> summary + div) > summary + div > a:has(mdui-radio[checked]) {
+.settings_cont div:has(> summary + div) > summary + div > a:has(mdui-radio[checked]) {
   border: 1px solid var(--md-sys-color-primary) !important;
   background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
 }
 
-.settings_cont div.open:has(> summary + div) > summary + div > a:focus-visible {
+.settings_cont div:has(> summary + div) > summary + div > a:focus-visible {
   outline: 2px solid var(--md-sys-color-primary) !important;
   outline-offset: -2px;
 }
