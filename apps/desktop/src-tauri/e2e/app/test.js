@@ -1527,7 +1527,7 @@ ${sidebarGroup("", [
       pageTitle.style.cssText = "font-size:22px";
       pageTitle.innerHTML = "<div><span>Appearance</span></div>";
       const appearancePage = document.createElement("div");
-      appearancePage.innerHTML = "<div><div>Welcome to the new appearance menu! Pick a theme.</div><div><span>Colours</span><div><button>Light</button><button>Dark</button><button>System</button></div></div></div>";
+      appearancePage.innerHTML = "<div><div>Welcome to the new appearance menu! Pick a theme.</div><div><span>Цвета</span><div><button>Light</button><button>Dark</button><button>System</button></div></div></div>";
       settingsColumn.append(pageTitle, appearancePage);
       const appearanceActions = await waitFor(() => pageTitle.querySelector('[data-arachnid-appearance="actions"]'), 3000, 50);
       const titleBox = pageTitle.getBoundingClientRect();

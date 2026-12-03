@@ -2106,11 +2106,12 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     const { root, welcome } = found;
     activeColorModeSource = null;
-    // за приветствием — блок «Colours»: это настройки стандартного оформления
-    const colours = welcome.nextElementSibling;
-    const coloursTitle = colours?.firstElementChild?.textContent.trim();
-    const nativeColours = coloursTitle === "Colours" ? colours : null;
-    const modeSelector = createThemeModeSelector(nativeColours);
+    // Сразу за приветствием for-web размещает блок цветовой схемы.
+    // Заголовок локализован; распознаём блок по кнопкам или переводу заголовка.
+    const coloursCandidate = welcome.nextElementSibling;
+    const coloursTitle = coloursCandidate?.firstElementChild?.textContent.trim() ?? "";
+    const modeSelector = createThemeModeSelector(coloursCandidate);
+    const nativeColours = (modeSelector || /colou?r|цвет/i.test(coloursTitle)) ? coloursCandidate : null;
     const hasOtherColourSettings = Boolean(
       nativeColours &&
         modeSelector &&
@@ -2125,7 +2126,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const block = h("div", { class: "arachnid-column", dataset: { arachnidAppearance: "theme" } });
     welcome.setAttribute("data-arachnid-hidden", "");
     welcome.before(picker);
-    if (colours && coloursTitle === "Colours") colours.after(block);
+    if (nativeColours) nativeColours.after(block);
     else welcome.after(block);
 
     const actions = h("div", { class: "arachnid-buttons", dataset: { arachnidAppearance: "actions" } }, appearanceButtons());
@@ -2140,7 +2141,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       picker,
       modeSelector,
       modeSource: modeSelector?.source ?? null,
-      colours: hasOtherColourSettings ? nativeColours : null,
+      colours: nativeColours && (hasOtherColourSettings || !modeSelector) ? nativeColours : null,
       block,
       title: titled ? title : null,
       label: titled ? titleText(title, actions) : "",
@@ -2188,8 +2189,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       details ? h("span", { class: "arachnid-label", style: { whiteSpace: "pre-line" } }, details) : null,
     );
 
-    appearance.block.toggleAttribute("data-arachnid-hidden", !active);
-    appearance.block.replaceChildren(...(active ? themeSettings(active) : []));
+    const showThemeSettings = Boolean(active && (active.error || !active.supported || active.settings.length));
+    appearance.block.toggleAttribute("data-arachnid-hidden", !showThemeSettings);
+    appearance.block.replaceChildren(...(showThemeSettings ? themeSettings(active) : []));
   }
 
   /** Настройки выбранной темы — на месте блока «Colours» */
@@ -2197,7 +2199,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const title = h("span", { class: "arachnid-subtitle" }, text.themeSettings);
     if (theme.error) return [title, h("span", { class: "arachnid-label" }, text.broken(theme.error))];
     if (!theme.supported) return [title, h("span", { class: "arachnid-label" }, text.unsupported(theme.preprocessor))];
-    if (!theme.settings.length) return [title, h("span", { class: "arachnid-label" }, text.noThemeSettings)];
+    if (!theme.settings.length) return [];
 
     const set = (name, value) =>
       // поле уже показывает новое значение: перерисовывать не нужно
