@@ -208,6 +208,11 @@ mdui-checkbox:focus-visible::part(control) {
   z-index: 10002;
 }
 
+/* Keep the closed selector trigger rectangular too, instead of inheriting the client's extra-round card shape. */
+.arachnid-collapse > .arachnid-item {
+  border-radius: 14px !important;
+}
+
 .arachnid-collapse[data-open] > .arachnid-item {
   margin-bottom: 0 !important;
 }
