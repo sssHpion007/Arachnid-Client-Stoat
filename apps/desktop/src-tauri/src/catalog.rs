@@ -1371,10 +1371,10 @@ mod tests {
         ]}"#;
         let themes = parse_tree(body, manifest::THEME_MANIFEST).unwrap();
         assert_eq!(themes.keys().collect::<Vec<_>>(), ["mint-switch"]);
-        assert_eq!(
-            themes["mint-switch"],
-            [file("theme.toml", 80), file("theme.css", 200)]
-        );
+        let mut expected = [file("theme.toml", 80), file("theme.css", 200)];
+        expected[0].sha = "a1".into();
+        expected[1].sha = "a2".into();
+        assert_eq!(themes["mint-switch"], expected);
     }
 
     #[test]
