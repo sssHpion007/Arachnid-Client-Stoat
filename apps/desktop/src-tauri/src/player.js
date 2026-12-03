@@ -2109,8 +2109,10 @@
         sync();
         if (!media.paused) bound.frame ||= requestAnimationFrame(tick);
       };
-      // закрыли «картинку в картинке» кнопкой «Назад во вкладку» — к сообщению
+      // Закрытие PiP вручную возвращает к сообщению; крестик панели тоже
+      // закрывает PiP, но в этом случае переходить к исходному сообщению не надо.
       const onLeave = () => {
+        if (now.media !== media || now.closed) return;
         if (keep.contains(media) && !media.paused && track.link) openMessage(track.link);
       };
       const listeners = [
@@ -3160,6 +3162,12 @@
       font-weight: 400;
       user-select: none;
       animation: ap-now-in 0.18s ease-out;
+    }
+
+    /* Плашка «Новые сообщения» for-web — ниже панели плеера. Структура
+       BelowFloatingHeader: main > обёртка > div > FloatingIndicator. */
+    main:has(> .ap-now-anchor) > .ap-now-anchor + * > div > div {
+      top: calc(48px + 2 * var(--gap-md, 8px));
     }
 
     @keyframes ap-now-in {
