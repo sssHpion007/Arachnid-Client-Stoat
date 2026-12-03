@@ -9,7 +9,6 @@
 .settings_overlay .settings_cont {
   border-start-start-radius: 0 !important;
   border-end-start-radius: 0 !important;
-  overflow-x: hidden;
 }
 
 .settings_overlay .arachnid-page-heading {
