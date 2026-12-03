@@ -842,6 +842,34 @@ mdui-checkbox:focus-visible::part(control) {
   outline-offset: 2px;
 }
 
+/* Desktop settings behave like a centered app window; keep Stoat's full-screen tablet/phone layout. */
+@media (min-width: 841px) and (min-height: 601px) {
+  #floating > div:has(> .settings_overlay) {
+    display: grid !important;
+    place-items: center;
+    pointer-events: auto !important;
+    background: rgba(0, 0, 0, 0.56);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  .settings_overlay {
+    box-sizing: border-box;
+    width: min(1160px, calc(100vw - 48px)) !important;
+    max-width: calc(100vw - 48px) !important;
+    height: min(820px, calc(100dvh - 48px)) !important;
+    max-height: calc(100dvh - 48px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    border-radius: 24px !important;
+    background: var(--md-sys-color-surface-container-highest) !important;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
+    overflow: hidden !important;
+  }
+}
+
 @media (max-width: 520px) {
   .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button {
     gap: 4px;
