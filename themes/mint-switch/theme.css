@@ -856,7 +856,7 @@ mdui-checkbox:focus-visible::part(control) {
 
   .settings_overlay {
     box-sizing: border-box;
-    width: min(1160px, calc(100vw - 48px)) !important;
+    width: min(1060px, calc(100vw - 48px)) !important;
     max-width: calc(100vw - 48px) !important;
     height: min(820px, calc(100dvh - 48px)) !important;
     max-height: calc(100dvh - 48px) !important;
@@ -868,6 +868,32 @@ mdui-checkbox:focus-visible::part(control) {
     background: var(--md-sys-color-surface-container-highest) !important;
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
     overflow: hidden !important;
+  }
+
+  /* Keep the action rail compact instead of letting it absorb the window's spare width. */
+  .settings_overlay > .settings_sidebar + div > div:has(> .close) {
+    box-sizing: border-box;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 72px !important;
+    max-width: none !important;
+    padding: 16px 8px var(--gap-xl) !important;
+    align-self: stretch !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+  }
+
+  /* Put the existing close button in the window's top-right corner. */
+  .settings_overlay > .settings_sidebar + div > div:has(> .close) > .close {
+    position: absolute !important;
+    inset-block-start: 16px;
+    inset-inline-end: 8px;
+    z-index: 3;
+    margin: 0 !important;
+  }
+
+  .settings_overlay .close::after {
+    display: none !important;
   }
 }
 
