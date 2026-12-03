@@ -117,6 +117,7 @@
 .settings_sidebar a.button[data-arachnid-entry][aria-selected="true"] {
   background: var(--md-sys-color-primary-container) !important;
 }
+.settings_cont mdui-checkbox::part(control) { order: 1; }
 [data-arachnid-content-page] > :not([data-arachnid-panel]),
 [data-arachnid-hidden] {
   display: none !important;
@@ -262,6 +263,10 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-button[data-variant="text"] { background: transparent; color: var(--md-sys-color-primary); padding: 0 12px; }
 .arachnid-button[data-variant="text"]:hover { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); }
 .arachnid-checkbox { width: 18px; height: 18px; margin: 3px; accent-color: var(--md-sys-color-primary); flex-shrink: 0; pointer-events: none; }
+.arachnid-checkbox-row {
+  box-sizing: border-box; width: 100%; min-height: 40px; display: flex; align-items: center;
+  justify-content: space-between; gap: 16px; cursor: pointer; font-size: 14px; font-weight: 500;
+}
 .arachnid-select, .arachnid-field {
   position: relative; box-sizing: border-box; width: 100%; min-height: 56px; padding: 8px 16px;
   display: flex; align-items: center; gap: 8px;
@@ -338,10 +343,9 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-dialog[data-compact] .arachnid-dialog-content { overflow-y: auto; font-size: 0.875rem; line-height: 1.25rem; }
 /* полоса прокрутки в цветах темы, как у прокручиваемых списков for-web (directives/scrollable.ts) */
 .arachnid-dialog-content, .arachnid-code textarea { scrollbar-color: var(--md-sys-color-primary) transparent; }
-/* пояснение под флажком — с начала его подписи: у mdui-checkbox значок 40px
-   и по 10px над и под подписью */
-.arachnid-setting-hint { padding-inline-start: 40px; margin-top: -6px; }
-label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start: 32px; margin-top: 2px; }
+/* пояснение выровнено по подписи; переключатель находится справа от неё */
+.arachnid-setting-hint { padding-inline-start: 0; margin-top: -6px; }
+label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start: 0; margin-top: 2px; }
 .arachnid-hosts { margin: 0; padding-inline-start: 20px; font-family: var(--fonts-monospace, monospace); overflow-wrap: anywhere; }
 .arachnid-item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 /* сочетание горячей клавиши: клавиши плашками */
@@ -476,7 +480,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const box = h("input", { type: "checkbox", class: "arachnid-checkbox", tabIndex: -1 });
     box.checked = checked;
     if (label === undefined) return box;
-    return h("label", { class: "arachnid-item-content", style: { flexDirection: "row", alignItems: "center", gap: "8px" } }, box, label);
+    return h("label", { class: "arachnid-checkbox-row" }, label, box);
   }
 
   /**
