@@ -60,8 +60,8 @@ npx @tauri-apps/cli@2 build --no-bundle --features portable # одиночный
 выпускает релиз с текстом из `.github/release-notes.md`:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 ## Портативный режим при сборке
