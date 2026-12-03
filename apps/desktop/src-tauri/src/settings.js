@@ -2743,6 +2743,103 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     queueScan();
   }
 
+  // ─────────────────────────────── окно настроек for-web ─────────────────
+  // Mint-Switch отмечает свою desktop-подложку пользовательским CSS-свойством.
+  // Так клик вне окна и короткие Motion One-анимации не меняют другие темы.
+  const SETTINGS_MODAL_MARKER = "--arachnid-settings-modal-effects";
+  const settingsMotionOverlays = new WeakSet();
+
+  function hasSettingsModalEffects(wrapper) {
+    return getComputedStyle(wrapper).getPropertyValue(SETTINGS_MODAL_MARKER).trim() === "enabled";
+  }
+
+  function tuneSettingsModalMotion(overlay, event) {
+    const wrapper = overlay.parentElement;
+    if (!wrapper || !hasSettingsModalEffects(wrapper)) return;
+
+    const isClosing = event.detail?.target?.opacity === 0;
+    if (isClosing) wrapper.setAttribute("data-arachnid-closing", "");
+    else wrapper.removeAttribute("data-arachnid-closing");
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const duration = reducedMotion ? 0 : isClosing ? 180 : 220;
+    const easing = isClosing ? "ease-in" : "cubic-bezier(0.16, 1, 0.3, 1)";
+    const currentScale = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--motion-scale"));
+    const scaleFrom = isClosing && Number.isFinite(currentScale) ? currentScale : isClosing ? 1 : 0.93;
+    const scaleTo = isClosing ? 0.95 : 1;
+
+    // for-web animates opacity and scale with WAAPI. Retiming those effects here
+    // keeps the panel in step with the CSS scrim and softens its original zoom.
+    for (const animation of overlay.getAnimations()) {
+      const effect = animation.effect;
+      if (!effect) continue;
+
+      try {
+        const keyframes = effect.getKeyframes?.() ?? [];
+        if (
+          typeof effect.setKeyframes === "function" &&
+          keyframes.some((frame) => Object.prototype.hasOwnProperty.call(frame, "--motion-scale"))
+        ) {
+          const frames = keyframes.length > 1 ? keyframes : [keyframes[0] ?? {}, keyframes[0] ?? {}];
+          const last = frames.length - 1;
+          effect.setKeyframes(
+            frames.map((frame, index) => ({
+              ...frame,
+              "--motion-scale": scaleFrom + (scaleTo - scaleFrom) * (index / last),
+              ...(keyframes.length === 1 ? { offset: index } : {}),
+            })),
+          );
+        }
+      } catch {
+        // Keep the client's built-in keyframes if this WebView lacks WAAPI editing.
+      }
+
+      try {
+        effect.updateTiming({ duration, easing });
+      } catch {
+        // The CSS fallback animations still provide the backdrop and translation.
+      }
+    }
+  }
+
+  function prepareSettingsModals(root = document) {
+    const overlays = [];
+    if (root instanceof Element && root.matches(".settings_overlay")) overlays.push(root);
+    overlays.push(...(root.querySelectorAll?.(".settings_overlay") ?? []));
+
+    for (const overlay of overlays) {
+      if (!overlay.closest("#floating")) continue;
+      overlay.parentElement?.removeAttribute("data-arachnid-closing");
+      if (settingsMotionOverlays.has(overlay)) continue;
+      settingsMotionOverlays.add(overlay);
+      overlay.addEventListener("motionstart", (event) => tuneSettingsModalMotion(overlay, event));
+    }
+  }
+
+  function closeSettingsOnBackdrop(event) {
+    const target = event.target;
+    if (!(target instanceof Element) || event.defaultPrevented || event.button !== 0) return;
+
+    const wrapper = target.closest("#floating div:has(> .settings_overlay)");
+    if (
+      !wrapper ||
+      target !== wrapper ||
+      wrapper.hasAttribute("data-arachnid-closing") ||
+      !hasSettingsModalEffects(wrapper)
+    ) {
+      return;
+    }
+
+    const overlay = wrapper.querySelector(":scope > .settings_overlay");
+    const closeButton = overlay?.querySelector(".close button:not(:disabled)");
+    if (!(closeButton instanceof HTMLButtonElement)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    wrapper.setAttribute("data-arachnid-closing", "");
+    closeButton.click();
+  }
+
   function scan() {
     if (page && !page.panel.isConnected) closePage();
     const sidebars = document.querySelectorAll(".settings_sidebar");
@@ -2793,7 +2890,16 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
   function start() {
     mountStyle();
-    new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("click", closeSettingsOnBackdrop, true);
+    prepareSettingsModals();
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element) prepareSettingsModals(node);
+        }
+      }
+      queueScan();
+    }).observe(document.body, { childList: true, subtree: true });
     queueScan();
   }
 
