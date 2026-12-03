@@ -17,6 +17,9 @@
     "plugins": "Plugins",
     "about": "Desktop-Client für Stoat: Designs und Plugins.",
     "builtin": "Integriert",
+    "builtinName": {
+      "builtin:qol": "Lebensqualität"
+    },
     "builtinDescription": {
       "builtin:qol": "Korrekturen und Komfortverbesserungen."
     },
@@ -28,7 +31,7 @@
         },
         "history": {
           "label": "Zuverlässiges Laden des Verlaufs",
-          "hint": "Wiederholt hängende oder vom Server abgelehnte Anfragen des Nachrichtenverlaufs."
+          "hint": "Wiederholt hängende oder vom Server abgelehnte Anfragen des Nachrichtenverlaufs und verhindert, dass der Chat beim Nachladen älterer Nachrichten springt."
         },
         "media_player": {
           "label": "Verbesserter Mediaplayer",
@@ -77,7 +80,7 @@
     "gifPreviewsEmpty": "Der Vorschau-Ordner ist leer",
     "hotkeys": "Tastenkürzel",
     "hotkeysIntro": "Sie funktionieren überall, auch wenn der Client minimiert oder im Infobereich ausgeblendet ist. Im Client-Fenster führt ein Tastenkürzel nur seine Aktion aus; andere Programme erhalten es ebenfalls. Anrufaktionen wirken wie die Schaltflächen auf der Anrufkarte.",
-    "hotkeysInactive": "Tastenkürzel funktionieren, sobald „Quality of Life“ wieder läuft – nach dem Neuladen des Clients.",
+    "hotkeysInactive": "Tastenkürzel funktionieren, sobald „Lebensqualität“ wieder läuft – nach dem Neuladen des Clients.",
     "hotkeyActions": {
       "toggle_mute": "Mikrofon",
       "toggle_deafen": "Ton",
@@ -98,7 +101,6 @@
       "x2": "Maustaste „Vorwärts“",
       "key": "Taste {0}"
     },
-    "network": "Netzwerkzugriff: {0}",
     "needsGrant": "Wartet auf Netzwerkfreigabe",
     "broken": "Nicht geladen: {0}",
     "allow": "Erlauben",
@@ -115,19 +117,21 @@
     "pluginActions": "Plugin-Aktionen",
     "openPlugins": "Plugin-Ordner",
     "catalog": "Plugin-Katalog",
-    "catalogIntro": "Plugins aus dem Arachnid-Client-Repository. Ein heruntergeladenes Plugin ist aus — schalte es in der Plugin-Liste ein.",
     "catalogLoading": "Katalog wird geladen…",
     "catalogEmpty": "Im Katalog gibt es noch keine Plugins.",
     "catalogFailed": "Der Katalog wurde nicht geladen: {0}",
+    "catalogChecking": "Katalog wird auf Updates geprüft…",
+    "catalogStale": "Der Katalog wurde nicht aktualisiert: {0}. Die gespeicherte Liste wird angezeigt.",
     "refreshCatalog": "Liste aktualisieren",
     "retry": "Erneut versuchen",
     "install": "Herunterladen",
     "update": "Auf {0} aktualisieren",
-    "reinstall": "Erneut herunterladen",
+    "reinstall": "Neu installieren",
     "removePlugin": "Entfernen",
     "removeTitle": "„{0}“ entfernen?",
     "removeIntro": "Das Plugin wird samt seinen Einstellungen und Daten entfernt.",
     "installing": "Wird heruntergeladen…",
+    "installingPercent": "Wird heruntergeladen… {0} %",
     "installed": "Installiert",
     "installedOff": "Installiert — schalte es in der Plugin-Liste ein",
     "updateAvailable": "Update verfügbar (Version {0} installiert)",
@@ -302,6 +306,7 @@
     "errorHint": "Dieses Format wird nicht unterstützt – die Datei kann heruntergeladen werden.",
     "networkError": "Die Datei wurde nicht geladen – prüfe die Verbindung.",
     "hevcError": "Dieses Video ist im HEVC-Format (H.265): Zum Abspielen „HEVC-Videoerweiterungen“ aus dem Microsoft Store installieren.",
+    "expiredError": "Der Discord-Link ist abgelaufen: Discord-Dateilinks gelten nur etwa einen Tag, diese Datei lässt sich nicht mehr laden.",
     "hevcStore": "Microsoft Store öffnen",
     "nowPlaying": "Wiedergabeleiste",
     "previous": "Zurück",

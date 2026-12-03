@@ -1561,7 +1561,9 @@ ${sidebarGroup("", [
       const qolRow = await waitFor(
         () =>
           [...settingsPage.querySelectorAll("[data-arachnid-panel] .arachnid-item")].find(
-            (item) => item.querySelector(".arachnid-item-title")?.textContent === "Quality of Life",
+            (item) =>
+              item.querySelector(".arachnid-item-title")?.textContent ===
+              window.__arachnidI18n.messages("settings").builtinName["builtin:qol"],
           ),
         3000,
         50,
@@ -1578,7 +1580,8 @@ ${sidebarGroup("", [
       // кнопки заголовка: «Каталог», затем папка — у правого края
       const headerButtons = [...(pluginsHeader?.querySelectorAll(".arachnid-button") ?? [])];
       const headerButton = headerButtons.at(-1)?.getBoundingClientRect();
-      const qolDescription = qolRow?.querySelector(".arachnid-item-description")?.textContent ?? "";
+      // автор, версия и папка — в нижней строке плашки, отдельно от описания
+      const qolFooter = qolRow?.querySelector(".arachnid-item-footer")?.textContent ?? "";
       const pluginsLayout = {
         header: Boolean(pluginsHeader && headerTitle && headerButton),
         sameRow: headerTitle && headerButton ? Math.abs(headerTitle.top + headerTitle.height / 2 - (headerButton.top + headerButton.height / 2)) < 2 : null,
@@ -1586,7 +1589,7 @@ ${sidebarGroup("", [
         catalogButton: headerButtons.length === 2 && headerButtons[0].textContent.includes("download"),
         bottomButtons: settingsPage.querySelectorAll("[data-arachnid-panel] > .arachnid-buttons").length,
         cardAuthor: settingsPage.querySelector("[data-arachnid-panel] .arachnid-card")?.textContent.includes("_sssHpion007"),
-        qolAuthor: qolDescription.includes("_sssHpion007"),
+        qolAuthor: qolFooter.includes("_sssHpion007"),
       };
       await check(
         "раздел «Плагины»: папка напротив заголовка, автор — _sssHpion007",
@@ -1599,6 +1602,91 @@ ${sidebarGroup("", [
           pluginsLayout.qolAuthor,
         pluginsLayout,
       );
+      // плашки плагинов одной высоты; длинное описание — подсказкой при наведении.
+      // Раздел может перерисоваться (события плагинов) — плашку ищем заново
+      const pluginRows = [...settingsPage.querySelectorAll("[data-arachnid-panel] .arachnid-item[data-fixed]")];
+      const rowHeights = [...new Set(pluginRows.map((row) => Math.round(row.getBoundingClientRect().height)))];
+      // нижняя строка видна целиком по высоте и прижата к низу плашки
+      const footersShown = pluginRows.every((row) => {
+        const footer = row.querySelector(".arachnid-item-footer")?.getBoundingClientRect();
+        const box = row.getBoundingClientRect();
+        return footer && footer.height >= 14 && footer.bottom <= box.bottom - 8 && footer.bottom >= box.bottom - 16;
+      });
+      const qolNow = () =>
+        [...settingsPage.querySelectorAll("[data-arachnid-panel] .arachnid-item[data-fixed]")].find(
+          (row) => row.querySelector(".arachnid-item-title")?.textContent === qolRow?.querySelector(".arachnid-item-title")?.textContent,
+        );
+      const longText = Array.from({ length: 8 }, (_, index) => `e2e длинное описание, строка ${index + 1}`).join("\n");
+      let tipRow = null;
+      let clipped = null;
+      let tipText = "";
+      let restoreText = null;
+      for (let attempt = 0; attempt < 3 && !tipText; attempt++) {
+        tipRow = qolNow();
+        const span = tipRow?.querySelector(".arachnid-item-details > .arachnid-item-description");
+        if (!span) break;
+        restoreText = span.textContent;
+        span.textContent = longText;
+        clipped = await waitFor(() => tipRow.querySelector(".arachnid-item-details[data-overflow]"), 1000, 20);
+        tipRow.dispatchEvent(new MouseEvent("mouseenter"));
+        const tip = await waitFor(() => document.querySelector(".arachnid-tooltip[data-shown]"), 2000, 20);
+        tipText = tip?.textContent ?? "";
+      }
+      tipRow?.dispatchEvent(new MouseEvent("mouseleave"));
+      const tipGone = await waitFor(() => !document.querySelector(".arachnid-tooltip"), 1000, 20);
+      await check(
+        "раздел «Плагины»: плашки одной высоты, длинное описание — подсказкой",
+        pluginRows.length > 0 &&
+          rowHeights.length === 1 &&
+          rowHeights[0] === 98 &&
+          footersShown &&
+          Boolean(clipped) &&
+          tipText.includes("строка 8") &&
+          Boolean(tipGone),
+        { rows: pluginRows.length, rowHeights, footersShown, found: Boolean(tipRow), clipped: Boolean(clipped), tipText: tipText.slice(0, 120), tipGone },
+      );
+      // длинный текст — только для проверки: вернуть как было
+      if (tipRow && restoreText !== null) {
+        const span = tipRow.querySelector(".arachnid-item-details > .arachnid-item-description");
+        if (span) span.textContent = restoreText;
+      }
+      // каталог: плитки в сетке одной высоты, у плитки — версия и папка внизу
+      headerButtons[0]?.click();
+      const catalogDialog = await waitFor(() => document.querySelector("[data-arachnid-catalog] .arachnid-dialog"), 3000, 50);
+      const firstPaint = catalogDialog?.querySelector(".arachnid-catalog-grid .arachnid-tile") ? "tiles" : "none";
+      const tiles = await waitFor(
+        () => {
+          const found = [...(catalogDialog?.querySelectorAll(".arachnid-tile[data-arachnid-catalog-plugin]") ?? [])];
+          return found.length && !catalogDialog.querySelector(".arachnid-catalog-status:not([data-error])") ? found : null;
+        },
+        30000,
+        100,
+      );
+      const tileHeights = [...new Set((tiles ?? []).map((tile) => Math.round(tile.getBoundingClientRect().height)))];
+      const translatorTile = tiles?.find((tile) => tile.dataset.arachnidCatalogPlugin === "translator");
+      const catalogUi = {
+        firstPaint,
+        tiles: tiles?.length ?? 0,
+        tileHeights,
+        columns: catalogDialog ? getComputedStyle(catalogDialog.querySelector(".arachnid-catalog-grid") ?? catalogDialog).gridTemplateColumns : null,
+        meta: translatorTile?.querySelector(".arachnid-tile-meta")?.textContent ?? null,
+        intro: catalogDialog?.querySelector(".arachnid-catalog > .arachnid-label")?.textContent ?? null,
+        error: catalogDialog?.querySelector(".arachnid-catalog-status[data-error]")?.textContent ?? null,
+      };
+      await check(
+        "каталог плагинов: плитки в сетке одной высоты, версия и папка внизу",
+        catalogUi.firstPaint === "tiles" &&
+          catalogUi.tiles > 0 &&
+          tileHeights.length === 1 &&
+          tileHeights[0] === 236 &&
+          String(catalogUi.columns).trim().split(/\s+/).length >= 2 &&
+          /translator$/.test(catalogUi.meta ?? "") &&
+          catalogUi.intro === null &&
+          !catalogUi.error,
+        catalogUi,
+      );
+      catalogDialog?.querySelector(".arachnid-dialog-actions > :last-child")?.click();
+      await sleep(250);
       const gear = qolRow && [...qolRow.querySelectorAll(".arachnid-icon-button")].find((button) => button.textContent === "settings");
       gear?.click();
       const qolDialog = await waitFor(() => document.querySelector('[data-arachnid-plugin-settings="builtin:qol"]'), 3000, 50);
@@ -1684,6 +1772,59 @@ ${sidebarGroup("", [
       qolInput("history")?.click();
       await waitFor(async () => (await pluginInfo("builtin:qol"))?.values.history === "1", 3000, 50);
       await sleep(500); // значение доходит до страницы вызовом из клиента
+
+      // подгрузка без прыжков: ответ на подгрузку (запрос с before или after)
+      // for-web получает, когда лента чата перестала прокручиваться; в покое и
+      // первая загрузка канала (без before/after) — сразу
+      const feedBody = document.createElement("div");
+      feedBody.className = "app_body";
+      const feedMain = document.createElement("main");
+      const feed = document.createElement("div");
+      feed.style.cssText = "height:200px;overflow-y:auto";
+      const feedContent = document.createElement("div");
+      feedContent.style.height = "5000px";
+      feed.append(feedContent);
+      feedMain.append(feed);
+      feedBody.append(feedMain);
+      document.body.append(feedBody);
+      const scrollFeed = (ms) => {
+        const timer = setInterval(() => (feed.scrollTop += 10), 30);
+        setTimeout(() => clearInterval(timer), ms);
+      };
+      const timedFetch = async (url) => {
+        const started = performance.now();
+        try {
+          const response = await fetch(url, { method: "GET", headers: {} });
+          await response.json();
+          return { status: response.status, ms: Math.round(performance.now() - started) };
+        } catch (error) {
+          return { error: String(error), ms: Math.round(performance.now() - started) };
+        }
+      };
+      const feedUrl = `/api/channels/E2EPAGE${runId}/messages?limit=50`;
+      await sleep(300);
+      const idlePage = await timedFetch(`${feedUrl}&before=01J0000000000000000000AAAA`);
+      // ответ сервера приходит за миллисекунды: запрос — когда лента уже едет
+      scrollFeed(1000);
+      await sleep(150);
+      const scrolledPage = await timedFetch(`${feedUrl}&after=01J0000000000000000000AAAA&sort=Oldest`);
+      await sleep(300);
+      scrollFeed(1000);
+      await sleep(150);
+      const scrolledFirst = await timedFetch(feedUrl);
+      await sleep(1000);
+      feedBody.remove();
+      await check(
+        "история чата: подгрузка ждёт остановки прокрутки ленты, в покое и первая загрузка — нет",
+        idlePage.status === 200 &&
+          idlePage.ms < 900 &&
+          scrolledPage.status === 200 &&
+          scrolledPage.ms >= 800 &&
+          scrolledPage.ms < 4000 &&
+          scrolledFirst.status === 200 &&
+          scrolledFirst.ms < 900,
+        { idlePage, scrolledPage, scrolledFirst },
+      );
 
       // свой плеер: у видео (сетка SizedContent) и аудио (карточка под
       // FileInfo) вместо кнопок браузера — полоса плеера, у аудио обложка на
@@ -2208,7 +2349,6 @@ ${sidebarGroup("", [
       );
       folderDialog?.querySelector(".arachnid-dialog-actions > :last-child")?.click();
       await invoke("extensions_reset_plugin", { file: FOLDER });
-      settingsPage.remove();
 
       // каталог плагинов: translator из папки plugins/ репозитория скачивается,
       // отмечается установленным и удаляется вместе с настройками
@@ -2217,12 +2357,56 @@ ${sidebarGroup("", [
         const list = await invoke("extensions_catalog", { language: "ru", refresh: true });
         const remote = list.find((plugin) => plugin.id === "translator");
         catalogState.listed = Boolean(remote?.version) && !remote?.error;
+        // сохранённый каталог: отдаётся без сети и свежий
+        const saved = await invoke("extensions_catalog_saved", { language: "ru" });
+        catalogState.saved = Boolean(saved?.fresh && saved.plugins.some((plugin) => plugin.id === "translator"));
+        // ход скачивания приходит странице: от 0 до всего размера
+        const progressSeen = [];
+        const unsubscribe = window.__arachnidDesktop.subscribe((type, detail) => {
+          if (type === "catalog-progress" && detail?.id === "translator") progressSeen.push(detail);
+        });
         const after = await invoke("extensions_install_plugin", { id: "translator", language: "ru" });
+        unsubscribe();
+        const lastProgress = progressSeen.at(-1);
+        catalogState.progress =
+          progressSeen.length >= 2 && progressSeen[0].received === 0 && lastProgress.total > 0 && lastProgress.received === lastProgress.total;
+        catalogState.progressEvents = progressSeen.length;
         const installed = after.find((plugin) => plugin.id === "translator");
         catalogState.installed = installed?.installed && installed?.installedVersion === remote?.version && !installed?.update;
         catalogState.disabled = (await pluginInfo("translator"))?.enabled === false;
         const again = await invoke("extensions_install_plugin", { id: "translator", language: "ru" });
         catalogState.reinstalled = again.find((plugin) => plugin.id === "translator")?.installed;
+
+        // У установленного плагина повторная установка должна быть подписана,
+        // а не оставаться одним значком скачивания.
+        const pluginHeader = settingsPage.querySelector("[data-arachnid-panel] > .arachnid-page-header");
+        pluginHeader?.querySelector(".arachnid-button")?.click();
+        const installedTile = await waitFor(
+          () =>
+            [...document.querySelectorAll("[data-arachnid-catalog-plugin]")].find(
+              (tile) => tile.dataset.arachnidCatalogPlugin === "translator" && tile.hasAttribute("data-installed"),
+            ),
+          5000,
+          50,
+        );
+        const reinstallText = window.__arachnidI18n.text("settings").reinstall;
+        const reinstallButton = [...(installedTile?.querySelectorAll(".arachnid-tile-actions > .arachnid-button") ?? [])].find(
+          (button) => button.textContent.trim() === reinstallText,
+        );
+        const downloadIcon = [...(installedTile?.querySelectorAll(".arachnid-tile-actions .arachnid-icon-button") ?? [])].some(
+          (button) => button.getAttribute("aria-label") === reinstallText,
+        );
+        catalogState.reinstallLabel = reinstallButton?.textContent.trim() ?? null;
+        catalogState.reinstallNamed = Boolean(reinstallButton && !downloadIcon);
+        await check(
+          "каталог плагинов: у установленного плагина повторная установка подписана",
+          catalogState.reinstallNamed,
+          { installedTile: Boolean(installedTile), label: catalogState.reinstallLabel, downloadIcon },
+        );
+        document.querySelector("[data-arachnid-catalog] .arachnid-dialog-actions > :last-child")?.click();
+        await waitFor(() => !document.querySelector("[data-arachnid-catalog]"), 3000, 50);
+        settingsPage.remove();
+
         await invoke("extensions_remove_plugin", { file: "translator" });
         const removed = await invoke("extensions_catalog", { language: "ru", refresh: false });
         catalogState.removed = removed.find((plugin) => plugin.id === "translator")?.installed === false;
@@ -2232,7 +2416,7 @@ ${sidebarGroup("", [
       }
       await check(
         "каталог плагинов: translator скачивается, скачивается заново и удаляется",
-        Boolean(catalogState.listed && catalogState.installed && catalogState.disabled && catalogState.reinstalled && catalogState.removed && catalogState.gone),
+        Boolean(catalogState.listed && catalogState.saved && catalogState.progress && catalogState.installed && catalogState.disabled && catalogState.reinstalled && catalogState.removed && catalogState.gone),
         catalogState,
       );
 

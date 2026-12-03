@@ -27,7 +27,9 @@
 // * Правый щелчок по плееру открывает меню сообщения for-web: событие
 //   пересылается самому <video>/<audio> (меню for-web встаёт у указателя).
 // * Видео и аудио, которые не загрузились (оборвался ответ, загрузка встала),
-//   незаметно загружаются заново — см. «надёжная загрузка».
+//   незаметно загружаются заново — см. «надёжная загрузка». Видео по ссылке,
+//   которое не отдал прокси встраиваний Stoat, — ещё раз, когда прокси
+//   забудет свою ошибку.
 // * Видео, которое WebView2 не показывает (HEVC из TikTok и с телефона,
 //   AVI, WMV…), клиент по нажатию ▶ незаметно перекодирует в H.264
 //   (transcode.rs): пока идёт перекодирование — обычный значок загрузки.
@@ -717,7 +719,16 @@
   //   реже (RETRY_MS), пока не загрузится; когда сеть вернулась или нажали ▶
   //   — сразу. Файла нет (4xx) или формат не тот — дальше решает плеер;
   // * загрузка (до метаданных) или воспроизведение стоят дольше STALL_MS, не
-  //   получив ни байта, — тоже заново.
+  //   получив ни байта, — тоже заново;
+  // * видео и аудио по ссылке for-web берёт через прокси встраиваний Stoat
+  //   (January, …/proxy?url=…). Он отдаёт файл, только скачав его целиком за
+  //   10 с, иначе — ответ 400, и этот ответ помнит минуту. Поэтому большое
+  //   видео (например, с CDN Discord) не грузилось с первого раза, повторы в
+  //   ту же минуту получали ту же ошибку, а помогала смена канала. Здесь
+  //   после неудачных быстрых повторов файл грузится ещё раз с того же адреса
+  //   через PROXY_FORGETS_MS после первой ошибки — когда прокси её забыл; не
+  //   вышло и тогда — как обычно. Пока файл грузится, ничего лишнего не
+  //   запрашивается: адрес тот же, что у for-web.
   //
   // Каждый сбой с текстом ошибки Chromium записывается в журнал клиента
   // (media_report): по нему видно, почему файл не загрузился.
@@ -729,6 +740,39 @@
   /** Столько загрузка может стоять без данных, мс */
   const STALL_MS = 10000;
   const WATCH_MS = 2000;
+  /** Столько прокси встраиваний Stoat помнит ошибку — с запасом, мс */
+  const PROXY_FORGETS_MS = 62000;
+
+  /**
+   * Ссылка на вложение Discord, срок которой истёк. Discord подписывает
+   * ссылки на вложения (`ex` — до какого времени ссылка действует, секунды в
+   * шестнадцатеричной записи, `is`, `hm`) примерно на сутки; потом CDN
+   * отвечает 404, и прокси Stoat — ошибкой. Видео из Discord, которым больше
+   * суток, так не откроются ни через прокси, ни напрямую — повторять незачем.
+   */
+  function expiredDiscord(src) {
+    try {
+      let url = new URL(src, location.href);
+      const inner = url.pathname.endsWith("/proxy") ? url.searchParams.get("url") : null;
+      if (inner) url = new URL(inner);
+      if (!/^(cdn\.discordapp\.com|media\.discordapp\.net)$/i.test(url.hostname)) return false;
+      if (!/^\/(ephemeral-)?attachments\//.test(url.pathname)) return false;
+      const ex = url.searchParams.get("ex");
+      return Boolean(ex && /^[0-9a-f]{1,12}$/i.test(ex) && parseInt(ex, 16) * 1000 < Date.now());
+    } catch {
+      return false;
+    }
+  }
+
+  /** Адрес через прокси встраиваний Stoat (January): …/proxy?url=… */
+  function viaProxy(src) {
+    try {
+      const url = new URL(src, location.href);
+      return url.pathname.endsWith("/proxy") && /^https?:\/\//i.test(url.searchParams.get("url") ?? "");
+    } catch {
+      return false;
+    }
+  }
 
   /** Сбой загрузки — в журнал клиента */
   function reportMedia(media, event, attempts) {
@@ -755,7 +799,7 @@
   /**
    * Самовосстановление загрузки media. wanted() — пользователь хочет, чтобы
    * оно играло; onRetry(resume) — загрузка началась заново; onGiveUp(reason)
-   * — повторять бесполезно ("missing" | "hevc" | "format").
+   * — повторять бесполезно ("missing" | "expired" | "hevc" | "format").
    */
   function keepLoading(media, { wanted, onRetry, onGiveUp }) {
     /** Повторы для адреса src (новый адрес — повторы заново) */
@@ -763,6 +807,10 @@
     let src = media.currentSrc || media.src;
     let timer = 0;
     let last = performance.now();
+    /** Когда (performance.now) адрес src не загрузился первый раз */
+    let firstError = 0;
+    /** Повтор после того, как прокси забыл ошибку, уже был */
+    let proxyRetried = false;
     const touch = () => (last = performance.now());
     const report = (event) => reportMedia(media, event, attempts);
 
@@ -787,9 +835,21 @@
 
     function onError() {
       const current = media.currentSrc || media.src;
-      if (current !== src) [src, attempts] = [current, 0];
+      if (current !== src) [src, attempts, firstError, proxyRetried] = [current, 0, 0, false];
       report("error");
+      if (expiredDiscord(current)) {
+        report("give-up expired");
+        return onGiveUp("expired");
+      }
+      firstError ||= performance.now();
       if (attempts < QUICK_RETRIES_MS.length) return later(QUICK_RETRIES_MS[attempts]);
+      // прокси Stoat отвечает запомненной ошибкой — повтор, когда он её забудет
+      // (отдельные запросы failureOf к прокси получили бы ту же ошибку)
+      if (!proxyRetried && viaProxy(current)) {
+        proxyRetried = true;
+        report("proxy retry later");
+        return later(Math.max(0, firstError + PROXY_FORGETS_MS - performance.now()));
+      }
       const failed = media.error;
       void failureOf(media).then((reason) => {
         if (media.error !== failed || timer) return;
@@ -1342,7 +1402,8 @@
       full.setIcon(fullscreen ? "fullscreenExit" : "fullscreen");
       full.setTip(withKey(fullscreen ? text.exitFullscreen : text.fullscreen, "f"));
       errorTitle.textContent = text.videoError;
-      errorHint.textContent = { network: text.networkError, hevc: text.hevcError }[failure] ?? text.errorHint;
+      errorHint.textContent =
+        { network: text.networkError, hevc: text.hevcError, expired: text.expiredError }[failure] ?? text.errorHint;
       storeLink.hidden = failure !== "hevc";
       storeLink.textContent = text.hevcStore;
       vol.sync();
@@ -1386,7 +1447,7 @@
     // ▶ уже нажат — сразу; на вид это обычная загрузка.
     async function cannotPlay(reason) {
       failure = reason === "missing" ? "network" : reason;
-      if (reason === "missing" || original) return showError();
+      if (reason === "missing" || reason === "expired" || original) return showError();
       const src = currentSrc();
       const status = await transcode(src, false).catch(() => ({ state: "unavailable" }));
       if (currentSrc() !== src) return;
@@ -1601,6 +1662,8 @@
     const repeat = button("repeat", "ap-toggle");
     const speedButton = h("button", { type: "button", class: "ap-button ap-speed-button ap-edge" });
     const errorLine = h("div", { class: "ap-audio-error", hidden: true }, icon("error"), h("span"));
+    /** Ссылка Discord устарела (см. expiredDiscord) — сказать об этом */
+    let expired = false;
     const bar = h("div", { class: "ap-audio" }, current, seek.root, total, vol.root, repeat, speedButton);
 
     if (headphones) {
@@ -1652,7 +1715,7 @@
       repeat.setTip(audio.loop ? text.repeatOn : text.repeatOff);
       speedButton.dataset.tip = text.speed;
       speedButton.setAttribute("aria-label", text.speed);
-      errorLine.lastChild.textContent = text.audioError;
+      errorLine.lastChild.textContent = expired ? `${text.audioError}. ${text.expiredError}` : text.audioError;
       vol.sync();
       paintTime();
     }
@@ -1701,7 +1764,9 @@
     const healing = keepLoading(audio, {
       wanted: () => intent,
       onRetry: (resume) => resume && loading(),
-      onGiveUp: () => {
+      onGiveUp: (reason) => {
+        expired = reason === "expired";
+        sync();
         errorLine.hidden = false;
         card.classList.add("ap-failed");
         loaded();

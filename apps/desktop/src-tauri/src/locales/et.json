@@ -17,6 +17,9 @@
     "plugins": "Pluginad",
     "about": "Stoati töölauaklient: teemad ja pluginad.",
     "builtin": "Sisseehitatud",
+    "builtinName": {
+      "builtin:qol": "Elukvaliteet"
+    },
     "builtinDescription": {
       "builtin:qol": "Parandused ja mugavuse täiustused."
     },
@@ -28,7 +31,7 @@
         },
         "history": {
           "label": "Ajaloo töökindel laadimine",
-          "hint": "Kordab sõnumiajaloo päringuid, mis jäävad toppama või mille server tagasi lükkab."
+          "hint": "Kordab sõnumiajaloo päringuid, mis jäävad toppama või mille server tagasi lükkab, ega lase vestlusel vanemate sõnumite laadimisel hüpata."
         },
         "media_player": {
           "label": "Täiustatud meediapleier",
@@ -77,7 +80,7 @@
     "gifPreviewsEmpty": "Eelvaadete kaust on tühi",
     "hotkeys": "Kiirklahvid",
     "hotkeysIntro": "Need töötavad kõikjal, ka siis, kui klient on minimeeritud või süsteemisalve peidetud. Kliendi aknas teeb kiirklahv ainult oma toimingu; teised programmid saavad selle samuti. Kõnetoimingud töötavad nagu kõnekaardi nupud.",
-    "hotkeysInactive": "Kiirklahvid hakkavad tööle, kui „Quality of Life” uuesti käivitub – pärast kliendi uuesti laadimist.",
+    "hotkeysInactive": "Kiirklahvid hakkavad tööle, kui „Elukvaliteet” uuesti käivitub – pärast kliendi uuesti laadimist.",
     "hotkeyActions": {
       "toggle_mute": "Mikrofon",
       "toggle_deafen": "Heli",
@@ -98,7 +101,6 @@
       "x2": "Hiire edasinupp",
       "key": "Klahv {0}"
     },
-    "network": "Võrgujuurdepääs: {0}",
     "needsGrant": "Ootab võrguluba",
     "broken": "Pole laaditud: {0}",
     "allow": "Luba",
@@ -115,19 +117,21 @@
     "pluginActions": "Pluginate toimingud",
     "openPlugins": "Pluginate kaust",
     "catalog": "Pluginate kataloog",
-    "catalogIntro": "Pluginad Arachnid Clienti hoidlast. Allalaaditud plugin on välja lülitatud — lülita see pluginate loendis sisse.",
     "catalogLoading": "Kataloogi laadimine…",
     "catalogEmpty": "Kataloogis pole veel pluginaid.",
     "catalogFailed": "Kataloog ei laadinud: {0}",
+    "catalogChecking": "Kataloogi uuenduste kontrollimine…",
+    "catalogStale": "Kataloogi ei värskendatud: {0}. Näidatakse salvestatud loendit.",
     "refreshCatalog": "Värskenda loendit",
     "retry": "Proovi uuesti",
     "install": "Laadi alla",
     "update": "Uuenda versioonile {0}",
-    "reinstall": "Laadi uuesti alla",
+    "reinstall": "Installi uuesti",
     "removePlugin": "Eemalda",
     "removeTitle": "Kas eemaldada „{0}“?",
     "removeIntro": "Plugin eemaldatakse koos selle seadete ja andmetega.",
     "installing": "Allalaadimine…",
+    "installingPercent": "Allalaadimine… {0}%",
     "installed": "Paigaldatud",
     "installedOff": "Paigaldatud — lülita see pluginate loendis sisse",
     "updateAvailable": "Uuendus saadaval (paigaldatud versioon {0})",
@@ -302,6 +306,7 @@
     "errorHint": "Seda vormingut ei toetata, kuid faili saab alla laadida.",
     "networkError": "Faili ei laaditud — kontrolli ühendust.",
     "hevcError": "See video on HEVC-vormingus (H.265): selle esitamiseks installi Microsoft Store’ist „HEVC-videolaiendid“.",
+    "expiredError": "Discordi link on aegunud: Discordi faililingid kehtivad umbes ööpäeva, seda faili enam laadida ei saa.",
     "hevcStore": "Ava Microsoft Store",
     "nowPlaying": "Taasesitusriba",
     "previous": "Eelmine",

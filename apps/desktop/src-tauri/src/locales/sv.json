@@ -17,6 +17,9 @@
     "plugins": "Plugins",
     "about": "Skrivbordsklient för Stoat: teman och plugins.",
     "builtin": "Inbyggd",
+    "builtinName": {
+      "builtin:qol": "Livskvalitet"
+    },
     "builtinDescription": {
       "builtin:qol": "Rättningar och bekvämlighetsförbättringar."
     },
@@ -28,7 +31,7 @@
         },
         "history": {
           "label": "Pålitlig laddning av historik",
-          "hint": "Upprepar förfrågningar om meddelandehistorik som hänger sig eller avvisas av servern."
+          "hint": "Upprepar förfrågningar om meddelandehistorik som hänger sig eller avvisas av servern och hindrar chatten från att hoppa medan äldre meddelanden laddas."
         },
         "media_player": {
           "label": "Förbättrad mediaspelare",
@@ -77,7 +80,7 @@
     "gifPreviewsEmpty": "Mappen för förhandsvisningar är tom",
     "hotkeys": "Kortkommandon",
     "hotkeysIntro": "De fungerar överallt, även när klienten är minimerad eller dold i meddelandefältet. I klientfönstret utför ett kortkommando bara sin åtgärd; andra program tar också emot det. Samtalsåtgärder fungerar som knapparna på samtalskortet.",
-    "hotkeysInactive": "Kortkommandon börjar fungera när ”Quality of Life” körs igen – efter att klienten laddats om.",
+    "hotkeysInactive": "Kortkommandon börjar fungera när ”Livskvalitet” körs igen – efter att klienten laddats om.",
     "hotkeyActions": {
       "toggle_mute": "Mikrofon",
       "toggle_deafen": "Ljud",
@@ -98,7 +101,6 @@
       "x2": "Musknappen Framåt",
       "key": "Tangent {0}"
     },
-    "network": "Nätverksåtkomst: {0}",
     "needsGrant": "Väntar på nätverksbehörighet",
     "broken": "Inte inläst: {0}",
     "allow": "Tillåt",
@@ -115,19 +117,21 @@
     "pluginActions": "Pluginåtgärder",
     "openPlugins": "Pluginmapp",
     "catalog": "Tilläggskatalog",
-    "catalogIntro": "Tillägg från Arachnid Clients kodförråd. Ett nedladdat tillägg är avstängt — slå på det i tilläggslistan.",
     "catalogLoading": "Läser in katalogen…",
     "catalogEmpty": "Katalogen har inga tillägg ännu.",
     "catalogFailed": "Katalogen lästes inte in: {0}",
+    "catalogChecking": "Söker efter uppdateringar av katalogen…",
+    "catalogStale": "Katalogen uppdaterades inte: {0}. Den sparade listan visas.",
     "refreshCatalog": "Uppdatera listan",
     "retry": "Försök igen",
     "install": "Ladda ned",
     "update": "Uppdatera till {0}",
-    "reinstall": "Ladda ned igen",
+    "reinstall": "Installera om",
     "removePlugin": "Ta bort",
     "removeTitle": "Ta bort ”{0}”?",
     "removeIntro": "Tillägget tas bort tillsammans med sina inställningar och data.",
     "installing": "Laddar ned…",
+    "installingPercent": "Laddar ned… {0} %",
     "installed": "Installerat",
     "installedOff": "Installerat — slå på det i tilläggslistan",
     "updateAvailable": "Uppdatering finns (version {0} installerad)",
@@ -302,6 +306,7 @@
     "errorHint": "Formatet stöds inte, men filen kan laddas ned.",
     "networkError": "Filen lästes inte in – kontrollera anslutningen.",
     "hevcError": "Videon är i HEVC-format (H.265): installera ”HEVC-videotillägg” från Microsoft Store för att spela upp den.",
+    "expiredError": "Discord-länken har gått ut: Discords fillänkar gäller bara ungefär ett dygn, så filen kan inte längre laddas.",
     "hevcStore": "Öppna Microsoft Store",
     "nowPlaying": "Uppspelningsfält",
     "previous": "Föregående",

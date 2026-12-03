@@ -111,6 +111,7 @@ const BRIDGE_PERMISSIONS: &[&str] = &[
     "allow-extensions-reset-plugin",
     "allow-extensions-remove-plugin",
     "allow-extensions-catalog",
+    "allow-extensions-catalog-saved",
     "allow-extensions-install-plugin",
     "allow-plugin-storage-get",
     "allow-plugin-storage-set",
@@ -138,6 +139,7 @@ const BRIDGE_PERMISSIONS: &[&str] = &[
     "allow-hotkeys-record",
     "allow-media-transcode",
     "allow-media-report",
+    "allow-scroll-report",
     // перетаскивание за рамку for-web вне Windows (см. bridge.js)
     "core:window:allow-start-dragging",
 ];
@@ -401,6 +403,7 @@ pub fn run() {
             extensions::extensions_reset_plugin,
             extensions::extensions_remove_plugin,
             catalog::extensions_catalog,
+            catalog::extensions_catalog_saved,
             catalog::extensions_install_plugin,
             extensions::plugin_storage_get,
             extensions::plugin_storage_set,
@@ -428,6 +431,7 @@ pub fn run() {
             hotkeys::hotkeys_record,
             transcode::media_transcode,
             transcode::media_report,
+            desktop::scroll_report,
         ])
         .run(context)
         .expect("ошибка запуска Tauri-приложения");

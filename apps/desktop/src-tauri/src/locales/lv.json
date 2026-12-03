@@ -17,6 +17,9 @@
     "plugins": "Spraudņi",
     "about": "Stoat darbvirsmas klients: motīvi un spraudņi.",
     "builtin": "Iebūvēts",
+    "builtinName": {
+      "builtin:qol": "Dzīves kvalitāte"
+    },
     "builtinDescription": {
       "builtin:qol": "Labojumi un ērtību uzlabojumi."
     },
@@ -28,7 +31,7 @@
         },
         "history": {
           "label": "Uzticama vēstures ielāde",
-          "hint": "Atkārto ziņu vēstures pieprasījumus, kas iestrēgst vai kurus serveris noraida."
+          "hint": "Atkārto ziņu vēstures pieprasījumus, kas iestrēgst vai kurus serveris noraida, un neļauj tērzēšanai lēkāt, kamēr ielādējas vecākas ziņas."
         },
         "media_player": {
           "label": "Uzlabots multivides atskaņotājs",
@@ -77,7 +80,7 @@
     "gifPreviewsEmpty": "Priekšskatījumu mape ir tukša",
     "hotkeys": "Īsinājumtaustiņi",
     "hotkeysIntro": "Tie darbojas visur, pat ja klients ir minimizēts vai paslēpts paziņojumu apgabalā. Klienta logā īsinājumtaustiņš veic tikai savu darbību; arī citas programmas to saņem. Zvana darbības strādā kā zvana kartītes pogas.",
-    "hotkeysInactive": "Īsinājumtaustiņi sāks darboties, kad “Quality of Life” atkal būs palaists – pēc klienta pārlādes.",
+    "hotkeysInactive": "Īsinājumtaustiņi sāks darboties, kad “Dzīves kvalitāte” atkal būs palaists – pēc klienta pārlādes.",
     "hotkeyActions": {
       "toggle_mute": "Mikrofons",
       "toggle_deafen": "Skaņa",
@@ -98,7 +101,6 @@
       "x2": "Peles poga Uz priekšu",
       "key": "Taustiņš {0}"
     },
-    "network": "Piekļuve tīklam: {0}",
     "needsGrant": "Gaida tīkla atļauju",
     "broken": "Nav ielādēts: {0}",
     "allow": "Atļaut",
@@ -115,19 +117,21 @@
     "pluginActions": "Spraudņu darbības",
     "openPlugins": "Spraudņu mape",
     "catalog": "Spraudņu katalogs",
-    "catalogIntro": "Spraudņi no Arachnid Client repozitorija. Lejupielādēts spraudnis ir izslēgts — ieslēdziet to spraudņu sarakstā.",
     "catalogLoading": "Ielādē katalogu…",
     "catalogEmpty": "Katalogā vēl nav spraudņu.",
     "catalogFailed": "Katalogs netika ielādēts: {0}",
+    "catalogChecking": "Pārbauda kataloga atjauninājumus…",
+    "catalogStale": "Katalogs netika atjaunināts: {0}. Rādīts saglabātais saraksts.",
     "refreshCatalog": "Atsvaidzināt sarakstu",
     "retry": "Mēģināt vēlreiz",
     "install": "Lejupielādēt",
     "update": "Atjaunināt uz {0}",
-    "reinstall": "Lejupielādēt vēlreiz",
+    "reinstall": "Pārinstalēt",
     "removePlugin": "Noņemt",
     "removeTitle": "Noņemt “{0}”?",
     "removeIntro": "Spraudnis tiks noņemts kopā ar tā iestatījumiem un datiem.",
     "installing": "Lejupielādē…",
+    "installingPercent": "Lejupielādē… {0}%",
     "installed": "Instalēts",
     "installedOff": "Instalēts — ieslēdziet to spraudņu sarakstā",
     "updateAvailable": "Pieejams atjauninājums (instalēta versija {0})",
@@ -302,6 +306,7 @@
     "errorHint": "Šis formāts netiek atbalstīts, bet failu var lejupielādēt.",
     "networkError": "Fails netika ielādēts — pārbaudiet savienojumu.",
     "hevcError": "Šis video ir HEVC (H.265) formātā: lai to atskaņotu, instalējiet „HEVC video paplašinājumi” no Microsoft Store.",
+    "expiredError": "Discord saites derīgums ir beidzies: Discord failu saites derīgas apmēram dienu, šo failu vairs nevar ielādēt.",
     "hevcStore": "Atvērt Microsoft Store",
     "nowPlaying": "Atskaņošanas josla",
     "previous": "Iepriekšējais",

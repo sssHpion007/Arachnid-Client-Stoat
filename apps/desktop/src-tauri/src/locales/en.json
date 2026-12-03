@@ -17,6 +17,9 @@
     "plugins": "Plugins",
     "about": "Desktop client for Stoat: themes and plugins.",
     "builtin": "Built-in",
+    "builtinName": {
+      "builtin:qol": "Quality of Life"
+    },
     "builtinDescription": {
       "builtin:qol": "Fixes and quality of life improvements."
     },
@@ -28,7 +31,7 @@
         },
         "history": {
           "label": "Reliable History Loading",
-          "hint": "Retries message history requests that hang or are rejected by the server."
+          "hint": "Retries message history requests that hang or are rejected by the server, and keeps the chat from jumping while older messages load."
         },
         "media_player": {
           "label": "Enhanced Media Player",
@@ -98,7 +101,6 @@
       "x2": "Mouse Forward Button",
       "key": "Key {0}"
     },
-    "network": "Network access: {0}",
     "needsGrant": "Waiting for network permission",
     "broken": "Not loaded: {0}",
     "allow": "Allow",
@@ -115,19 +117,21 @@
     "pluginActions": "Plugin Actions",
     "openPlugins": "Plugins Folder",
     "catalog": "Plugin Catalog",
-    "catalogIntro": "Plugins from the Arachnid Client repository. A downloaded plugin is off — turn it on in the plugin list.",
     "catalogLoading": "Loading the catalog…",
     "catalogEmpty": "There are no plugins in the catalog yet.",
     "catalogFailed": "The catalog did not load: {0}",
+    "catalogChecking": "Checking for catalog updates…",
+    "catalogStale": "Could not refresh the catalog: {0}. Showing the saved list.",
     "refreshCatalog": "Refresh List",
     "retry": "Retry",
     "install": "Download",
     "update": "Update to {0}",
-    "reinstall": "Download Again",
+    "reinstall": "Reinstall",
     "removePlugin": "Remove",
     "removeTitle": "Remove “{0}”?",
     "removeIntro": "The plugin will be removed together with its settings and data.",
     "installing": "Downloading…",
+    "installingPercent": "Downloading… {0}%",
     "installed": "Installed",
     "installedOff": "Installed — turn it on in the plugin list",
     "updateAvailable": "Update available (version {0} installed)",
@@ -302,6 +306,7 @@
     "errorHint": "This format isn't supported, but you can download the file.",
     "networkError": "The file didn't load — check your connection.",
     "hevcError": "This video is HEVC (H.265): to play it, install HEVC Video Extensions from the Microsoft Store.",
+    "expiredError": "The Discord link has expired: Discord file links only last about a day, so this file can no longer be loaded.",
     "hevcStore": "Open Microsoft Store",
     "nowPlaying": "Playback bar",
     "previous": "Previous",

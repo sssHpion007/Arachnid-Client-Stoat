@@ -25,6 +25,7 @@ const COMMANDS: &[&str] = &[
     "extensions_reset_plugin",
     "extensions_remove_plugin",
     "extensions_catalog",
+    "extensions_catalog_saved",
     "extensions_install_plugin",
     "plugin_storage_get",
     "plugin_storage_set",
@@ -52,6 +53,7 @@ const COMMANDS: &[&str] = &[
     "hotkeys_record",
     "media_transcode",
     "media_report",
+    "scroll_report",
 ];
 
 /// Встроить ffmpeg для перекодирования видео (`src/transcode.rs`): путь к
