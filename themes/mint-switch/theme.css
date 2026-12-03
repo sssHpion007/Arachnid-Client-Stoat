@@ -193,6 +193,11 @@ mdui-checkbox:focus-visible::part(control) {
   outline-offset: -2px;
 }
 
+/* The outer group also clips its child, so reduce both radii to avoid a pill-shaped trigger. */
+.arachnid-group:has(> .arachnid-collapse) {
+  border-radius: 14px !important;
+}
+
 /* Dropdown panels float over following settings instead of expanding the page. */
 .arachnid-group:has(> .arachnid-collapse[data-open]) {
   position: relative;
