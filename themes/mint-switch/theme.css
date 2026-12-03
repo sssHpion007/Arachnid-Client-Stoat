@@ -69,14 +69,15 @@ mdui-checkbox:focus-visible::part(control) {
   outline-offset: 2px;
 }
 
-/* Turn the desktop settings' clipped pill groups into separate rounded cards. */
-.settings_cont div:has(> div > a mdui-checkbox) > div:has(> a) {
+/* CategoryButton.Group rows: separate rounded cards, not one clipped pill. */
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) {
   gap: 6px !important;
   border-radius: 0 !important;
   overflow: visible !important;
 }
 
-.settings_cont div:has(> div > a mdui-checkbox) > div:has(> a) > a {
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) > a,
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) > a a {
   border-radius: 14px !important;
 }
 
@@ -206,6 +207,21 @@ mdui-checkbox:focus-visible::part(control) {
 
 /* The outer group also clips its child, so reduce both radii to avoid a pill-shaped trigger. */
 .arachnid-group:has(> .arachnid-collapse) {
+  border-radius: 14px !important;
+}
+
+/* Installed-plugin and hotkey rows are separate rounded cards; action buttons match their shape. */
+.arachnid-group:has(> .arachnid-item) {
+  gap: 6px !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.arachnid-group:has(> .arachnid-item) > .arachnid-item {
+  border-radius: 14px !important;
+}
+
+.arachnid-button {
   border-radius: 14px !important;
 }
 
