@@ -1,4 +1,4 @@
 name = "Rounded Switches"
-version = "1.0.0"
-description = "Wide toggle tracks with rounded-square thumbs colored by the active Stoat theme."
+version = "1.1.0"
+description = "Rounded-square toggles and a theme-colored, animated Light / System / Dark selector."
 main = "theme.css"
