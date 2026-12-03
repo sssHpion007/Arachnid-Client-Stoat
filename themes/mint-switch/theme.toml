@@ -1,0 +1,4 @@
+name = "Mint Switches"
+version = "1.0.0"
+description = "Wide pill-shaped toggles with a mint track and a dark-green thumb."
+main = "theme.css"

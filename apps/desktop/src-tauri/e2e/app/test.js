@@ -1520,8 +1520,8 @@ ${sidebarGroup("", [
       );
       // «Внешний вид», как его строит for-web: заголовок страницы (Text с
       // Breadcrumbs) — первый в колонке, за ним блок страницы с приветствием и
-      // «Colours». «Папка тем» и «QuickCSS» — справа напротив заголовка, пока
-      // открыта эта страница
+      // «Colours». Каталог тем, «Папка тем» и «QuickCSS» — справа напротив
+      // заголовка, пока открыта эта страница
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
       pageTitle.style.cssText = "font-size:22px";
@@ -1546,8 +1546,8 @@ ${sidebarGroup("", [
       appearancePage.remove();
       pageTitle.remove();
       await check(
-        "«Внешний вид»: «Папка тем» и «QuickCSS» справа напротив заголовка",
-        ["Папка тем,QuickCSS", "Themes Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
+        "«Внешний вид»: каталог тем, папка тем и QuickCSS напротив заголовка",
+        ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
           appearanceHeader.right === 0 &&
           appearanceHeader.sameRow &&
           appearanceHeader.inPage === 0 &&

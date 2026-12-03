@@ -1695,10 +1695,18 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   /** Те же кнопки, что «Папка плагинов» в разделе «Плагины» */
-  const appearanceButtons = () => [
-    button(text.openThemes, () => openFolder("themes"), undefined, "folder_open"),
-    button(text.quickCss, openQuickCss, undefined, "css"),
-  ];
+  const appearanceButtons = () => {
+    const catalog = button(text.themeCatalog, () => openCatalog("themes"), "filled", "download");
+    Object.assign(catalog, {
+      onpointerenter: () => prefetchCatalog("themes"),
+      onfocus: () => prefetchCatalog("themes"),
+    });
+    return [
+      catalog,
+      button(text.openThemes, () => openFolder("themes"), undefined, "folder_open"),
+      button(text.quickCss, openQuickCss, undefined, "css"),
+    ];
+  };
 
   function enhanceAppearance(content) {
     const column = content.querySelector(".settings_cont")?.firstElementChild;
@@ -2116,33 +2124,44 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   // Скачивание — кольцо вокруг значка плагина заполняется по ходу
   // (catalogProgress из catalog.rs), как в Play Маркете.
 
-  /** Открытый каталог: { render, load, progress } */
+  /** Открытые каталоги: { render, load, progress } */
   let catalogView = null;
-  /** Запрос каталога, начатый при наведении на «Каталог»: { language, promise, at } */
+  let themeCatalogView = null;
+  /** Запросы каталога, начатые при наведении на кнопку */
   let catalogPrefetch = null;
+  let themeCatalogPrefetch = null;
   /** Сколько годится запрос, начатый при наведении, мс */
   const CATALOG_PREFETCH_MS = 15000;
   const SVG = "http://www.w3.org/2000/svg";
 
   /** Запрос каталога; `reuse` — взять начатый при наведении */
-  function requestCatalog(refresh, reuse = false) {
+  function requestCatalog(kind, refresh, reuse = false) {
+    const themes = kind === "themes";
     const language = i18n.language() ?? "";
-    const early = catalogPrefetch;
+    const early = themes ? themeCatalogPrefetch : catalogPrefetch;
     if (reuse && !refresh && early?.language === language && Date.now() - early.at < CATALOG_PREFETCH_MS) {
       return early.promise;
     }
-    const promise = invoke("extensions_catalog", { language, refresh });
-    catalogPrefetch = { language, promise, at: Date.now() };
+    const promise = themes
+      ? invoke("extensions_themes_catalog", { refresh })
+      : invoke("extensions_catalog", { language, refresh });
+    const saved = { language, promise, at: Date.now() };
+    if (themes) themeCatalogPrefetch = saved;
+    else catalogPrefetch = saved;
     promise.catch(() => {
-      if (catalogPrefetch?.promise === promise) catalogPrefetch = null;
+      if (themes && themeCatalogPrefetch?.promise === promise) themeCatalogPrefetch = null;
+      else if (!themes && catalogPrefetch?.promise === promise) catalogPrefetch = null;
     });
     return promise;
   }
 
-  /** Навели на «Каталог»: проверка свежести начнётся до щелчка */
-  function prefetchCatalog() {
-    if (catalogView || (catalogPrefetch && Date.now() - catalogPrefetch.at < CATALOG_PREFETCH_MS)) return;
-    void requestCatalog(false).catch(() => {});
+  /** Навели на кнопку каталога: проверка свежести начнётся до щелчка */
+  function prefetchCatalog(kind = "plugins") {
+    const themes = kind === "themes";
+    const view = themes ? themeCatalogView : catalogView;
+    const early = themes ? themeCatalogPrefetch : catalogPrefetch;
+    if (view || (early && Date.now() - early.at < CATALOG_PREFETCH_MS)) return;
+    void requestCatalog(kind, false).catch(() => {});
   }
 
   /** Кольцо хода скачивания: `fraction` 0…1, `null` — ход пока неизвестен */
@@ -2167,10 +2186,20 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     bar.style.strokeDashoffset = known ? String(100 - Math.round(Math.min(1, Math.max(0, fraction)) * 100)) : "";
   }
 
-  function openCatalog() {
+  function openCatalog(kind = "plugins") {
     if (!document.body) return;
-    /** Плагины каталога; `null` — ещё нет ни сохранённых, ни новых */
-    let plugins = null;
+    const themesCatalog = kind === "themes";
+    const currentView = () => (themesCatalog ? themeCatalogView : catalogView);
+    const setCurrentView = (view) => {
+      if (themesCatalog) themeCatalogView = view;
+      else catalogView = view;
+    };
+    const clearPrefetch = () => {
+      if (themesCatalog) themeCatalogPrefetch = null;
+      else catalogPrefetch = null;
+    };
+    /** Расширения каталога; `null` — ещё нет ни сохранённых, ни новых */
+    let entries = null;
     /** Идёт загрузка или проверка свежести */
     let loading = true;
     /** Каталог не получен: текст ошибки */
@@ -2191,11 +2220,13 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       loading = true;
       loadError = null;
       render();
-      if (!plugins && !refresh) {
-        const saved = await invoke("extensions_catalog_saved", { language: language() }).catch(() => null);
+      if (!entries && !refresh) {
+        const saved = themesCatalog
+          ? await invoke("extensions_themes_catalog_saved").catch(() => null)
+          : await invoke("extensions_catalog_saved", { language: language() }).catch(() => null);
         if (run !== generation) return;
         if (saved) {
-          plugins = saved.plugins;
+          entries = themesCatalog ? saved.themes : saved.plugins;
           // сверялся недавно — сеть не нужна вовсе
           if (saved.fresh) {
             loading = false;
@@ -2205,9 +2236,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         }
       }
       try {
-        const list = await requestCatalog(refresh, reuse);
+        const list = await requestCatalog(kind, refresh, reuse);
         if (run !== generation) return;
-        plugins = list;
+        entries = list;
       } catch (error) {
         if (run !== generation) return;
         loadError = i18n.errorText(error);
@@ -2216,21 +2247,27 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       render();
     }
 
-    function install(plugin) {
-      busy = plugin.id;
+    function install(entry) {
+      busy = entry.id;
       progress = null;
       failure = null;
-      catalogPrefetch = null;
+      clearPrefetch();
       render();
-      invoke("extensions_install_plugin", { id: plugin.id, language: language() })
-        .then((list) => (plugins = list))
-        .catch((error) => (failure = { id: plugin.id, message: i18n.errorText(error) }))
+      const command = themesCatalog ? "extensions_install_theme" : "extensions_install_plugin";
+      const args = themesCatalog ? { id: entry.id } : { id: entry.id, language: language() };
+      invoke(command, args)
+        .then((list) => (entries = list))
+        .catch((error) => (failure = { id: entry.id, message: i18n.errorText(error) }))
         .finally(() => {
           busy = null;
           progress = null;
           render();
           void refresh();
         });
+    }
+
+    function useTheme(entry) {
+      void change("extensions_set_theme", { file: entry.id });
     }
 
     const fraction = () => (progress?.total > 0 ? progress.received / progress.total : null);
@@ -2248,36 +2285,48 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       busyNodes.label.textContent = progressLabel();
     }
 
-    function tile(plugin) {
-      const name = plugin.name ?? plugin.id;
-      const local = overview?.plugins?.find((entry) => entry.file === plugin.id);
-      const downloading = busy === plugin.id;
+    function tile(entry) {
+      const name = entry.name ?? entry.id;
+      const local = themesCatalog
+        ? overview?.themes?.find((theme) => theme.file === entry.id)
+        : overview?.plugins?.find((plugin) => plugin.file === entry.id);
+      const activeTheme = themesCatalog && overview?.theme === entry.id;
+      const downloading = busy === entry.id;
       // версия, размер и папка — внизу плитки, всегда на виду
-      const meta = [plugin.version && text.version(plugin.version), plugin.size ? formatSize(plugin.size) : null, plugin.id]
+      const meta = [entry.version && text.version(entry.version), entry.size ? formatSize(entry.size) : null, entry.id]
         .filter(Boolean)
         .join(" · ");
       let status = null;
-      let kind = "status";
-      if (failure?.id === plugin.id) [status, kind] = [text.installFailed(failure.message), "error"];
-      else if (plugin.error) [status, kind] = [text.broken(plugin.error), "error"];
-      else if (plugin.update) [status, kind] = [text.updateAvailable(plugin.installedVersion ?? "?"), "update"];
-      else if (plugin.installed && local && !local.enabled) status = text.installedOff;
-      else if (plugin.installed) status = text.installed;
+      let statusKind = "status";
+      if (failure?.id === entry.id) [status, statusKind] = [text.installFailed(failure.message), "error"];
+      else if (entry.error) [status, statusKind] = [text.broken(entry.error), "error"];
+      else if (entry.update) [status, statusKind] = [text.updateAvailable(entry.installedVersion ?? "?"), "update"];
+      else if (themesCatalog && activeTheme) status = text.themeActive;
+      else if (!themesCatalog && entry.installed && local && !local.enabled) status = text.installedOff;
+      else if (entry.installed) status = text.installed;
 
-      const locked = busy !== null || Boolean(plugin.error);
+      const locked = busy !== null || Boolean(entry.error);
       let actions;
       let label = null;
       if (downloading) {
         label = h("span", { class: "arachnid-tile-progress", role: "status" }, progressLabel());
         actions = [label];
-      } else if (!plugin.installed) {
-        actions = [button(text.install, () => install(plugin), "filled", "download")];
+      } else if (!entry.installed) {
+        actions = [button(text.install, () => install(entry), "filled", "download")];
+      } else if (themesCatalog) {
+        actions = [
+          entry.update
+            ? button(text.update(entry.version), () => install(entry), "filled")
+            : activeTheme
+              ? button(text.reinstall, () => install(entry), "text")
+              : button(text.useTheme, () => useTheme(entry), "filled", "palette"),
+        ];
       } else {
         actions = [
-          plugin.update
-            ? button(text.update(plugin.version), () => install(plugin), "filled")
-            : button(text.reinstall, () => install(plugin), "text"),
-          iconButton("delete", text.removePlugin, () => confirmRemove(plugin.id, name, () => load())),
+          entry.update
+            ? button(text.update(entry.version), () => install(entry), "filled")
+            : button(text.reinstall, () => install(entry), "text"),
+          iconButton("delete", text.removePlugin, () => confirmRemove(entry.id, name, () => load())),
         ];
       }
       for (const control of actions) if (control instanceof HTMLButtonElement) control.disabled = locked;
@@ -2291,7 +2340,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         "div",
         {
           class: "arachnid-tile",
-          dataset: { arachnidCatalogPlugin: plugin.id, ...(downloading ? { downloading: "" } : {}), ...(plugin.installed ? { installed: "" } : {}) },
+          dataset: {
+            [themesCatalog ? "arachnidCatalogTheme" : "arachnidCatalogPlugin"]: entry.id,
+            ...(downloading ? { downloading: "" } : {}),
+            ...(entry.installed ? { installed: "" } : {}),
+          },
           ...tipHandlers(),
         },
         h(
@@ -2301,17 +2354,30 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
             "div",
             { class: "arachnid-tile-icon" },
             ring,
-            h("div", { class: "arachnid-tile-badge" }, plugin.icon ? pluginIcon(plugin.icon) : icon("extension")),
+            h(
+              "div",
+              { class: "arachnid-tile-badge" },
+              !themesCatalog && entry.icon ? pluginIcon(entry.icon) : icon(themesCatalog ? "palette" : "extension"),
+            ),
           ),
           h(
             "div",
             { class: "arachnid-tile-heading", dataset: { tipStart: "" } },
             h("div", { class: "arachnid-tile-name", dataset: { tip: "title" } }, name),
-            plugin.author ? h("div", { class: "arachnid-tile-author" }, text.author(plugin.author)) : null,
+            entry.author ? h("div", { class: "arachnid-tile-author" }, text.author(entry.author)) : null,
           ),
         ),
-        h("div", { class: "arachnid-tile-description", dataset: { tip: "text" } }, plugin.description ?? ""),
-        status ? h("div", { class: "arachnid-tile-status", dataset: { kind, tip: "text", tipKind: kind === "error" ? "error" : "note" } }, status) : null,
+        h("div", { class: "arachnid-tile-description", dataset: { tip: "text" } }, entry.description ?? ""),
+        status
+          ? h(
+              "div",
+              {
+                class: "arachnid-tile-status",
+                dataset: { kind: statusKind, tip: "text", tipKind: statusKind === "error" ? "error" : "note" },
+              },
+              status,
+            )
+          : null,
         h(
           "div",
           { class: "arachnid-tile-foot" },
@@ -2357,7 +2423,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           "div",
           { class: "arachnid-catalog-status", role: "status" },
           h("span", { class: "arachnid-spinner", "aria-hidden": "true" }),
-          h("span", {}, plugins ? text.catalogChecking : text.catalogLoading),
+          h("span", {}, entries ? (themesCatalog ? text.themeCatalogChecking : text.catalogChecking) : (themesCatalog ? text.themeCatalogLoading : text.catalogLoading)),
         );
       }
       if (loadError) {
@@ -2365,7 +2431,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           "div",
           { class: "arachnid-catalog-status", role: "alert", dataset: { error: "" } },
           icon("cloud_off"),
-          h("span", {}, plugins ? text.catalogStale(loadError) : text.catalogFailed(loadError)),
+          h("span", {}, entries
+            ? (themesCatalog ? text.themeCatalogStale(loadError) : text.catalogStale(loadError))
+            : (themesCatalog ? text.themeCatalogFailed(loadError) : text.catalogFailed(loadError))),
           button(text.retry, () => load({ refresh: true }), "text", "refresh"),
         );
       }
@@ -2373,13 +2441,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
 
     function render() {
-      if (catalogView?.body !== body) return;
+      if (currentView()?.body !== body) return;
       busyNodes = null;
       let content;
-      if (plugins) {
-        content = plugins.length
-          ? h("div", { class: "arachnid-catalog-grid" }, plugins.map(tile))
-          : h("span", { class: "arachnid-label" }, text.catalogEmpty);
+      if (entries) {
+        const empty = themesCatalog ? text.themeCatalogEmpty : text.catalogEmpty;
+        content = entries.length
+          ? h("div", { class: "arachnid-catalog-grid" }, entries.map(tile))
+          : h("span", { class: "arachnid-label" }, empty);
       } else if (loading) {
         content = h("div", { class: "arachnid-catalog-grid", "aria-busy": "true" }, Array.from({ length: 4 }, skeleton));
       } else {
@@ -2389,11 +2458,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
 
     const view = { body, render, load, progress: onProgress };
-    catalogView = view;
+    setCurrentView(view);
     const dialog = openDialog({
-      title: text.catalog,
+      title: themesCatalog ? text.themeCatalog : text.catalog,
       compact: true,
-      dataset: { arachnidCatalog: "" },
+      dataset: themesCatalog ? { arachnidThemeCatalog: "" } : { arachnidCatalog: "" },
       content: body,
       actions: [
         button(text.refreshCatalog, () => load({ refresh: true }), "text", "refresh"),
@@ -2401,7 +2470,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       ],
       onClose: () => {
         hideTooltip();
-        if (catalogView === view) catalogView = null;
+        if (currentView() === view) setCurrentView(null);
       },
     });
     void load({ reuse: true });
@@ -2614,8 +2683,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   function renderAll() {
     renderPage();
     renderAppearance();
-    // отметка «включите его в списке» зависит от выбора плагинов
+    // отметка о состоянии зависит от установленных тем и плагинов
     catalogView?.render();
+    themeCatalogView?.render();
     // пункт «Горячие клавиши» зависит от настроек «Quality of Life»
     queueScan();
   }
@@ -2653,8 +2723,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
     appearance?.actions.replaceChildren(...appearanceButtons());
     renderAll();
-    // названия и описания каталога — на новом языке
+    // подписи каталогов — на новом языке интерфейса
     void catalogView?.load();
+    void themeCatalogView?.load();
   });
 
   desktop.subscribe((type, detail) => {
@@ -2664,6 +2735,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     else if (type === "open-quickcss") openQuickCss();
     else if (type === "hotkeys") void refreshHotkeys();
     else if (type === "catalog-progress") catalogView?.progress(detail);
+    else if (type === "theme-catalog-progress") themeCatalogView?.progress(detail);
   });
 
   function start() {

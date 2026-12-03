@@ -1,0 +1,65 @@
+/* Mint Switches: pill-shaped checkboxes inspired by the supplied reference. */
+:root {
+  --arachnid-toggle-track: #8ef5d3;
+  --arachnid-toggle-thumb: #174536;
+}
+
+/* Stoat for-web renders its settings as mdui-checkbox web components. */
+mdui-checkbox::part(control) {
+  box-sizing: border-box;
+  width: 56px;
+  height: 32px;
+  margin: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background-color: var(--arachnid-toggle-track);
+  background-image: radial-gradient(circle, var(--arachnid-toggle-thumb) 0 9px, transparent 9.5px);
+  background-repeat: no-repeat;
+  background-size: 20px 20px;
+  background-position: 6px center;
+  transition: background-position 180ms ease;
+}
+
+mdui-checkbox[checked]::part(control) {
+  background-position-x: calc(100% - 26px);
+}
+
+mdui-checkbox::part(checked-icon),
+mdui-checkbox::part(unchecked-icon),
+mdui-checkbox::part(indeterminate-icon) {
+  display: none;
+}
+
+mdui-checkbox[disabled]::part(control) {
+  opacity: 0.55;
+}
+
+mdui-checkbox:focus-visible::part(control) {
+  outline: 2px solid var(--arachnid-toggle-thumb);
+  outline-offset: 2px;
+}
+
+/* Fallback for Arachnid's native checkbox when MDUI hasn't loaded yet. */
+.arachnid-checkbox {
+  appearance: none;
+  box-sizing: border-box;
+  width: 56px;
+  height: 32px;
+  margin: 4px;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--arachnid-toggle-track);
+  background-image: radial-gradient(circle, var(--arachnid-toggle-thumb) 0 9px, transparent 9.5px);
+  background-repeat: no-repeat;
+  background-size: 20px 20px;
+  background-position: 6px center;
+  transition: background-position 180ms ease;
+}
+
+.arachnid-checkbox:checked {
+  background-position-x: calc(100% - 26px);
+}
+
+.arachnid-checkbox:disabled {
+  opacity: 0.55;
+}
