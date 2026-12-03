@@ -1919,9 +1919,11 @@ ${sidebarGroup("", [
       const newMessagesAnchor = document.createElement("div");
       newMessagesAnchor.style.cssText = "position:relative;z-index:10;height:0";
       const newMessagesSlot = document.createElement("div");
+      const newMessagesStyle = document.createElement("style");
+      newMessagesStyle.textContent = "[data-e2e-new-messages]{position:absolute;top:var(--gap-md,8px);width:280px;height:32px}";
+      document.head.append(newMessagesStyle);
       const newMessagesPill = document.createElement("div");
       newMessagesPill.dataset.e2eNewMessages = "";
-      newMessagesPill.style.cssText = "position:absolute;top:var(--gap-md,8px);width:280px;height:32px";
       newMessagesSlot.append(newMessagesPill);
       newMessagesAnchor.append(newMessagesSlot);
       const chatList = document.createElement("div");
@@ -1961,6 +1963,12 @@ ${sidebarGroup("", [
       const newMessagesTopAfter = newMessagesPill.getBoundingClientRect().top;
       barState.inChat = Boolean(barBox && barBox.left >= mainBox.left - 0.5 && barBox.right <= mainBox.right + 0.5 && barBox.width > 0);
       barState.notShifted = Math.abs(chatList.getBoundingClientRect().top - listTop) < 0.5;
+      barState.newMessagesPosition = {
+        before: newMessagesTopBefore,
+        after: newMessagesTopAfter,
+        top: getComputedStyle(newMessagesPill).top,
+        playerBottom: barBox?.bottom ?? null,
+      };
       barState.newMessagesBelow = Boolean(
         barBox && newMessagesTopAfter > newMessagesTopBefore && newMessagesTopAfter >= barBox.bottom + 1,
       );
@@ -2059,6 +2067,7 @@ ${sidebarGroup("", [
           messageNavigations.length === 0,
         { enhancedVideo, videoStarted, videoDetached, videoLink, videoClosed, messageNavigations },
       );
+      newMessagesStyle.remove();
       appBody.remove();
       URL.revokeObjectURL(silence);
 
