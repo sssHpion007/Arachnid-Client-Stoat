@@ -117,7 +117,6 @@
 .settings_sidebar a.button[data-arachnid-entry][aria-selected="true"] {
   background: var(--md-sys-color-primary-container) !important;
 }
-.settings_cont mdui-checkbox::part(control) { order: 1; }
 [data-arachnid-content-page] > :not([data-arachnid-panel]),
 [data-arachnid-hidden] {
   display: none !important;
@@ -1759,8 +1758,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const themes = overview?.themes ?? [];
     const active = themes.find((theme) => theme.file === overview?.theme) ?? null;
 
-    // встроенные цвета относятся к стандартному оформлению
-    appearance.colours?.toggleAttribute("data-arachnid-hidden", Boolean(active));
+    // Системные режим и акцент остаются доступными и с CSS-темой:
+    // темы вроде mint-switch используют семантические цвета интерфейса.
+    appearance.colours?.removeAttribute("data-arachnid-hidden");
 
     const details = active
       ? [active.description, [active.author && text.author(active.author), active.version && text.version(active.version)].filter(Boolean).join(" · ")]

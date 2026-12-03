@@ -1,4 +1,4 @@
-/* Rounded-square switches, using semantic tokens from the currently active Stoat theme. */
+/* Rounded-square switches: keep the switch order and colors in this theme only. */
 mdui-checkbox::part(control) {
   box-sizing: border-box;
   width: 55px;
@@ -8,12 +8,12 @@ mdui-checkbox::part(control) {
   overflow: hidden;
   border-radius: 14px;
   background-color: var(
-    --md-sys-color-primary-container,
-    var(--md-sys-color-surface-container-highest, var(--mdui-color-primary, currentColor))
+    --md-sys-color-on-primary-container,
+    var(--md-sys-color-on-surface, var(--mdui-color-on-primary, currentColor))
   );
 }
 
-/* The checked icon is used as the moving, rounded-square thumb. */
+/* The checked icon is the moving thumb; retain the contrasting container color. */
 mdui-checkbox:not([checked])::part(checked-icon),
 mdui-checkbox[checked]::part(checked-icon) {
   top: 8px;
@@ -22,8 +22,8 @@ mdui-checkbox[checked]::part(checked-icon) {
   margin: 0;
   border-radius: 6px;
   background-color: var(
-    --md-sys-color-on-primary-container,
-    var(--md-sys-color-on-surface, var(--mdui-color-on-primary, currentColor))
+    --md-sys-color-primary-container,
+    var(--md-sys-color-surface-container-highest, var(--mdui-color-primary, currentColor))
   );
   color: transparent !important;
   font-size: 0 !important;
