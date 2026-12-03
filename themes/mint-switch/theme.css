@@ -844,13 +844,14 @@ mdui-checkbox:focus-visible::part(control) {
 
 /* Desktop settings behave like a centered app window; keep Stoat's full-screen tablet/phone layout. */
 @media (min-width: 841px) and (min-height: 601px) {
-  #floating > div:has(> .settings_overlay) {
+  /* Solid Portal inserts a mount node under #floating; target the full-screen wrapper around the panel. */
+  #floating div:has(> .settings_overlay) {
     display: grid !important;
     place-items: center;
     pointer-events: auto !important;
     background: rgba(0, 0, 0, 0.56);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
   }
 
   .settings_overlay {
