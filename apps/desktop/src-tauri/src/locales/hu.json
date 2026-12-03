@@ -105,6 +105,7 @@
     "broken": "Nem töltődött be: {0}",
     "allow": "Engedélyezés",
     "cancel": "Mégse",
+    "back": "Vissza",
     "pluginSettings": "Beállítások: {0}",
     "resetPlugin": "Beállítások visszaállítása",
     "permissionsTitle": "Engedélyezed, hogy a(z) „{0}” hozzáférjen a hálózathoz?",

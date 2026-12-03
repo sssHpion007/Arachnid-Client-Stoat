@@ -105,6 +105,7 @@
     "broken": "Pole laaditud: {0}",
     "allow": "Luba",
     "cancel": "Tühista",
+    "back": "Tagasi",
     "pluginSettings": "Seaded: {0}",
     "resetPlugin": "Lähtesta seaded",
     "permissionsTitle": "Kas lubada pluginale „{0}” võrgujuurdepääs?",

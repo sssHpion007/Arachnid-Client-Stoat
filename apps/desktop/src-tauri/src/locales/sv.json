@@ -105,6 +105,7 @@
     "broken": "Inte inläst: {0}",
     "allow": "Tillåt",
     "cancel": "Avbryt",
+    "back": "Tillbaka",
     "pluginSettings": "Inställningar: {0}",
     "resetPlugin": "Återställ inställningar",
     "permissionsTitle": "Ge ”{0}” åtkomst till nätverket?",

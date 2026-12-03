@@ -105,6 +105,7 @@
     "broken": "Non chargé : {0}",
     "allow": "Autoriser",
     "cancel": "Annuler",
+    "back": "Retour",
     "pluginSettings": "Paramètres : {0}",
     "resetPlugin": "Réinitialiser les paramètres",
     "permissionsTitle": "Autoriser « {0} » à accéder au réseau ?",

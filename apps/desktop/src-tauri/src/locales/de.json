@@ -105,6 +105,7 @@
     "broken": "Nicht geladen: {0}",
     "allow": "Erlauben",
     "cancel": "Abbrechen",
+    "back": "Zurück",
     "pluginSettings": "Einstellungen: {0}",
     "resetPlugin": "Einstellungen zurücksetzen",
     "permissionsTitle": "„{0}“ den Netzwerkzugriff erlauben?",

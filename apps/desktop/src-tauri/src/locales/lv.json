@@ -105,6 +105,7 @@
     "broken": "Nav ielādēts: {0}",
     "allow": "Atļaut",
     "cancel": "Atcelt",
+    "back": "Atpakaļ",
     "pluginSettings": "Iestatījumi: {0}",
     "resetPlugin": "Atiestatīt iestatījumus",
     "permissionsTitle": "Atļaut “{0}” piekļūt tīklam?",
