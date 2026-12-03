@@ -960,9 +960,47 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   const openFolder = (target) => void invoke("extensions_open", { target });
 
   // ───────────────────────────── раздел «Плагины» ─────────────────────────────
-  /** Открытый свой раздел: { kind, sidebar, entry, column, panel, observer };
-   *  kind — "plugins" или "hotkeys" */
+  /** Открытый свой раздел: { kind, sidebar, entry, column, panel, observer, pluginFile? };
+   *  kind — "plugins" или "hotkeys"; pluginFile — открытые настройки плагина */
   let page = null;
+
+  // CSS темы включает переходы своим маркером; клиент только помечает
+  // сменившееся содержимое, поэтому список слева остаётся неподвижным.
+  const SETTINGS_PAGE_MOTION_MARKER = "--arachnid-settings-page-transitions";
+  const settingsPageMotionCleanups = new WeakMap();
+
+  function hasSettingsPageTheme(element) {
+    const overlay = element?.closest(".settings_overlay");
+    return Boolean(overlay && getComputedStyle(overlay).getPropertyValue(SETTINGS_PAGE_MOTION_MARKER).trim() === "enabled");
+  }
+
+  function animateSettingsPage(element, direction = "forward") {
+    settingsPageMotionCleanups.get(element)?.();
+    element.removeAttribute("data-arachnid-view-enter");
+
+    if (!hasSettingsPageTheme(element) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    // Повторное открытие подстраницы использует тот же DOM-узел — reflow
+    // сбрасывает предыдущую CSS-анимацию перед установкой направления.
+    void element.offsetWidth;
+    let timer;
+    const cleanup = () => {
+      clearTimeout(timer);
+      element.removeEventListener("animationend", onAnimationEnd);
+      if (settingsPageMotionCleanups.get(element) === cleanup) settingsPageMotionCleanups.delete(element);
+    };
+    const finish = () => {
+      cleanup();
+      element.removeAttribute("data-arachnid-view-enter");
+    };
+    const onAnimationEnd = (event) => {
+      if (event.target === element) finish();
+    };
+    settingsPageMotionCleanups.set(element, cleanup);
+    element.addEventListener("animationend", onAnimationEnd);
+    timer = setTimeout(finish, 300);
+    element.dataset.arachnidViewEnter = direction;
+  }
 
   /**
    * Плагин на языке интерфейса: название, описание и подписи настроек — из
@@ -1018,9 +1056,55 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return mask;
   }
 
+  function renderPluginSettingsPage(plugin) {
+    const file = plugin.file;
+    const body = h("div", { class: "arachnid-column", dataset: { arachnidPluginSettings: file } });
+    const values = plugin.values ?? {};
+    const set = (name, value) => {
+      // зависимые флажки доступны, только пока включён их флажок
+      for (const setting of plugin.settings) {
+        if (setting.requires !== name) continue;
+        const input = body.querySelector(`[data-arachnid-setting="${CSS.escape(setting.name)}"]`);
+        if (input) input.disabled = value !== "1";
+      }
+      void change("extensions_set_plugin_value", { file, name, value }, false);
+    };
+    const settings = plugin.settings.map((setting) =>
+      setting.requires === undefined ? setting : { ...setting, disabled: values[setting.requires] !== "1" },
+    );
+    const controls = settingControls(settings, values, set);
+    const extras = (plugin.builtin && BUILTIN_EXTRAS[file]) || {};
+    body.replaceChildren(...controls.flatMap((control, index) => [control, extras[settings[index].name]?.() ?? []]));
+
+    setChildren(
+      page.panel,
+      h(
+        "div",
+        { class: "arachnid-page-header" },
+        h(
+          "div",
+          { class: "arachnid-page-heading" },
+          iconButton("arrow_back", text.back, closePluginSettings),
+          h("span", { class: "arachnid-title" }, plugin.name ?? file),
+        ),
+        button(text.resetPlugin, () => void change("extensions_reset_plugin", { file }), "text", "restart_alt"),
+      ),
+      plugin.description ? h("span", { class: "arachnid-label" }, plugin.description) : null,
+      body,
+    );
+  }
+
   function renderPluginsPage() {
     if (page?.kind !== "plugins" || !page.panel.isConnected) return;
     openSelect?.();
+    if (page.pluginFile) {
+      const selected = overview?.plugins?.find((plugin) => plugin.file === page.pluginFile);
+      if (hasSettingsPageTheme(page.panel) && selected?.settings.length) {
+        renderPluginSettingsPage(localized(selected));
+        return;
+      }
+      page.pluginFile = null;
+    }
     const plugins = (overview?.plugins ?? []).map(localized);
     const menu = desktop.pluginMenu();
 
@@ -1312,6 +1396,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     const panel = h("div", { class: "arachnid-page", dataset: { arachnidPanel: "" } });
     column.append(panel);
+    animateSettingsPage(panel);
     column.dataset.arachnidContentPage = kind;
     // подсветка открытой страницы for-web — класс варианта Panda, а не
     // атрибут: она гасится, пока открыт раздел
@@ -2037,21 +2122,30 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   /**
-   * Настройки плагина — окно, как у QuickCSS: у плагина-папки — из
-   * plugin.toml и его перевода, у встроенного — свои (подписи и пояснения
-   * из словаря клиента). Значение сохраняется сразу.
+   * Mint-switch показывает подстраницу в правой панели. Для остальных тем
+   * сохраняется прежний отдельный диалог настроек плагина.
    */
   function openPluginSettings(file) {
+    if (page?.kind !== "plugins" || !page.panel.isConnected) return;
+    const plugin = overview?.plugins?.find((entry) => entry.file === file);
+    if (!plugin?.settings.length) return;
+
+    if (hasSettingsPageTheme(page.panel)) {
+      page.pluginFile = file;
+      renderPluginsPage();
+      animateSettingsPage(page.panel, "forward");
+      return;
+    }
+
     const current = () => {
-      const plugin = overview?.plugins?.find((entry) => entry.file === file);
-      return plugin ? localized(plugin) : null;
+      const entry = overview?.plugins?.find((candidate) => candidate.file === file);
+      return entry ? localized(entry) : null;
     };
-    const plugin = current();
-    if (!plugin || !document.body) return;
+    const fallbackPlugin = localized(plugin);
     const body = h("div", { class: "arachnid-column" });
     const set = (name, value) => {
       // зависимые флажки доступны, только пока включён их флажок
-      for (const setting of plugin.settings) {
+      for (const setting of fallbackPlugin.settings) {
         if (setting.requires !== name) continue;
         const input = body.querySelector(`[data-arachnid-setting="${CSS.escape(setting.name)}"]`);
         if (input) input.disabled = value !== "1";
@@ -2070,7 +2164,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       body.replaceChildren(...controls.flatMap((control, index) => [control, extras[settings[index].name]?.() ?? []]));
     };
     const dialog = openDialog({
-      title: text.pluginSettings(plugin.name ?? file),
+      title: text.pluginSettings(fallbackPlugin.name ?? file),
       compact: true,
       dataset: { arachnidPluginSettings: file },
       content: body,
@@ -2080,6 +2174,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       ],
     });
     fill();
+  }
+
+  /** Вернуться к каталогу плагинов, не меняя выбранный пункт слева. */
+  function closePluginSettings() {
+    if (page?.kind !== "plugins" || !page.pluginFile || !page.panel.isConnected) return;
+    page.pluginFile = null;
+    renderPluginsPage();
+    animateSettingsPage(page.panel, "backward");
   }
 
   // ───── папка превью избранных GIF (favorite_gifs.rs)
@@ -2840,16 +2942,46 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     closeButton.click();
   }
 
+  let settingsPageObserver = null;
+  let settingsPageColumn = null;
+
+  function observeSettingsPageContent(content) {
+    const column = content?.querySelector(".settings_cont")?.firstElementChild ?? null;
+    if (column === settingsPageColumn) return;
+    settingsPageObserver?.disconnect();
+    settingsPageObserver = null;
+    settingsPageColumn = column;
+    if (!column) return;
+
+    settingsPageObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement) || node.dataset.arachnidPanel !== undefined) continue;
+          // The only non-empty direct child added by for-web's page Presence
+          // is the current page view; headings and its empty spacer are ignored.
+          if (node.localName !== "div" || (!node.childElementCount && !node.textContent.trim())) continue;
+          animateSettingsPage(node, "forward");
+        }
+      }
+    });
+    settingsPageObserver.observe(column, { childList: true });
+  }
+
   function scan() {
     if (page && !page.panel.isConnected) closePage();
     const sidebars = document.querySelectorAll(".settings_sidebar");
+    let activeContent = null;
     for (const sidebar of sidebars) {
       if (!isUserSettings(sidebar)) continue;
       ensureEntry(sidebar);
       arrangeSidebar(sidebar);
       const content = sidebar.nextElementSibling;
-      if (content) enhanceAppearance(content);
+      if (content) {
+        activeContent = content;
+        enhanceAppearance(content);
+      }
     }
+    observeSettingsPageContent(activeContent);
     syncAppearanceActions();
   }
 
