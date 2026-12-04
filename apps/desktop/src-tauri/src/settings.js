@@ -978,7 +978,8 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     settingsPageMotionCleanups.get(element)?.();
     element.removeAttribute("data-arachnid-view-enter");
 
-    if (!hasSettingsPageTheme(element) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!hasSettingsPageTheme(element)) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     // Повторное открытие подстраницы использует тот же DOM-узел — reflow
     // сбрасывает предыдущую CSS-анимацию перед установкой направления.
@@ -999,7 +1000,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     settingsPageMotionCleanups.set(element, cleanup);
     element.addEventListener("animationend", onAnimationEnd);
     timer = setTimeout(finish, 300);
-    element.dataset.arachnidViewEnter = direction;
+    // Keep the override marker under reduced motion too: it suppresses
+    // for-web's independent transform transition without starting our slide.
+    element.dataset.arachnidViewEnter = reducedMotion ? "reduced" : direction;
   }
 
   /**

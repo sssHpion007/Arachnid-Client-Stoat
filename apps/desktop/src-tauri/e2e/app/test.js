@@ -1560,6 +1560,11 @@ ${sidebarGroup("", [
       probeInner.className = "settings_cont";
       const probePluginPage = document.createElement("div");
       probePluginPage.className = "arachnid-page";
+      probePluginPage.dataset.arachnidViewEnter = "forward";
+      const motionProbe = probePluginPage.animate(
+        [{ transform: "translateY(50px)" }, { transform: "none" }],
+        { duration: 1000, fill: "both" },
+      );
       const probePluginSettings = document.createElement("div");
       probePluginSettings.dataset.arachnidPluginSettings = "builtin:qol";
       const probeHint = document.createElement("span");
@@ -1575,13 +1580,16 @@ ${sidebarGroup("", [
         seamTopLeft: probeStyle.borderTopLeftRadius,
         seamBottomLeft: probeStyle.borderBottomLeftRadius,
         hintPaddingEnd: hintStyle.paddingInlineEnd,
+        motionTransform: getComputedStyle(probePluginPage).transform,
       };
+      motionProbe.cancel();
       settingsThemeProbe.remove();
       await check(
-        "mint-switch: край панели у разделителя прямой, подпись флажка не заходит под переключатель",
+        "mint-switch: прямой стык панелей, описание не под переключателем, старый сдвиг отключён",
         settingsThemeLayout.seamTopLeft === "0px" &&
           settingsThemeLayout.seamBottomLeft === "0px" &&
-          settingsThemeLayout.hintPaddingEnd === "56px",
+          settingsThemeLayout.hintPaddingEnd === "56px" &&
+          settingsThemeLayout.motionTransform === "none",
         settingsThemeLayout,
       );
       const clientStyle = document.querySelector("style[data-arachnid-settings]")?.textContent ?? "";

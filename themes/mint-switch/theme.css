@@ -37,6 +37,12 @@
   to { opacity: 1; translate: 0 0; }
 }
 
+/* for-web also animates page content with Motion One's transform (including
+   a vertical rise); suppress it while the theme supplies the single slide. */
+.settings_overlay [data-arachnid-view-enter] {
+  transform: none !important;
+}
+
 .settings_overlay [data-arachnid-view-enter="forward"] {
   animation: arachnid-mint-settings-page-forward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
