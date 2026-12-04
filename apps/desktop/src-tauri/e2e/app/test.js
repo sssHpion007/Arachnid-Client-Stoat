@@ -1520,16 +1520,89 @@ ${sidebarGroup("", [
       );
       // «Внешний вид», как его строит for-web: заголовок страницы (Text с
       // Breadcrumbs) — первый в колонке, за ним блок страницы с приветствием и
-      // «Colours». «Папка тем» и «QuickCSS» — справа напротив заголовка, пока
-      // открыта эта страница
+      // «Colours». Каталог тем, «Папка тем» и «QuickCSS» — справа напротив
+      // заголовка, пока открыта эта страница
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
       pageTitle.style.cssText = "font-size:22px";
       pageTitle.innerHTML = "<div><span>Appearance</span></div>";
       const appearancePage = document.createElement("div");
-      appearancePage.innerHTML = "<div><div>Welcome to the new appearance menu! Pick a theme.</div><div><span>Colours</span></div></div>";
+      const appearanceRoot = document.createElement("div");
+      const welcome = document.createElement("div");
+      welcome.textContent = "Welcome to the new appearance menu! Pick a theme.";
+      const colours = document.createElement("div");
+      // Имитируем штатный блок Colours вместе с режимами и нативной палитрой.
+      // Метка скрытия моделирует старую регрессию: активная CSS-тема прятала
+      // выбор цвета целиком.
+      colours.dataset.arachnidHidden = "";
+      colours.innerHTML = `<span>Colours</span><div><button aria-pressed="true">Light</button><button aria-pressed="false">Dark</button><button aria-pressed="false">System</button></div><input type="color" value="#6750a4">`;
+      appearanceRoot.append(welcome, colours);
+      appearancePage.append(appearanceRoot);
+
+      const activatedTheme = await invoke("extensions_set_theme", { file: "mint-switch" });
       settingsColumn.append(pageTitle, appearancePage);
       const appearanceActions = await waitFor(() => pageTitle.querySelector('[data-arachnid-appearance="actions"]'), 3000, 50);
+      const activeThemeShown = await waitFor(
+        () => appearancePage.querySelector('[data-arachnid-appearance="picker"]')?.textContent.includes("Rounded Switches"),
+        3000,
+        50,
+      );
+      const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:mint-switch"]'), 3000, 50);
+      // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
+      // the seam radius) and the inline plugin page, not only the legacy dialog.
+      const settingsThemeProbe = document.createElement("div");
+      settingsThemeProbe.className = "settings_overlay";
+      const probeSidebar = document.createElement("div");
+      probeSidebar.className = "settings_sidebar";
+      const probePane = document.createElement("div");
+      probePane.style.borderRadius = "30px";
+      const probeInner = document.createElement("div");
+      probeInner.className = "settings_cont";
+      const probePluginPage = document.createElement("div");
+      probePluginPage.className = "arachnid-page";
+      probePluginPage.dataset.arachnidViewEnter = "forward";
+      const motionProbe = probePluginPage.animate(
+        [{ transform: "translateY(50px)" }, { transform: "none" }],
+        { duration: 1000, fill: "both" },
+      );
+      const probePluginSettings = document.createElement("div");
+      probePluginSettings.dataset.arachnidPluginSettings = "builtin:qol";
+      const probeHint = document.createElement("span");
+      probeHint.className = "arachnid-setting-hint";
+      probePluginSettings.append(probeHint);
+      probePluginPage.append(probePluginSettings);
+      probePane.append(probeInner, probePluginPage);
+      settingsThemeProbe.append(probeSidebar, probePane);
+      document.body.append(settingsThemeProbe);
+      const probeStyle = getComputedStyle(probePane);
+      const hintStyle = getComputedStyle(probeHint);
+      const settingsThemeLayout = {
+        seamTopLeft: probeStyle.borderTopLeftRadius,
+        seamBottomLeft: probeStyle.borderBottomLeftRadius,
+        hintPaddingEnd: hintStyle.paddingInlineEnd,
+        motionTransform: getComputedStyle(probePluginPage).transform,
+      };
+      motionProbe.cancel();
+      settingsThemeProbe.remove();
+      await check(
+        "mint-switch: прямой стык панелей, описание не под переключателем, старый сдвиг отключён",
+        settingsThemeLayout.seamTopLeft === "0px" &&
+          settingsThemeLayout.seamBottomLeft === "0px" &&
+          settingsThemeLayout.hintPaddingEnd === "56px" &&
+          settingsThemeLayout.motionTransform === "none",
+        settingsThemeLayout,
+      );
+      const clientStyle = document.querySelector("style[data-arachnid-settings]")?.textContent ?? "";
+      const themeCss = themeStyle?.textContent ?? "";
+      const hasCheckboxOrder = (css) => /mdui-checkbox::part\(control\)\s*\{[^}]*\border\s*:\s*1\s*;/i.test(css);
+      const appearanceControls = {
+        activeTheme: activatedTheme.theme === "mint-switch" && activeThemeShown,
+        colourControlsVisible: !colours.hasAttribute("data-arachnid-hidden") && getComputedStyle(colours).display !== "none",
+        modes: colours.querySelectorAll("button").length,
+        colourPicker: Boolean(colours.querySelector('input[type="color"]')),
+        clientReordersCheckboxes: hasCheckboxOrder(clientStyle),
+        themeReordersCheckboxes: hasCheckboxOrder(themeCss),
+      };
       const titleBox = pageTitle.getBoundingClientRect();
       const actionsBox = appearanceActions?.getBoundingClientRect();
       const appearanceHeader = {
@@ -1539,6 +1612,16 @@ ${sidebarGroup("", [
         inPage: appearancePage.querySelectorAll(".arachnid-button").length,
         picker: Boolean(appearancePage.querySelector('[data-arachnid-appearance="picker"] .arachnid-collapse')),
       };
+      await check(
+        "CSS-тема переставляет флажки; штатные режим и выбор акцента остаются доступны",
+        appearanceControls.activeTheme &&
+          appearanceControls.colourControlsVisible &&
+          appearanceControls.modes === 3 &&
+          appearanceControls.colourPicker &&
+          !appearanceControls.clientReordersCheckboxes &&
+          appearanceControls.themeReordersCheckboxes,
+        appearanceControls,
+      );
       // переход на другую страницу: for-web сразу меняет заголовок, страница
       // уходит после анимации
       pageTitle.firstElementChild.firstElementChild.textContent = "Notifications";
@@ -1546,8 +1629,8 @@ ${sidebarGroup("", [
       appearancePage.remove();
       pageTitle.remove();
       await check(
-        "«Внешний вид»: «Папка тем» и «QuickCSS» справа напротив заголовка",
-        ["Папка тем,QuickCSS", "Themes Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
+        "«Внешний вид»: каталог тем, папка тем и QuickCSS напротив заголовка",
+        ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
           appearanceHeader.right === 0 &&
           appearanceHeader.sameRow &&
           appearanceHeader.inPage === 0 &&

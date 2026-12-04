@@ -28,6 +28,13 @@ app_url = "http://127.0.0.1:8765/app/"
 # плагин-папка для проверки API плагинов: выключен, пока его не включит test.js
 Copy-Item -Recurse -Path (Join-Path $here "plugins") -Destination (Join-Path $data "plugins")
 
+# CSS-тема для проверки, что перестановка флажков живёт только в теме,
+# а штатный выбор режима и акцентного цвета остаётся доступен с темой.
+$repo = (Resolve-Path (Join-Path $here "..\..\..\..")).Path
+$themes = Join-Path $data "themes"
+New-Item -ItemType Directory -Force -Path $themes | Out-Null
+Copy-Item -Recurse -Path (Join-Path $repo "themes\mint-switch") -Destination $themes
+
 $server = Start-Process -PassThru -NoNewWindow -FilePath python `
   -ArgumentList @((Join-Path $here "server.py"), $out) `
   -RedirectStandardOutput (Join-Path $work "server.out.txt") `

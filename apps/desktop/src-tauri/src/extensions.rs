@@ -1033,9 +1033,27 @@ impl Extensions {
         }
     }
 
+    /// Папка тем.
+    pub(crate) fn themes_dir(&self) -> PathBuf {
+        self.dir.join(THEMES_DIR)
+    }
+
     /// Папка плагинов.
     pub(crate) fn plugins_dir(&self) -> PathBuf {
         self.dir.join(PLUGINS_DIR)
+    }
+
+    /// Темы-папки и их версии (`None` — версии нет или папка не читается):
+    /// по ним каталог отмечает установленные.
+    pub(crate) fn theme_folder_versions(&self) -> BTreeMap<String, Option<String>> {
+        self.list(Kind::Theme)
+            .into_iter()
+            .filter(|entry| entry.folder)
+            .map(|entry| {
+                let theme = self.load_theme(&entry);
+                (entry.name, theme.meta.version)
+            })
+            .collect()
     }
 
     /// Плагины-папки и их версии (`None` — версии нет или папка не
@@ -1060,12 +1078,19 @@ impl Extensions {
         }
     }
 
-    /// Поставить скачанную папку `staging` на место плагина-папки `id`.
+    /// Поставить скачанную папку `staging` на место расширения-папки `id`.
     /// Старая версия сначала отодвигается и удаляется, только когда новая
     /// встала на место; не встала — старая возвращается.
-    pub(crate) fn replace_plugin(&self, id: &str, staging: &Path) -> std::io::Result<()> {
-        let target = self.folder(Kind::Plugin, id);
-        let old = self.plugins_dir().join(format!(".old-{id}"));
+    fn replace_folder(&self, kind: Kind, id: &str, staging: &Path) -> std::io::Result<()> {
+        if !manifest::valid_id(id) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "неподходящее имя папки расширения",
+            ));
+        }
+        let directory = self.dir.join(kind.dir());
+        let target = directory.join(id);
+        let old = directory.join(format!(".old-{id}"));
         if old.exists() {
             std::fs::remove_dir_all(&old)?;
         }
@@ -1082,9 +1107,21 @@ impl Extensions {
         if existed {
             let removed = std::fs::remove_dir_all(&old);
             if let Err(error) = removed {
-                tracing::warn!(%error, plugin = id, "старая версия плагина не удалена");
+                tracing::warn!(%error, name = id, "старая версия расширения не удалена");
             }
         }
+        Ok(())
+    }
+
+    /// Заменить тему из каталога; идентификатор и настройки выбранной темы
+    /// при обновлении остаются прежними.
+    pub(crate) fn replace_theme(&self, id: &str, staging: &Path) -> std::io::Result<()> {
+        self.replace_folder(Kind::Theme, id, staging)
+    }
+
+    /// Поставить скачанную папку `staging` на место плагина-папки `id`.
+    pub(crate) fn replace_plugin(&self, id: &str, staging: &Path) -> std::io::Result<()> {
+        self.replace_folder(Kind::Plugin, id, staging)?;
         self.mark_replaced(id);
         Ok(())
     }
@@ -1749,7 +1786,7 @@ pub(crate) fn call_page(app: &AppHandle, call: &str) {
 }
 
 /// Передать странице текущие стили.
-fn push_styles(app: &AppHandle) {
+pub(crate) fn push_styles(app: &AppHandle) {
     let styles = app.state::<Arc<Extensions>>().styles();
     if let Ok(json) = serde_json::to_string(&styles) {
         call_page(app, &format!("setStyles({json})"));
@@ -2438,6 +2475,43 @@ mod tests {
         assert!(extensions.overview().reload_needed);
         assert!(extensions.remove_plugin("translator").is_err());
         assert!(extensions.remove_plugin("builtin:qol").is_err());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn downloaded_theme_replaces_its_folder_and_keeps_it_selected() {
+        let dir = temp_dir("theme-replace");
+        let themes = dir.join(THEMES_DIR);
+        let write = |folder: &Path, version: &str, css: &str| {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(
+                folder.join(manifest::THEME_MANIFEST),
+                format!("name = \"Mint Switches\"\nversion = \"{version}\"\n"),
+            )
+            .unwrap();
+            std::fs::write(folder.join("theme.css"), css).unwrap();
+        };
+        write(&themes.join("mint-switch"), "1.0.0", ".old{color:red}");
+        let extensions = extensions(&dir);
+        assert!(extensions.set_theme(Some("mint-switch")));
+
+        let staging = themes.join(".download-mint-switch");
+        write(&staging, "1.1.0", ".new{color:green}");
+        extensions.replace_theme("mint-switch", &staging).unwrap();
+
+        assert!(!staging.exists());
+        assert!(!themes.join(".old-mint-switch").exists());
+        assert_eq!(extensions.active_theme().as_deref(), Some("mint-switch"));
+        assert_eq!(
+            extensions.theme_folder_versions().get("mint-switch"),
+            Some(&Some("1.1.0".to_owned()))
+        );
+        assert!(
+            extensions
+                .styles()
+                .iter()
+                .any(|style| style.css.contains(".new{color:green}"))
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 

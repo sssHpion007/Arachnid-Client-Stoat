@@ -262,6 +262,10 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-button[data-variant="text"] { background: transparent; color: var(--md-sys-color-primary); padding: 0 12px; }
 .arachnid-button[data-variant="text"]:hover { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); }
 .arachnid-checkbox { width: 18px; height: 18px; margin: 3px; accent-color: var(--md-sys-color-primary); flex-shrink: 0; pointer-events: none; }
+.arachnid-checkbox-row {
+  box-sizing: border-box; width: 100%; min-height: 40px; display: flex; align-items: center;
+  justify-content: space-between; gap: 16px; cursor: pointer; font-size: 14px; font-weight: 500;
+}
 .arachnid-select, .arachnid-field {
   position: relative; box-sizing: border-box; width: 100%; min-height: 56px; padding: 8px 16px;
   display: flex; align-items: center; gap: 8px;
@@ -338,10 +342,9 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-dialog[data-compact] .arachnid-dialog-content { overflow-y: auto; font-size: 0.875rem; line-height: 1.25rem; }
 /* полоса прокрутки в цветах темы, как у прокручиваемых списков for-web (directives/scrollable.ts) */
 .arachnid-dialog-content, .arachnid-code textarea { scrollbar-color: var(--md-sys-color-primary) transparent; }
-/* пояснение под флажком — с начала его подписи: у mdui-checkbox значок 40px
-   и по 10px над и под подписью */
-.arachnid-setting-hint { padding-inline-start: 40px; margin-top: -6px; }
-label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start: 32px; margin-top: 2px; }
+/* пояснение выровнено по подписи; переключатель находится справа от неё */
+.arachnid-setting-hint { padding-inline-start: 0; margin-top: -6px; }
+label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start: 0; margin-top: 2px; }
 .arachnid-hosts { margin: 0; padding-inline-start: 20px; font-family: var(--fonts-monospace, monospace); overflow-wrap: anywhere; }
 .arachnid-item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 /* сочетание горячей клавиши: клавиши плашками */
@@ -476,7 +479,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const box = h("input", { type: "checkbox", class: "arachnid-checkbox", tabIndex: -1 });
     box.checked = checked;
     if (label === undefined) return box;
-    return h("label", { class: "arachnid-item-content", style: { flexDirection: "row", alignItems: "center", gap: "8px" } }, box, label);
+    return h("label", { class: "arachnid-checkbox-row" }, label, box);
   }
 
   /**
@@ -658,6 +661,52 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
   /** Открытая сейчас шторка выбора: закрывается при открытии другой */
   let openSelect = null;
+
+  // for-web keeps CategoryButton.Select open-state per instance, so opening a
+  // second overlay otherwise leaves the first one visible underneath it. Close
+  // sibling and outside-click menus through their own trigger to keep component
+  // state in sync; this also coordinates Arachnid's custom theme selector.
+  let closingSettingsDropdowns = false;
+
+  function settingsDropdownRoot(start) {
+    let node = start instanceof Element ? start : null;
+    while (node && node !== document.documentElement) {
+      if (node instanceof HTMLDivElement && node.closest(".settings_cont")) {
+        const first = node.firstElementChild;
+        const categorySelect = first?.tagName === "SUMMARY" && first.nextElementSibling?.tagName === "DIV";
+        const arachnidSelect =
+          node.classList.contains("arachnid-collapse") &&
+          first?.classList.contains("arachnid-item") &&
+          node.lastElementChild?.classList.contains("arachnid-collapse-list");
+        if (categorySelect || arachnidSelect) return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (closingSettingsDropdowns) return;
+      const current = settingsDropdownRoot(event.target);
+      const open = [...document.querySelectorAll(".settings_cont div.open, .settings_cont .arachnid-collapse[data-open]")]
+        .filter((node) => settingsDropdownRoot(node) === node);
+      const otherOpen = open.filter((node) => node !== current);
+      if (!otherOpen.length) return;
+
+      closingSettingsDropdowns = true;
+      try {
+        for (const dropdown of otherOpen) {
+          const trigger = dropdown.firstElementChild;
+          if (trigger instanceof HTMLElement) trigger.click();
+        }
+      } finally {
+        closingSettingsDropdowns = false;
+      }
+    },
+    true,
+  );
 
   /**
    * Выпадающий список как FloatingSelect в for-web: поле с плавающей
@@ -911,9 +960,50 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   const openFolder = (target) => void invoke("extensions_open", { target });
 
   // ───────────────────────────── раздел «Плагины» ─────────────────────────────
-  /** Открытый свой раздел: { kind, sidebar, entry, column, panel, observer };
-   *  kind — "plugins" или "hotkeys" */
+  /** Открытый свой раздел: { kind, sidebar, entry, column, panel, observer, pluginFile? };
+   *  kind — "plugins" или "hotkeys"; pluginFile — открытые настройки плагина */
   let page = null;
+
+  // CSS темы включает переходы своим маркером; клиент только помечает
+  // сменившееся содержимое, поэтому список слева остаётся неподвижным.
+  const SETTINGS_PAGE_MOTION_MARKER = "--arachnid-settings-page-transitions";
+  const settingsPageMotionCleanups = new WeakMap();
+
+  function hasSettingsPageTheme(element) {
+    const overlay = element?.closest(".settings_overlay");
+    return Boolean(overlay && getComputedStyle(overlay).getPropertyValue(SETTINGS_PAGE_MOTION_MARKER).trim() === "enabled");
+  }
+
+  function animateSettingsPage(element, direction = "forward") {
+    settingsPageMotionCleanups.get(element)?.();
+    element.removeAttribute("data-arachnid-view-enter");
+
+    if (!hasSettingsPageTheme(element)) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Повторное открытие подстраницы использует тот же DOM-узел — reflow
+    // сбрасывает предыдущую CSS-анимацию перед установкой направления.
+    void element.offsetWidth;
+    let timer;
+    const cleanup = () => {
+      clearTimeout(timer);
+      element.removeEventListener("animationend", onAnimationEnd);
+      if (settingsPageMotionCleanups.get(element) === cleanup) settingsPageMotionCleanups.delete(element);
+    };
+    const finish = () => {
+      cleanup();
+      element.removeAttribute("data-arachnid-view-enter");
+    };
+    const onAnimationEnd = (event) => {
+      if (event.target === element) finish();
+    };
+    settingsPageMotionCleanups.set(element, cleanup);
+    element.addEventListener("animationend", onAnimationEnd);
+    timer = setTimeout(finish, 300);
+    // Keep the override marker under reduced motion too: it suppresses
+    // for-web's independent transform transition without starting our slide.
+    element.dataset.arachnidViewEnter = reducedMotion ? "reduced" : direction;
+  }
 
   /**
    * Плагин на языке интерфейса: название, описание и подписи настроек — из
@@ -969,9 +1059,55 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return mask;
   }
 
+  function renderPluginSettingsPage(plugin) {
+    const file = plugin.file;
+    const body = h("div", { class: "arachnid-column", dataset: { arachnidPluginSettings: file } });
+    const values = plugin.values ?? {};
+    const set = (name, value) => {
+      // зависимые флажки доступны, только пока включён их флажок
+      for (const setting of plugin.settings) {
+        if (setting.requires !== name) continue;
+        const input = body.querySelector(`[data-arachnid-setting="${CSS.escape(setting.name)}"]`);
+        if (input) input.disabled = value !== "1";
+      }
+      void change("extensions_set_plugin_value", { file, name, value }, false);
+    };
+    const settings = plugin.settings.map((setting) =>
+      setting.requires === undefined ? setting : { ...setting, disabled: values[setting.requires] !== "1" },
+    );
+    const controls = settingControls(settings, values, set);
+    const extras = (plugin.builtin && BUILTIN_EXTRAS[file]) || {};
+    body.replaceChildren(...controls.flatMap((control, index) => [control, extras[settings[index].name]?.() ?? []]));
+
+    setChildren(
+      page.panel,
+      h(
+        "div",
+        { class: "arachnid-page-header" },
+        h(
+          "div",
+          { class: "arachnid-page-heading" },
+          iconButton("arrow_back", text.back, closePluginSettings),
+          h("span", { class: "arachnid-title" }, plugin.name ?? file),
+        ),
+        button(text.resetPlugin, () => void change("extensions_reset_plugin", { file }), "text", "restart_alt"),
+      ),
+      plugin.description ? h("span", { class: "arachnid-label" }, plugin.description) : null,
+      body,
+    );
+  }
+
   function renderPluginsPage() {
     if (page?.kind !== "plugins" || !page.panel.isConnected) return;
     openSelect?.();
+    if (page.pluginFile) {
+      const selected = overview?.plugins?.find((plugin) => plugin.file === page.pluginFile);
+      if (hasSettingsPageTheme(page.panel) && selected?.settings.length) {
+        renderPluginSettingsPage(localized(selected));
+        return;
+      }
+      page.pluginFile = null;
+    }
     const plugins = (overview?.plugins ?? []).map(localized);
     const menu = desktop.pluginMenu();
 
@@ -1263,6 +1399,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     const panel = h("div", { class: "arachnid-page", dataset: { arachnidPanel: "" } });
     column.append(panel);
+    animateSettingsPage(panel);
     column.dataset.arachnidContentPage = kind;
     // подсветка открытой страницы for-web — класс варианта Panda, а не
     // атрибут: она гасится, пока открыт раздел
@@ -1695,10 +1832,18 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   /** Те же кнопки, что «Папка плагинов» в разделе «Плагины» */
-  const appearanceButtons = () => [
-    button(text.openThemes, () => openFolder("themes"), undefined, "folder_open"),
-    button(text.quickCss, openQuickCss, undefined, "css"),
-  ];
+  const appearanceButtons = () => {
+    const catalog = button(text.themeCatalog, () => openCatalog("themes"), "filled", "download");
+    Object.assign(catalog, {
+      onpointerenter: () => prefetchCatalog("themes"),
+      onfocus: () => prefetchCatalog("themes"),
+    });
+    return [
+      catalog,
+      button(text.openThemes, () => openFolder("themes"), undefined, "folder_open"),
+      button(text.quickCss, openQuickCss, undefined, "css"),
+    ];
+  };
 
   function enhanceAppearance(content) {
     const column = content.querySelector(".settings_cont")?.firstElementChild;
@@ -1747,8 +1892,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const themes = overview?.themes ?? [];
     const active = themes.find((theme) => theme.file === overview?.theme) ?? null;
 
-    // встроенные цвета относятся к стандартному оформлению
-    appearance.colours?.toggleAttribute("data-arachnid-hidden", Boolean(active));
+    // Системные режим и акцент остаются доступными и с CSS-темой:
+    // темы вроде mint-switch используют семантические цвета интерфейса.
+    appearance.colours?.removeAttribute("data-arachnid-hidden");
 
     const details = active
       ? [active.description, [active.author && text.author(active.author), active.version && text.version(active.version)].filter(Boolean).join(" · ")]
@@ -1776,8 +1922,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       details ? h("span", { class: "arachnid-label", style: { whiteSpace: "pre-line" } }, details) : null,
     );
 
-    appearance.block.toggleAttribute("data-arachnid-hidden", !active);
-    appearance.block.replaceChildren(...(active ? themeSettings(active) : []));
+    // A CSS-only theme has nothing to configure: hide the empty panel instead
+    // of implying that the theme itself is missing or failed to load.
+    const showThemeSettings = Boolean(active && (active.error || !active.supported || active.settings.length));
+    appearance.block.toggleAttribute("data-arachnid-hidden", !showThemeSettings);
+    appearance.block.replaceChildren(...(showThemeSettings ? themeSettings(active) : []));
   }
 
   /** Настройки выбранной темы — на месте блока «Colours» */
@@ -1785,7 +1934,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const title = h("span", { class: "arachnid-subtitle" }, text.themeSettings);
     if (theme.error) return [title, h("span", { class: "arachnid-label" }, text.broken(theme.error))];
     if (!theme.supported) return [title, h("span", { class: "arachnid-label" }, text.unsupported(theme.preprocessor))];
-    if (!theme.settings.length) return [title, h("span", { class: "arachnid-label" }, text.noThemeSettings)];
+    if (!theme.settings.length) return [];
 
     const set = (name, value) =>
       // поле уже показывает новое значение: перерисовывать не нужно
@@ -1976,21 +2125,30 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   /**
-   * Настройки плагина — окно, как у QuickCSS: у плагина-папки — из
-   * plugin.toml и его перевода, у встроенного — свои (подписи и пояснения
-   * из словаря клиента). Значение сохраняется сразу.
+   * Mint-switch показывает подстраницу в правой панели. Для остальных тем
+   * сохраняется прежний отдельный диалог настроек плагина.
    */
   function openPluginSettings(file) {
+    if (page?.kind !== "plugins" || !page.panel.isConnected) return;
+    const plugin = overview?.plugins?.find((entry) => entry.file === file);
+    if (!plugin?.settings.length) return;
+
+    if (hasSettingsPageTheme(page.panel)) {
+      page.pluginFile = file;
+      renderPluginsPage();
+      animateSettingsPage(page.panel, "forward");
+      return;
+    }
+
     const current = () => {
-      const plugin = overview?.plugins?.find((entry) => entry.file === file);
-      return plugin ? localized(plugin) : null;
+      const entry = overview?.plugins?.find((candidate) => candidate.file === file);
+      return entry ? localized(entry) : null;
     };
-    const plugin = current();
-    if (!plugin || !document.body) return;
+    const fallbackPlugin = localized(plugin);
     const body = h("div", { class: "arachnid-column" });
     const set = (name, value) => {
       // зависимые флажки доступны, только пока включён их флажок
-      for (const setting of plugin.settings) {
+      for (const setting of fallbackPlugin.settings) {
         if (setting.requires !== name) continue;
         const input = body.querySelector(`[data-arachnid-setting="${CSS.escape(setting.name)}"]`);
         if (input) input.disabled = value !== "1";
@@ -2009,7 +2167,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       body.replaceChildren(...controls.flatMap((control, index) => [control, extras[settings[index].name]?.() ?? []]));
     };
     const dialog = openDialog({
-      title: text.pluginSettings(plugin.name ?? file),
+      title: text.pluginSettings(fallbackPlugin.name ?? file),
       compact: true,
       dataset: { arachnidPluginSettings: file },
       content: body,
@@ -2019,6 +2177,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       ],
     });
     fill();
+  }
+
+  /** Вернуться к каталогу плагинов, не меняя выбранный пункт слева. */
+  function closePluginSettings() {
+    if (page?.kind !== "plugins" || !page.pluginFile || !page.panel.isConnected) return;
+    page.pluginFile = null;
+    renderPluginsPage();
+    animateSettingsPage(page.panel, "backward");
   }
 
   // ───── папка превью избранных GIF (favorite_gifs.rs)
@@ -2116,33 +2282,44 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   // Скачивание — кольцо вокруг значка плагина заполняется по ходу
   // (catalogProgress из catalog.rs), как в Play Маркете.
 
-  /** Открытый каталог: { render, load, progress } */
+  /** Открытые каталоги: { render, load, progress } */
   let catalogView = null;
-  /** Запрос каталога, начатый при наведении на «Каталог»: { language, promise, at } */
+  let themeCatalogView = null;
+  /** Запросы каталога, начатые при наведении на кнопку */
   let catalogPrefetch = null;
+  let themeCatalogPrefetch = null;
   /** Сколько годится запрос, начатый при наведении, мс */
   const CATALOG_PREFETCH_MS = 15000;
   const SVG = "http://www.w3.org/2000/svg";
 
   /** Запрос каталога; `reuse` — взять начатый при наведении */
-  function requestCatalog(refresh, reuse = false) {
+  function requestCatalog(kind, refresh, reuse = false) {
+    const themes = kind === "themes";
     const language = i18n.language() ?? "";
-    const early = catalogPrefetch;
+    const early = themes ? themeCatalogPrefetch : catalogPrefetch;
     if (reuse && !refresh && early?.language === language && Date.now() - early.at < CATALOG_PREFETCH_MS) {
       return early.promise;
     }
-    const promise = invoke("extensions_catalog", { language, refresh });
-    catalogPrefetch = { language, promise, at: Date.now() };
+    const promise = themes
+      ? invoke("extensions_themes_catalog", { refresh })
+      : invoke("extensions_catalog", { language, refresh });
+    const saved = { language, promise, at: Date.now() };
+    if (themes) themeCatalogPrefetch = saved;
+    else catalogPrefetch = saved;
     promise.catch(() => {
-      if (catalogPrefetch?.promise === promise) catalogPrefetch = null;
+      if (themes && themeCatalogPrefetch?.promise === promise) themeCatalogPrefetch = null;
+      else if (!themes && catalogPrefetch?.promise === promise) catalogPrefetch = null;
     });
     return promise;
   }
 
-  /** Навели на «Каталог»: проверка свежести начнётся до щелчка */
-  function prefetchCatalog() {
-    if (catalogView || (catalogPrefetch && Date.now() - catalogPrefetch.at < CATALOG_PREFETCH_MS)) return;
-    void requestCatalog(false).catch(() => {});
+  /** Навели на кнопку каталога: проверка свежести начнётся до щелчка */
+  function prefetchCatalog(kind = "plugins") {
+    const themes = kind === "themes";
+    const view = themes ? themeCatalogView : catalogView;
+    const early = themes ? themeCatalogPrefetch : catalogPrefetch;
+    if (view || (early && Date.now() - early.at < CATALOG_PREFETCH_MS)) return;
+    void requestCatalog(kind, false).catch(() => {});
   }
 
   /** Кольцо хода скачивания: `fraction` 0…1, `null` — ход пока неизвестен */
@@ -2167,10 +2344,20 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     bar.style.strokeDashoffset = known ? String(100 - Math.round(Math.min(1, Math.max(0, fraction)) * 100)) : "";
   }
 
-  function openCatalog() {
+  function openCatalog(kind = "plugins") {
     if (!document.body) return;
-    /** Плагины каталога; `null` — ещё нет ни сохранённых, ни новых */
-    let plugins = null;
+    const themesCatalog = kind === "themes";
+    const currentView = () => (themesCatalog ? themeCatalogView : catalogView);
+    const setCurrentView = (view) => {
+      if (themesCatalog) themeCatalogView = view;
+      else catalogView = view;
+    };
+    const clearPrefetch = () => {
+      if (themesCatalog) themeCatalogPrefetch = null;
+      else catalogPrefetch = null;
+    };
+    /** Расширения каталога; `null` — ещё нет ни сохранённых, ни новых */
+    let entries = null;
     /** Идёт загрузка или проверка свежести */
     let loading = true;
     /** Каталог не получен: текст ошибки */
@@ -2191,11 +2378,13 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       loading = true;
       loadError = null;
       render();
-      if (!plugins && !refresh) {
-        const saved = await invoke("extensions_catalog_saved", { language: language() }).catch(() => null);
+      if (!entries && !refresh) {
+        const saved = themesCatalog
+          ? await invoke("extensions_themes_catalog_saved").catch(() => null)
+          : await invoke("extensions_catalog_saved", { language: language() }).catch(() => null);
         if (run !== generation) return;
         if (saved) {
-          plugins = saved.plugins;
+          entries = themesCatalog ? saved.themes : saved.plugins;
           // сверялся недавно — сеть не нужна вовсе
           if (saved.fresh) {
             loading = false;
@@ -2205,9 +2394,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         }
       }
       try {
-        const list = await requestCatalog(refresh, reuse);
+        const list = await requestCatalog(kind, refresh, reuse);
         if (run !== generation) return;
-        plugins = list;
+        entries = list;
       } catch (error) {
         if (run !== generation) return;
         loadError = i18n.errorText(error);
@@ -2216,21 +2405,27 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       render();
     }
 
-    function install(plugin) {
-      busy = plugin.id;
+    function install(entry) {
+      busy = entry.id;
       progress = null;
       failure = null;
-      catalogPrefetch = null;
+      clearPrefetch();
       render();
-      invoke("extensions_install_plugin", { id: plugin.id, language: language() })
-        .then((list) => (plugins = list))
-        .catch((error) => (failure = { id: plugin.id, message: i18n.errorText(error) }))
+      const command = themesCatalog ? "extensions_install_theme" : "extensions_install_plugin";
+      const args = themesCatalog ? { id: entry.id } : { id: entry.id, language: language() };
+      invoke(command, args)
+        .then((list) => (entries = list))
+        .catch((error) => (failure = { id: entry.id, message: i18n.errorText(error) }))
         .finally(() => {
           busy = null;
           progress = null;
           render();
           void refresh();
         });
+    }
+
+    function useTheme(entry) {
+      void change("extensions_set_theme", { file: entry.id });
     }
 
     const fraction = () => (progress?.total > 0 ? progress.received / progress.total : null);
@@ -2248,36 +2443,48 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       busyNodes.label.textContent = progressLabel();
     }
 
-    function tile(plugin) {
-      const name = plugin.name ?? plugin.id;
-      const local = overview?.plugins?.find((entry) => entry.file === plugin.id);
-      const downloading = busy === plugin.id;
+    function tile(entry) {
+      const name = entry.name ?? entry.id;
+      const local = themesCatalog
+        ? overview?.themes?.find((theme) => theme.file === entry.id)
+        : overview?.plugins?.find((plugin) => plugin.file === entry.id);
+      const activeTheme = themesCatalog && overview?.theme === entry.id;
+      const downloading = busy === entry.id;
       // версия, размер и папка — внизу плитки, всегда на виду
-      const meta = [plugin.version && text.version(plugin.version), plugin.size ? formatSize(plugin.size) : null, plugin.id]
+      const meta = [entry.version && text.version(entry.version), entry.size ? formatSize(entry.size) : null, entry.id]
         .filter(Boolean)
         .join(" · ");
       let status = null;
-      let kind = "status";
-      if (failure?.id === plugin.id) [status, kind] = [text.installFailed(failure.message), "error"];
-      else if (plugin.error) [status, kind] = [text.broken(plugin.error), "error"];
-      else if (plugin.update) [status, kind] = [text.updateAvailable(plugin.installedVersion ?? "?"), "update"];
-      else if (plugin.installed && local && !local.enabled) status = text.installedOff;
-      else if (plugin.installed) status = text.installed;
+      let statusKind = "status";
+      if (failure?.id === entry.id) [status, statusKind] = [text.installFailed(failure.message), "error"];
+      else if (entry.error) [status, statusKind] = [text.broken(entry.error), "error"];
+      else if (entry.update) [status, statusKind] = [text.updateAvailable(entry.installedVersion ?? "?"), "update"];
+      else if (themesCatalog && activeTheme) status = text.themeActive;
+      else if (!themesCatalog && entry.installed && local && !local.enabled) status = text.installedOff;
+      else if (entry.installed) status = text.installed;
 
-      const locked = busy !== null || Boolean(plugin.error);
+      const locked = busy !== null || Boolean(entry.error);
       let actions;
       let label = null;
       if (downloading) {
         label = h("span", { class: "arachnid-tile-progress", role: "status" }, progressLabel());
         actions = [label];
-      } else if (!plugin.installed) {
-        actions = [button(text.install, () => install(plugin), "filled", "download")];
+      } else if (!entry.installed) {
+        actions = [button(text.install, () => install(entry), "filled", "download")];
+      } else if (themesCatalog) {
+        actions = [
+          entry.update
+            ? button(text.update(entry.version), () => install(entry), "filled")
+            : activeTheme
+              ? button(text.reinstall, () => install(entry), "text")
+              : button(text.useTheme, () => useTheme(entry), "filled", "palette"),
+        ];
       } else {
         actions = [
-          plugin.update
-            ? button(text.update(plugin.version), () => install(plugin), "filled")
-            : button(text.reinstall, () => install(plugin), "text"),
-          iconButton("delete", text.removePlugin, () => confirmRemove(plugin.id, name, () => load())),
+          entry.update
+            ? button(text.update(entry.version), () => install(entry), "filled")
+            : button(text.reinstall, () => install(entry), "text"),
+          iconButton("delete", text.removePlugin, () => confirmRemove(entry.id, name, () => load())),
         ];
       }
       for (const control of actions) if (control instanceof HTMLButtonElement) control.disabled = locked;
@@ -2291,7 +2498,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         "div",
         {
           class: "arachnid-tile",
-          dataset: { arachnidCatalogPlugin: plugin.id, ...(downloading ? { downloading: "" } : {}), ...(plugin.installed ? { installed: "" } : {}) },
+          dataset: {
+            [themesCatalog ? "arachnidCatalogTheme" : "arachnidCatalogPlugin"]: entry.id,
+            ...(downloading ? { downloading: "" } : {}),
+            ...(entry.installed ? { installed: "" } : {}),
+          },
           ...tipHandlers(),
         },
         h(
@@ -2301,17 +2512,30 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
             "div",
             { class: "arachnid-tile-icon" },
             ring,
-            h("div", { class: "arachnid-tile-badge" }, plugin.icon ? pluginIcon(plugin.icon) : icon("extension")),
+            h(
+              "div",
+              { class: "arachnid-tile-badge" },
+              !themesCatalog && entry.icon ? pluginIcon(entry.icon) : icon(themesCatalog ? "palette" : "extension"),
+            ),
           ),
           h(
             "div",
             { class: "arachnid-tile-heading", dataset: { tipStart: "" } },
             h("div", { class: "arachnid-tile-name", dataset: { tip: "title" } }, name),
-            plugin.author ? h("div", { class: "arachnid-tile-author" }, text.author(plugin.author)) : null,
+            entry.author ? h("div", { class: "arachnid-tile-author" }, text.author(entry.author)) : null,
           ),
         ),
-        h("div", { class: "arachnid-tile-description", dataset: { tip: "text" } }, plugin.description ?? ""),
-        status ? h("div", { class: "arachnid-tile-status", dataset: { kind, tip: "text", tipKind: kind === "error" ? "error" : "note" } }, status) : null,
+        h("div", { class: "arachnid-tile-description", dataset: { tip: "text" } }, entry.description ?? ""),
+        status
+          ? h(
+              "div",
+              {
+                class: "arachnid-tile-status",
+                dataset: { kind: statusKind, tip: "text", tipKind: statusKind === "error" ? "error" : "note" },
+              },
+              status,
+            )
+          : null,
         h(
           "div",
           { class: "arachnid-tile-foot" },
@@ -2357,7 +2581,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           "div",
           { class: "arachnid-catalog-status", role: "status" },
           h("span", { class: "arachnid-spinner", "aria-hidden": "true" }),
-          h("span", {}, plugins ? text.catalogChecking : text.catalogLoading),
+          h("span", {}, entries ? (themesCatalog ? text.themeCatalogChecking : text.catalogChecking) : (themesCatalog ? text.themeCatalogLoading : text.catalogLoading)),
         );
       }
       if (loadError) {
@@ -2365,7 +2589,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           "div",
           { class: "arachnid-catalog-status", role: "alert", dataset: { error: "" } },
           icon("cloud_off"),
-          h("span", {}, plugins ? text.catalogStale(loadError) : text.catalogFailed(loadError)),
+          h("span", {}, entries
+            ? (themesCatalog ? text.themeCatalogStale(loadError) : text.catalogStale(loadError))
+            : (themesCatalog ? text.themeCatalogFailed(loadError) : text.catalogFailed(loadError))),
           button(text.retry, () => load({ refresh: true }), "text", "refresh"),
         );
       }
@@ -2373,13 +2599,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
 
     function render() {
-      if (catalogView?.body !== body) return;
+      if (currentView()?.body !== body) return;
       busyNodes = null;
       let content;
-      if (plugins) {
-        content = plugins.length
-          ? h("div", { class: "arachnid-catalog-grid" }, plugins.map(tile))
-          : h("span", { class: "arachnid-label" }, text.catalogEmpty);
+      if (entries) {
+        const empty = themesCatalog ? text.themeCatalogEmpty : text.catalogEmpty;
+        content = entries.length
+          ? h("div", { class: "arachnid-catalog-grid" }, entries.map(tile))
+          : h("span", { class: "arachnid-label" }, empty);
       } else if (loading) {
         content = h("div", { class: "arachnid-catalog-grid", "aria-busy": "true" }, Array.from({ length: 4 }, skeleton));
       } else {
@@ -2389,11 +2616,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
 
     const view = { body, render, load, progress: onProgress };
-    catalogView = view;
+    setCurrentView(view);
     const dialog = openDialog({
-      title: text.catalog,
+      title: themesCatalog ? text.themeCatalog : text.catalog,
       compact: true,
-      dataset: { arachnidCatalog: "" },
+      dataset: themesCatalog ? { arachnidThemeCatalog: "" } : { arachnidCatalog: "" },
       content: body,
       actions: [
         button(text.refreshCatalog, () => load({ refresh: true }), "text", "refresh"),
@@ -2401,7 +2628,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       ],
       onClose: () => {
         hideTooltip();
-        if (catalogView === view) catalogView = null;
+        if (currentView() === view) setCurrentView(null);
       },
     });
     void load({ reuse: true });
@@ -2614,22 +2841,150 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   function renderAll() {
     renderPage();
     renderAppearance();
-    // отметка «включите его в списке» зависит от выбора плагинов
+    // отметка о состоянии зависит от установленных тем и плагинов
     catalogView?.render();
+    themeCatalogView?.render();
     // пункт «Горячие клавиши» зависит от настроек «Quality of Life»
     queueScan();
+  }
+
+  // ─────────────────────────────── окно настроек for-web ─────────────────
+  // Mint-Switch отмечает свою desktop-подложку пользовательским CSS-свойством.
+  // Так клик вне окна и короткие Motion One-анимации не меняют другие темы.
+  const SETTINGS_MODAL_MARKER = "--arachnid-settings-modal-effects";
+  const settingsMotionOverlays = new WeakSet();
+
+  function hasSettingsModalEffects(wrapper) {
+    return getComputedStyle(wrapper).getPropertyValue(SETTINGS_MODAL_MARKER).trim() === "enabled";
+  }
+
+  function tuneSettingsModalMotion(overlay, event) {
+    const wrapper = overlay.parentElement;
+    if (!wrapper || !hasSettingsModalEffects(wrapper)) return;
+
+    const isClosing = event.detail?.target?.opacity === 0;
+    if (isClosing) wrapper.setAttribute("data-arachnid-closing", "");
+    else wrapper.removeAttribute("data-arachnid-closing");
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const duration = reducedMotion ? 0 : isClosing ? 180 : 220;
+    const easing = isClosing ? "ease-in" : "cubic-bezier(0.16, 1, 0.3, 1)";
+    const currentScale = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--motion-scale"));
+    const scaleFrom = isClosing && Number.isFinite(currentScale) ? currentScale : isClosing ? 1 : 0.93;
+    const scaleTo = isClosing ? 0.95 : 1;
+
+    // for-web animates opacity and scale with WAAPI. Retiming those effects here
+    // keeps the panel in step with the CSS scrim and softens its original zoom.
+    for (const animation of overlay.getAnimations()) {
+      const effect = animation.effect;
+      if (!effect) continue;
+
+      try {
+        const keyframes = effect.getKeyframes?.() ?? [];
+        if (
+          typeof effect.setKeyframes === "function" &&
+          keyframes.some((frame) => Object.prototype.hasOwnProperty.call(frame, "--motion-scale"))
+        ) {
+          const frames = keyframes.length > 1 ? keyframes : [keyframes[0] ?? {}, keyframes[0] ?? {}];
+          const last = frames.length - 1;
+          effect.setKeyframes(
+            frames.map((frame, index) => ({
+              ...frame,
+              "--motion-scale": scaleFrom + (scaleTo - scaleFrom) * (index / last),
+              ...(keyframes.length === 1 ? { offset: index } : {}),
+            })),
+          );
+        }
+      } catch {
+        // Keep the client's built-in keyframes if this WebView lacks WAAPI editing.
+      }
+
+      try {
+        effect.updateTiming({ duration, easing });
+      } catch {
+        // The CSS fallback animations still provide the backdrop and translation.
+      }
+    }
+  }
+
+  function prepareSettingsModals(root = document) {
+    const overlays = [];
+    if (root instanceof Element && root.matches(".settings_overlay")) overlays.push(root);
+    overlays.push(...(root.querySelectorAll?.(".settings_overlay") ?? []));
+
+    for (const overlay of overlays) {
+      if (!overlay.closest("#floating")) continue;
+      overlay.parentElement?.removeAttribute("data-arachnid-closing");
+      if (settingsMotionOverlays.has(overlay)) continue;
+      settingsMotionOverlays.add(overlay);
+      overlay.addEventListener("motionstart", (event) => tuneSettingsModalMotion(overlay, event));
+    }
+  }
+
+  function closeSettingsOnBackdrop(event) {
+    const target = event.target;
+    if (!(target instanceof Element) || event.defaultPrevented || event.button !== 0) return;
+
+    const wrapper = target.closest("#floating div:has(> .settings_overlay)");
+    if (
+      !wrapper ||
+      target !== wrapper ||
+      wrapper.hasAttribute("data-arachnid-closing") ||
+      !hasSettingsModalEffects(wrapper)
+    ) {
+      return;
+    }
+
+    const overlay = wrapper.querySelector(":scope > .settings_overlay");
+    const closeButton = overlay?.querySelector(".close button:not(:disabled)");
+    if (!(closeButton instanceof HTMLButtonElement)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    wrapper.setAttribute("data-arachnid-closing", "");
+    closeButton.click();
+  }
+
+  let settingsPageObserver = null;
+  let settingsPageColumn = null;
+
+  function observeSettingsPageContent(content) {
+    const column = content?.querySelector(".settings_cont")?.firstElementChild ?? null;
+    if (column === settingsPageColumn) return;
+    settingsPageObserver?.disconnect();
+    settingsPageObserver = null;
+    settingsPageColumn = column;
+    if (!column) return;
+
+    settingsPageObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement) || node.dataset.arachnidPanel !== undefined) continue;
+          // The only non-empty direct child added by for-web's page Presence
+          // is the current page view; headings and its empty spacer are ignored.
+          if (node.localName !== "div" || (!node.childElementCount && !node.textContent.trim())) continue;
+          animateSettingsPage(node, "forward");
+        }
+      }
+    });
+    settingsPageObserver.observe(column, { childList: true });
   }
 
   function scan() {
     if (page && !page.panel.isConnected) closePage();
     const sidebars = document.querySelectorAll(".settings_sidebar");
+    let activeContent = null;
     for (const sidebar of sidebars) {
       if (!isUserSettings(sidebar)) continue;
       ensureEntry(sidebar);
       arrangeSidebar(sidebar);
       const content = sidebar.nextElementSibling;
-      if (content) enhanceAppearance(content);
+      if (content) {
+        activeContent = content;
+        enhanceAppearance(content);
+      }
     }
+    observeSettingsPageContent(activeContent);
     syncAppearanceActions();
   }
 
@@ -2653,8 +3008,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
     appearance?.actions.replaceChildren(...appearanceButtons());
     renderAll();
-    // названия и описания каталога — на новом языке
+    // подписи каталогов — на новом языке интерфейса
     void catalogView?.load();
+    void themeCatalogView?.load();
   });
 
   desktop.subscribe((type, detail) => {
@@ -2664,11 +3020,21 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     else if (type === "open-quickcss") openQuickCss();
     else if (type === "hotkeys") void refreshHotkeys();
     else if (type === "catalog-progress") catalogView?.progress(detail);
+    else if (type === "theme-catalog-progress") themeCatalogView?.progress(detail);
   });
 
   function start() {
     mountStyle();
-    new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("click", closeSettingsOnBackdrop, true);
+    prepareSettingsModals();
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element) prepareSettingsModals(node);
+        }
+      }
+      queueScan();
+    }).observe(document.body, { childList: true, subtree: true });
     queueScan();
   }
 

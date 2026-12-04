@@ -325,6 +325,13 @@ pub fn locale_about(text: &str) -> (Option<String>, Option<String>) {
     }
 }
 
+/// Название, версия, автор и описание из `theme.toml` — для каталога тем,
+/// где остальных файлов темы ещё нет.
+pub fn catalog_theme_about(text: &str) -> Result<About, String> {
+    let raw: RawTheme = toml::from_str(text).map_err(|error| toml_error(THEME_MANIFEST, &error))?;
+    about(raw.name, raw.version, raw.author, raw.description)
+}
+
 /// Прочитать `theme.toml` папки `dir`.
 pub fn parse_theme(dir: &Path, text: &str) -> Result<ThemeManifest, String> {
     let raw: RawTheme = toml::from_str(text).map_err(|error| toml_error(THEME_MANIFEST, &error))?;
@@ -929,5 +936,15 @@ mod tests {
         let locale = "name = \"Переводчик\"\n[settings.x]\nlabel = \"Икс\"\n";
         assert_eq!(locale_about(locale), (Some("Переводчик".into()), None));
         assert_eq!(locale_about("name = "), (None, None));
+    }
+
+    #[test]
+    fn theme_catalog_reads_metadata_without_css_files() {
+        let text = "name = \"Mint Switches\"\nversion = \"1.0.0\"\nauthor = \"Ava\"\n";
+        let about = catalog_theme_about(text).unwrap();
+        assert_eq!(about.name.as_deref(), Some("Mint Switches"));
+        assert_eq!(about.version.as_deref(), Some("1.0.0"));
+        assert_eq!(about.author.as_deref(), Some("Ava"));
+        assert!(catalog_theme_about("version = \"1\"").is_err());
     }
 }
