@@ -6,7 +6,11 @@
   --arachnid-settings-page-transitions: enabled;
 }
 
-.settings_overlay .settings_cont {
+.settings_overlay > .settings_sidebar + div,
+.settings_overlay > .settings_sidebar + div > .settings_cont {
+  /* The visible seam is on the outer scrollable content pane; reset the inner pane too. */
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
   border-start-start-radius: 0 !important;
   border-end-start-radius: 0 !important;
 }
@@ -566,8 +570,10 @@ mdui-checkbox:focus-visible::part(control) {
   border-radius: 14px !important;
 }
 
-/* In Quality of Life settings, reserve room for the right-aligned checkbox. */
-.arachnid-scrim[data-arachnid-plugin-settings="builtin:qol"] .arachnid-setting-hint {
+/* Reserve room beneath checkbox labels for the right-aligned switch in both
+   the legacy plugin dialog and the mint-switch inline settings subpage. */
+.arachnid-scrim[data-arachnid-plugin-settings="builtin:qol"] .arachnid-setting-hint,
+.settings_overlay .arachnid-page [data-arachnid-plugin-settings] .arachnid-setting-hint {
   box-sizing: border-box;
   width: 100%;
   margin-top: 4px !important;

@@ -1548,6 +1548,42 @@ ${sidebarGroup("", [
         50,
       );
       const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:mint-switch"]'), 3000, 50);
+      // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
+      // the seam radius) and the inline plugin page, not only the legacy dialog.
+      const settingsThemeProbe = document.createElement("div");
+      settingsThemeProbe.className = "settings_overlay";
+      const probeSidebar = document.createElement("div");
+      probeSidebar.className = "settings_sidebar";
+      const probePane = document.createElement("div");
+      probePane.style.borderRadius = "30px";
+      const probeInner = document.createElement("div");
+      probeInner.className = "settings_cont";
+      const probePluginPage = document.createElement("div");
+      probePluginPage.className = "arachnid-page";
+      const probePluginSettings = document.createElement("div");
+      probePluginSettings.dataset.arachnidPluginSettings = "builtin:qol";
+      const probeHint = document.createElement("span");
+      probeHint.className = "arachnid-setting-hint";
+      probePluginSettings.append(probeHint);
+      probePluginPage.append(probePluginSettings);
+      probePane.append(probeInner, probePluginPage);
+      settingsThemeProbe.append(probeSidebar, probePane);
+      document.body.append(settingsThemeProbe);
+      const probeStyle = getComputedStyle(probePane);
+      const hintStyle = getComputedStyle(probeHint);
+      const settingsThemeLayout = {
+        seamTopLeft: probeStyle.borderTopLeftRadius,
+        seamBottomLeft: probeStyle.borderBottomLeftRadius,
+        hintPaddingEnd: hintStyle.paddingInlineEnd,
+      };
+      settingsThemeProbe.remove();
+      await check(
+        "mint-switch: край панели у разделителя прямой, подпись флажка не заходит под переключатель",
+        settingsThemeLayout.seamTopLeft === "0px" &&
+          settingsThemeLayout.seamBottomLeft === "0px" &&
+          settingsThemeLayout.hintPaddingEnd === "56px",
+        settingsThemeLayout,
+      );
       const clientStyle = document.querySelector("style[data-arachnid-settings]")?.textContent ?? "";
       const themeCss = themeStyle?.textContent ?? "";
       const hasCheckboxOrder = (css) => /mdui-checkbox::part\(control\)\s*\{[^}]*\border\s*:\s*1\s*;/i.test(css);
