@@ -1405,16 +1405,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     animateSettingsPage(panel);
     column.dataset.arachnidContentPage = kind;
     // Встроенная страница Stoat остаётся под нашей, но не должна выглядеть
-    // активной параллельно. Запоминаем выбор и временно снимаем его; если
-    // пользователь успеет перейти на другой нативный раздел, старый не вернём.
-    const mutedLinks = selectedLinks(sidebar).map((link) => ({
-      link,
-      ariaSelected: link.getAttribute("aria-selected"),
-    }));
-    for (const { link, ariaSelected } of mutedLinks) {
-      link.setAttribute("data-arachnid-muted", "");
-      if (ariaSelected === "true") link.setAttribute("aria-selected", "false");
-    }
+    // активной параллельно. `aria-selected` управляется сигналом page в
+    // for-web: его нельзя менять напрямую — DOM разойдётся с состоянием
+    // навигации, и после возврата повторные переходы потеряют выбранный
+    // раздел. Сохраняем aria-selected и гасим только визуальный стиль меткой.
+    for (const link of selectedLinks(sidebar)) link.setAttribute("data-arachnid-muted", "");
     entry.setAttribute("aria-selected", "true");
 
     // for-web перешёл на другую страницу (новый блок в колонке) — раздел
@@ -1431,7 +1426,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     });
     observer.observe(column, { childList: true });
 
-    page = { kind, sidebar, entry, column, panel, observer, mutedLinks };
+    page = { kind, sidebar, entry, column, panel, observer };
     content.scrollTop = 0;
     renderPage();
     void refresh();
@@ -1448,16 +1443,10 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     page.observer.disconnect();
     page.panel.remove();
     delete page.column.dataset.arachnidContentPage;
-    const mutedLinks = page.mutedLinks ?? [];
-    const mutedSet = new Set(mutedLinks.map(({ link }) => link));
-    const anotherNativePageSelected = selectedLinks(page.sidebar).some((link) => !mutedSet.has(link));
+    // `aria-selected` ни разу не изменялся: for-web сам синхронизирует его
+    // со своим состоянием страницы. Снимаем только нашу визуальную метку.
     for (const link of page.sidebar.querySelectorAll("[data-arachnid-muted]")) {
       link.removeAttribute("data-arachnid-muted");
-    }
-    if (!anotherNativePageSelected) {
-      for (const { link, ariaSelected } of mutedLinks) {
-        if (link.isConnected && ariaSelected === "true") link.setAttribute("aria-selected", "true");
-      }
     }
     page.entry.setAttribute("aria-selected", "false");
     page = null;

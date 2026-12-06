@@ -1691,7 +1691,7 @@ ${sidebarGroup("", [
       const previousTabStyle = previousTab ? getComputedStyle(previousTab) : null;
       const pluginPageState = {
         previousTabMuted: previousTab?.hasAttribute("data-arachnid-muted"),
-        previousTabNoLongerSelected: previousTab?.getAttribute("aria-selected") === "false",
+        previousTabStillSelectedInStoat: previousTab?.getAttribute("aria-selected") === "true",
         previousTabColor: previousTabStyle?.color,
         previousTabFill: previousTabStyle?.fill,
         previousTabBackground: previousTabStyle?.backgroundColor,
@@ -1700,9 +1700,9 @@ ${sidebarGroup("", [
         pluginPanelDisplay: getComputedStyle(settingsPage.querySelector("[data-arachnid-panel]")).display,
       };
       await check(
-        "раздел «Плагины»: прежняя вкладка не подсвечена и её содержимое скрыто",
+        "раздел «Плагины»: нативный выбор сохранён в состоянии Stoat, но визуально приглушён",
         pluginPageState.previousTabMuted &&
-          pluginPageState.previousTabNoLongerSelected &&
+          pluginPageState.previousTabStillSelectedInStoat &&
           pluginPageState.previousTabColor === "rgb(20, 30, 40)" &&
           pluginPageState.previousTabFill === "rgb(20, 30, 40)" &&
           pluginPageState.previousTabBackground !== "rgb(255, 0, 0)" &&
@@ -1711,7 +1711,6 @@ ${sidebarGroup("", [
           pluginPageState.pluginPanelDisplay !== "none",
         pluginPageState,
       );
-      activeTabProbe.remove();
       await check(
         "раздел «Плагины»: без «null» и «undefined»",
         qolRow && !/\b(null|undefined)\b/.test(panelText),
@@ -1772,26 +1771,47 @@ ${sidebarGroup("", [
       );
       let nativeTabNavigationCount = 0;
       previousTab.addEventListener("click", () => nativeTabNavigationCount++);
-      previousTab.click();
-      const pluginsPageClosed = await waitFor(() => !settingsPage.querySelector("[data-arachnid-panel]"), 3000, 50);
-      const previousTabRestored =
-        previousTab.getAttribute("aria-selected") === "true" && !previousTab.hasAttribute("data-arachnid-muted");
-      const previousContentRestored = getComputedStyle(previousContent).display !== "none";
-      await check(
-        "раздел «Плагины»: повторный щелчок возвращает прежнюю страницу без ложной навигации",
-        pluginsPageClosed &&
-          previousTabRestored &&
-          previousContentRestored &&
-          nativeTabNavigationCount === 0 &&
-          pluginsEntry.getAttribute("aria-selected") === "false",
-        {
+      for (let cycle = 1; cycle <= 3; cycle++) {
+        if (cycle > 1) {
+          pluginsEntry.click();
+          await waitFor(() => settingsPage.querySelector("[data-arachnid-panel] .arachnid-item"), 3000, 50);
+        }
+
+        const nativeTabMutedAgain =
+          previousTab.getAttribute("aria-selected") === "true" && previousTab.hasAttribute("data-arachnid-muted");
+        previousTab.click();
+        const pluginsPageClosed = await waitFor(() => !settingsPage.querySelector("[data-arachnid-panel]"), 3000, 50);
+        await frame();
+        await frame();
+        const restoredStyle = getComputedStyle(previousTab);
+        const previousTabRestored =
+          previousTab.getAttribute("aria-selected") === "true" &&
+          !previousTab.hasAttribute("data-arachnid-muted") &&
+          restoredStyle.backgroundColor === "rgb(255, 0, 0)" &&
+          restoredStyle.color === "rgb(255, 0, 0)";
+        const previousContentRestored = getComputedStyle(previousContent).display !== "none";
+        const cycleResult = {
+          cycle,
+          nativeTabMutedAgain,
           pluginsPageClosed,
           previousTabRestored,
           previousContentRestored,
           nativeTabNavigationCount,
           pluginEntrySelected: pluginsEntry.getAttribute("aria-selected"),
-        },
-      );
+          restoredBackground: restoredStyle.backgroundColor,
+        };
+        await check(
+          `раздел «Плагины»: цикл ${cycle}/3 возвращает выделенный нативный раздел без навигации мимо него`,
+          nativeTabMutedAgain &&
+            pluginsPageClosed &&
+            previousTabRestored &&
+            previousContentRestored &&
+            nativeTabNavigationCount === 0 &&
+            pluginsEntry.getAttribute("aria-selected") === "false",
+          cycleResult,
+        );
+      }
+      activeTabProbe.remove();
       previousContent.remove();
       pluginsEntry.click();
       await waitFor(() => settingsPage.querySelector("[data-arachnid-panel] .arachnid-item"), 3000, 50);
