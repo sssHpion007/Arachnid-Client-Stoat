@@ -1431,6 +1431,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     page = { kind, sidebar, entry, column, panel, observer };
     content.scrollTop = 0;
+    content.querySelector(".settings_cont")?.scrollTo({ top: 0 });
     renderPage();
     void refresh();
     if (kind === "hotkeys") void refreshHotkeys();
@@ -1828,10 +1829,23 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   function syncAppearanceActions() {
     const current = appearance;
     if (!current?.title) return;
-    const shown = current.root.isConnected && current.title.isConnected && titleText(current.title, current.actions) === current.label;
+    const overlay = current.title.closest(".settings_overlay");
+    const settingsHeader = overlay && settingsHeaderRecords.get(overlay);
+    const ownPageOpen =
+      page?.panel?.isConnected && page.sidebar.closest(".settings_overlay") === overlay;
+    const shown =
+      !ownPageOpen &&
+      current.root.isConnected &&
+      current.title.isConnected &&
+      titleText(current.title, current.actions) === current.label;
     if (!shown) return hideAppearanceActions(current);
     current.title.setAttribute("data-arachnid-title-row", "");
-    if (current.actions.parentElement !== current.title) current.title.append(current.actions);
+    if (settingsHeader?.header.isConnected && settingsHeaderEnabled(overlay)) {
+      if (current.actions.parentElement !== settingsHeader.tools) settingsHeader.tools.replaceChildren(current.actions);
+      if (settingsHeader.tools.parentElement !== settingsHeader.main) settingsHeader.main.append(settingsHeader.tools);
+    } else if (current.actions.parentElement !== current.title) {
+      current.title.append(current.actions);
+    }
   }
 
   function hideAppearanceActions(current) {
@@ -2970,15 +2984,257 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     closeButton.click();
   }
 
+  const settingsHeaderRecords = new WeakMap();
+  const activeSettingsHeaderRecords = new Set();
+  const desktopSettingsHeaderMedia = window.matchMedia("(min-width: 841px) and (min-height: 601px)");
+
+  function settingsHeaderEnabled(overlay) {
+    return (
+      desktopSettingsHeaderMedia.matches &&
+      getComputedStyle(overlay).getPropertyValue("--arachnid-mint-settings-header").trim() === "enabled"
+    );
+  }
+
+  function createSettingsHeader(overlay) {
+    const header = h("div", { class: "arachnid-settings-header", dataset: { arachnidSettingsHeader: "" } });
+    const account = h("div", { class: "arachnid-settings-header-account" });
+    const main = h("div", { class: "arachnid-settings-header-main" });
+    const tools = h("div", { class: "arachnid-settings-header-tools" });
+    const close = h("div", { class: "arachnid-settings-header-close" });
+    header.append(account, main, close);
+    const record = { overlay, header, account, main, tools, close, mirrors: {}, fallbackTitle: null };
+    overlay.insertBefore(header, overlay.firstChild);
+    settingsHeaderRecords.set(overlay, record);
+    activeSettingsHeaderRecords.add(record);
+    return record;
+  }
+
+  function setHeaderChildren(parent, children) {
+    if (parent.childNodes.length === children.length && children.every((child, index) => parent.childNodes[index] === child)) return;
+    parent.replaceChildren(...children);
+  }
+
+  function releaseSettingsHeaderMirror(record, key) {
+    const mirror = record.mirrors[key];
+    if (!mirror) return;
+    mirror.observer.disconnect();
+    mirror.clone?.remove();
+    const { source } = mirror;
+    if (source) {
+      if (mirror.previousMarker === null) source.removeAttribute("data-arachnid-header-source");
+      else source.setAttribute("data-arachnid-header-source", mirror.previousMarker);
+      if (mirror.previousAriaHidden === null) source.removeAttribute("aria-hidden");
+      else source.setAttribute("aria-hidden", mirror.previousAriaHidden);
+    }
+    record.mirrors[key] = null;
+  }
+
+  function settingsHeaderMirror(record, key, source, makeClone) {
+    let mirror = record.mirrors[key];
+    if (mirror?.source !== source) {
+      releaseSettingsHeaderMirror(record, key);
+      if (!source) return null;
+      mirror = {
+        source,
+        clone: null,
+        dirty: true,
+        previousMarker: source.getAttribute("data-arachnid-header-source"),
+        previousAriaHidden: source.getAttribute("aria-hidden"),
+        observer: new MutationObserver(() => {
+          mirror.dirty = true;
+          queueScan();
+        }),
+      };
+      source.setAttribute("data-arachnid-header-source", key);
+      source.setAttribute("aria-hidden", "true");
+      mirror.observer.observe(source, { attributes: true, childList: true, characterData: true, subtree: true });
+      record.mirrors[key] = mirror;
+    }
+    if (!source) return null;
+    if (mirror.dirty || !mirror.clone) {
+      mirror.clone = makeClone(source);
+      mirror.dirty = false;
+    }
+    return mirror.clone;
+  }
+
+  function makeAccountHeaderMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.removeAttribute("aria-selected");
+    clone.classList.add("arachnid-settings-header-account-card");
+    clone.setAttribute("role", "link");
+    clone.setAttribute("tabindex", "0");
+    const activate = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      source.click();
+    };
+    clone.addEventListener("click", activate);
+    clone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") activate(event);
+    });
+    return clone;
+  }
+
+  function makeSettingsTitleMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.classList.add("arachnid-settings-header-title");
+    clone.setAttribute("role", "heading");
+    clone.setAttribute("aria-level", "1");
+    const cloneToSource = new Map();
+    const pairTree = (sourceNode, cloneNode) => {
+      if (sourceNode instanceof Element && cloneNode instanceof Element) cloneToSource.set(cloneNode, sourceNode);
+      const sourceChildren = [...sourceNode.childNodes];
+      const cloneChildren = [...cloneNode.childNodes];
+      for (let index = 0; index < Math.min(sourceChildren.length, cloneChildren.length); index++) {
+        pairTree(sourceChildren[index], cloneChildren[index]);
+      }
+    };
+    pairTree(source, clone);
+    for (const actions of clone.querySelectorAll(".arachnid-buttons")) actions.remove();
+    clone.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      let target = event.target instanceof Element ? event.target : event.target.parentElement;
+      while (target && clone.contains(target)) {
+        const sourceTarget = cloneToSource.get(target);
+        if (sourceTarget) {
+          sourceTarget.click();
+          return;
+        }
+        if (target === clone) break;
+        target = target.parentElement;
+      }
+      source.click();
+    });
+    return clone;
+  }
+
+  function makePluginHeaderMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.dataset.arachnidHeaderMirror = "plugin";
+    const sourceControls = [...source.querySelectorAll("button, a, [role=button]")];
+    for (const [index, control] of [...clone.querySelectorAll("button, a, [role=button]")].entries()) {
+      control.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        sourceControls[index]?.click();
+      });
+    }
+    const title = clone.querySelector(".arachnid-title");
+    if (title) {
+      title.setAttribute("role", "heading");
+      title.setAttribute("aria-level", "1");
+    }
+    return clone;
+  }
+
+  function makeCloseHeaderMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.dataset.arachnidHeaderMirror = "close";
+    const sourceButtons = [...source.querySelectorAll("button")];
+    for (const [index, button] of [...clone.querySelectorAll("button")].entries()) {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        sourceButtons[index]?.click();
+      });
+    }
+    return clone;
+  }
+
+  function accountSectionTitle(source) {
+    const avatar = source?.querySelector('svg[viewBox="0 0 32 32"]');
+    const content = avatar?.parentElement?.lastElementChild;
+    const textNodes = [...(content?.childNodes ?? [])]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent.trim())
+      .filter(Boolean);
+    return textNodes.join(" ") || content?.lastElementChild?.textContent.trim() || "";
+  }
+
+  function restoreSettingsHeader(record) {
+    if (!record) return;
+    for (const key of Object.keys(record.mirrors)) releaseSettingsHeaderMirror(record, key);
+    record.header.remove();
+    settingsHeaderRecords.delete(record.overlay);
+    activeSettingsHeaderRecords.delete(record);
+  }
+
+  function syncSettingsHeader(overlay, sidebar, content) {
+    const current = settingsHeaderRecords.get(overlay);
+    if (!settingsHeaderEnabled(overlay) || !content) {
+      if (current) restoreSettingsHeader(current);
+      return;
+    }
+    const record = current ?? createSettingsHeader(overlay);
+    const accountSource = sidebar.querySelector('a.button:has(svg[viewBox="0 0 32 32"])');
+    const accountClone = settingsHeaderMirror(record, "account", accountSource, makeAccountHeaderMirror);
+    if (accountClone) {
+      const selected = accountSource.getAttribute("aria-selected") === "true";
+      accountClone.toggleAttribute("data-arachnid-account-active", selected);
+      if (selected) accountClone.setAttribute("aria-current", "page");
+      else accountClone.removeAttribute("aria-current");
+      setHeaderChildren(record.account, [accountClone]);
+    } else {
+      setHeaderChildren(record.account, []);
+    }
+
+    const closeSource = content.querySelector(":scope > div > .close");
+    const closeClone = settingsHeaderMirror(record, "close", closeSource, makeCloseHeaderMirror);
+    setHeaderChildren(record.close, closeClone ? [closeClone] : []);
+
+    const titleSource = content.querySelector(".settings_cont > div > .title");
+    const titleClone = settingsHeaderMirror(record, "title", titleSource, makeSettingsTitleMirror);
+    const pluginHeaderSource =
+      page?.sidebar === sidebar && page.panel.isConnected
+        ? page.panel.querySelector(":scope > .arachnid-page-header")
+        : null;
+    const pluginHeaderClone = settingsHeaderMirror(record, "plugin", pluginHeaderSource, makePluginHeaderMirror);
+
+    if (pluginHeaderClone) {
+      setHeaderChildren(record.main, [pluginHeaderClone]);
+      return;
+    }
+
+    const accountSelected = accountSource?.getAttribute("aria-selected") === "true";
+    if (!titleClone && accountSelected) {
+      if (!record.fallbackTitle) {
+        record.fallbackTitle = h("span", {
+          class: "title arachnid-settings-header-title",
+          role: "heading",
+          "aria-level": "1",
+          dataset: { arachnidHeaderFallback: "account" },
+        });
+      }
+      record.fallbackTitle.textContent = accountSectionTitle(accountSource);
+    }
+    const activeTitle = titleClone ?? (accountSelected ? record.fallbackTitle : null);
+    const children = activeTitle ? [activeTitle] : [];
+    if (record.tools.childNodes.length) children.push(record.tools);
+    setHeaderChildren(record.main, children);
+  }
+
   let settingsPageObserver = null;
   let settingsPageColumn = null;
+  let settingsPageScroller = null;
 
   function observeSettingsPageContent(content) {
-    const column = content?.querySelector(".settings_cont")?.firstElementChild ?? null;
-    if (column === settingsPageColumn) return;
+    const scroller = content?.querySelector(".settings_cont") ?? null;
+    const column = scroller?.firstElementChild ?? null;
+    if (column === settingsPageColumn && scroller === settingsPageScroller) return;
     settingsPageObserver?.disconnect();
     settingsPageObserver = null;
     settingsPageColumn = column;
+    settingsPageScroller = scroller;
     if (!column) return;
 
     settingsPageObserver = new MutationObserver((records) => {
@@ -2988,6 +3244,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           // The only non-empty direct child added by for-web's page Presence
           // is the current page view; headings and its empty spacer are ignored.
           if (node.localName !== "div" || (!node.childElementCount && !node.textContent.trim())) continue;
+          if (desktopSettingsHeaderMedia.matches) scroller.scrollTop = 0;
           animateSettingsPage(node, "forward");
         }
       }
@@ -2997,10 +3254,17 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
   function scan() {
     if (page && !page.panel.isConnected) closePage();
+    for (const record of [...activeSettingsHeaderRecords]) {
+      if (!record.overlay.isConnected) restoreSettingsHeader(record);
+    }
     const sidebars = document.querySelectorAll(".settings_sidebar");
     let activeContent = null;
     for (const sidebar of sidebars) {
-      if (!isUserSettings(sidebar)) continue;
+      const overlay = sidebar.closest(".settings_overlay");
+      if (!isUserSettings(sidebar)) {
+        if (overlay) syncSettingsHeader(overlay, sidebar, null);
+        continue;
+      }
       ensureEntry(sidebar);
       arrangeSidebar(sidebar);
       const content = sidebar.nextElementSibling;
@@ -3008,6 +3272,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         activeContent = content;
         enhanceAppearance(content);
       }
+      if (overlay) syncSettingsHeader(overlay, sidebar, content);
     }
     observeSettingsPageContent(activeContent);
     syncAppearanceActions();
@@ -3060,6 +3325,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       }
       queueScan();
     }).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(queueScan).observe(document.head, { childList: true, subtree: true });
+    if (desktopSettingsHeaderMedia.addEventListener) desktopSettingsHeaderMedia.addEventListener("change", queueScan);
+    else desktopSettingsHeaderMedia.addListener(queueScan);
     queueScan();
   }
 

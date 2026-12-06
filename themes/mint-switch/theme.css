@@ -970,35 +970,175 @@ mdui-checkbox:focus-visible::part(control) {
     overflow: hidden !important;
   }
 
-  /* A single pinned band joins the account card, current page title, tools and close control. */
-  .settings_overlay::before {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    inset: 0 0 auto;
+  /* A dedicated first row is the header; the two settings panes scroll below it. */
+  .settings_overlay {
+    --arachnid-mint-settings-header: enabled;
+    display: grid !important;
+    grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) 56px !important;
+    grid-template-rows: 72px minmax(0, 1fr) !important;
+    gap: 0 !important;
+  }
+
+  .arachnid-settings-header {
+    box-sizing: border-box;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
     height: 72px;
-    pointer-events: none;
+    min-height: 72px;
+    display: grid;
+    grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) 56px;
+    align-items: center;
+    position: relative;
+    z-index: 5;
     border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
     background: var(--md-sys-color-surface-container-highest);
   }
 
-  /* Keep the existing account card in the left header slot and leave the navigation links intact. */
+  .arachnid-settings-header-account,
+  .arachnid-settings-header-main,
+  .arachnid-settings-header-close {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+  }
+
+  .arachnid-settings-header-account {
+    grid-column: 1;
+    padding: 0;
+  }
+
+  .arachnid-settings-header-main {
+    grid-column: 2;
+    gap: 16px;
+    padding-inline: 32px 8px;
+  }
+
+  .arachnid-settings-header-main > .arachnid-settings-header-title {
+    box-sizing: border-box;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    min-height: 56px;
+    margin: 0;
+    padding: 0 !important;
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: transparent;
+  }
+
+  .arachnid-settings-header-title > :first-child {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .arachnid-settings-header-tools {
+    box-sizing: border-box;
+    min-width: 0;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin-inline-start: auto;
+  }
+
+  .arachnid-settings-header-tools > .arachnid-buttons {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+
+  .arachnid-settings-header-main > .arachnid-page-header {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 !important;
+    position: static !important;
+    inset: auto !important;
+    z-index: auto;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    background: transparent;
+  }
+
+  .arachnid-settings-header-main > .arachnid-page-header > .arachnid-title {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .arachnid-settings-header-main > .arachnid-page-header > .arachnid-buttons {
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
+  }
+
+  /* Keep the source controls in the application-owned DOM; visible mirrors in
+     the header forward clicks to them, avoiding Solid's reconciliation tree. */
+  .settings_overlay [data-arachnid-header-source] {
+    display: none !important;
+  }
+
+  .settings_overlay > .settings_sidebar {
+    box-sizing: border-box;
+    grid-column: 1;
+    grid-row: 2;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    align-self: stretch !important;
+    flex: 0 0 auto !important;
+    padding-inline-start: 8px !important;
+    padding-block: 0 !important;
+    overflow: hidden;
+  }
+
+  .settings_overlay .settings_sidebar > div {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+
   .settings_overlay .settings_sidebar > div > .content {
-    padding-block-start: 8px !important;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 100%;
+    padding: 16px 0 8px !important;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
   }
 
   .settings_overlay .settings_sidebar > div > .content > div > div:first-child {
-    position: sticky;
-    z-index: 4;
-    inset-block-start: 8px;
-    padding-block-end: 4px;
-    background: var(--md-sys-color-surface-container-highest);
+    position: static;
+    z-index: auto;
+    inset: auto;
+    padding-block-end: 0;
+    background: transparent;
   }
 
-  .settings_overlay .settings_sidebar > div > .content > div > div:first-child > a.button:has(svg[viewBox="0 0 32 32"]) {
-    order: -1;
-  }
-
+  .settings_overlay .arachnid-settings-header-account > a.button:has(svg[viewBox="0 0 32 32"]),
   .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]) {
     box-sizing: border-box;
     width: calc(100% - 16px);
@@ -1012,10 +1152,12 @@ mdui-checkbox:focus-visible::part(control) {
     fill: var(--md-sys-color-on-surface) !important;
   }
 
+  .settings_overlay .arachnid-settings-header-account > a.button:has(svg[viewBox="0 0 32 32"]):hover,
   .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]):hover {
     background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--md-sys-color-surface-container-high)) !important;
   }
 
+  .settings_overlay .arachnid-settings-header-account > a.button[data-arachnid-account-active],
   .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"])[aria-selected="true"] {
     border-color: color-mix(in srgb, var(--md-sys-color-primary) 35%, transparent) !important;
     background: var(--md-sys-color-primary-container) !important;
@@ -1030,84 +1172,72 @@ mdui-checkbox:focus-visible::part(control) {
     fill: var(--md-sys-color-on-surface) !important;
   }
 
-  /* Leave the native page title above the scrollable content as a sticky header. */
-  .settings_overlay .settings_cont > div > .title {
-    position: sticky;
-    z-index: 3;
-    inset-block-start: 0;
+  /* The settings canvas owns its own scrollbar; the title and account never
+     enter this scroll tree, and the sidebar scrolls independently. */
+  .settings_overlay > .settings_sidebar + div {
     box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    min-height: 56px;
-    margin: 0;
-    padding-inline: 0 !important;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    background: var(--md-sys-color-surface-container-highest);
+    grid-column: 2 / 4;
+    grid-row: 2;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    align-self: stretch !important;
+    display: flex !important;
+    overflow: hidden !important;
   }
 
-  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] {
-    flex-wrap: nowrap !important;
-  }
-
-  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons {
-    flex-wrap: nowrap;
-    justify-content: flex-end;
-    margin-inline-start: auto;
-  }
-
-  /* Keep the title and its controls in one compact row beside the close action. */
-  .settings_overlay .arachnid-buttons > .arachnid-button {
-    padding-inline: 12px;
-  }
-
-  /* Inline plugin/hotkey pages provide their own title row instead of the native breadcrumb. */
-  .settings_overlay .arachnid-page-header {
-    position: sticky;
-    z-index: 3;
-    inset-block-start: 0;
-    box-sizing: border-box;
-    min-height: 56px;
-    padding-block: 8px;
-    flex-wrap: nowrap;
-    background: var(--md-sys-color-surface-container-highest);
-  }
-
-  .settings_overlay .arachnid-page-header > .arachnid-buttons {
-    flex-wrap: nowrap;
-    margin-inline-start: auto;
-  }
-
-  /* Let the main pane use available width while reserving a compact rail for the close control. */
   .settings_overlay > .settings_sidebar + div > .settings_cont {
     box-sizing: border-box;
+    width: auto !important;
+    height: 100% !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
+    min-height: 0 !important;
     max-width: 840px !important;
-    padding-block-start: 8px !important;
-    padding-inline-end: 0 !important;
+    padding: 16px 32px 32px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont::-webkit-scrollbar,
+  .settings_overlay .settings_sidebar > div::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont::-webkit-scrollbar-thumb,
+  .settings_overlay .settings_sidebar > div::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--md-sys-color-outline-variant);
   }
 
   .settings_overlay > .settings_sidebar + div > div:has(> .close) {
     box-sizing: border-box;
+    position: relative !important;
+    top: auto !important;
     flex: 0 0 56px !important;
     width: 56px !important;
     min-width: 56px !important;
     max-width: 56px !important;
-    padding: 8px 0 var(--gap-xl) !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    padding: 16px 8px var(--gap-xl) !important;
     align-self: stretch !important;
     align-items: center !important;
-    justify-content: space-between !important;
+    justify-content: flex-end !important;
   }
 
-  /* The close action shares the header row and uses Arachnid's own round icon-button treatment. */
-  .settings_overlay > .settings_sidebar + div > div:has(> .close) > .close {
-    position: absolute !important;
-    inset-block-start: 16px;
-    inset-inline-end: 8px;
-    z-index: 4;
+  .arachnid-settings-header-close {
+    grid-column: 3;
+    justify-content: center;
+    padding-inline-end: 8px;
+  }
+
+  .arachnid-settings-header-close > .close {
+    position: static !important;
     width: 40px;
     height: 40px;
     display: grid;
@@ -1286,6 +1416,7 @@ mdui-checkbox:focus-visible::part(control) {
 
 @media (max-width: 840px) {
   .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button,
+  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button,
   .settings_overlay .arachnid-page-header > .arachnid-button,
   .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button {
     box-sizing: border-box;
@@ -1295,7 +1426,8 @@ mdui-checkbox:focus-visible::part(control) {
     justify-content: center;
   }
 
-  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button-label,
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
   .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label,
   .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button > .arachnid-button-label {
     display: none;
@@ -1304,6 +1436,7 @@ mdui-checkbox:focus-visible::part(control) {
 
 @media (min-width: 841px) and (max-width: 1100px) {
   .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button,
+  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button,
   .settings_overlay .arachnid-page-header > .arachnid-button,
   .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button {
     box-sizing: border-box;
@@ -1313,7 +1446,8 @@ mdui-checkbox:focus-visible::part(control) {
     justify-content: center;
   }
 
-  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button-label,
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
   .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label,
   .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button > .arachnid-button-label {
     display: none;

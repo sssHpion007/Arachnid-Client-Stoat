@@ -1445,8 +1445,13 @@
         `<div class="e2e-group">${title ? `<span class="e2e-group-title">${title}</span>` : ""}<div class="e2e-list">${links.join("")}</div></div>`;
       const svgIcon = '<svg viewBox="0 0 24 24"><path d="M0 0"/></svg>';
       const settingsPage = document.createElement("div");
+      settingsPage.className = "settings_overlay";
+      settingsPage.style.cssText = "position:fixed;left:-10000px;top:0;margin:0;animation:none!important;";
       settingsPage.innerHTML = `<div class="settings_sidebar"><div><div class="content"><div class="e2e-column">
-<div class="e2e-prepend">${sidebarLink("arrow_back", "Back")}<div></div></div>
+<div class="e2e-prepend">
+<a class="button back" aria-hidden="true" style="display:none"><span class="material-symbols-outlined">arrow_back</span><div><span>Back</span></div></a>
+<a class="button e2e-account-card" aria-selected="false" style="display:flex;align-items:center"><span class="e2e-ripple" aria-hidden="true"></span><div class="e2e-account-title" style="display:flex;align-items:center;gap:8px;min-width:0"><svg viewBox="0 0 32 32" width="36" height="36"><circle cx="16" cy="16" r="16"/></svg><div class="e2e-account-content" style="display:flex;flex-direction:column"><span>Sample User</span>My Account</div></div></a>
+<div></div></div>
 ${sidebarGroup("User Settings", [sidebarLink(svgIcon, "Profile"), sidebarLink(svgIcon, "Sessions")])}
 ${sidebarGroup("Stoat", [sidebarLink(svgIcon, "My Bots"), sidebarLink(svgIcon, "Feedback")])}
 ${sidebarGroup("Client Settings", [
@@ -1464,7 +1469,29 @@ ${sidebarGroup("", [
   sidebarLink("logout", "Log Out"),
 ])}
 <div class="e2e-append"><span>Stoat for Desktop 1.3.0</span></div>
-</div></div></div></div><div><div class="settings_cont"><div></div></div></div>`;
+</div></div></div></div><div class="e2e-settings-content"><div class="settings_cont"><div class="e2e-main-column"></div></div><div class="e2e-action-rail"><div class="close"><button type="button"><span class="material-symbols-outlined">close</span></button></div><div class="e2e-floating-actions"></div></div></div>`;
+      const headerSidebar = settingsPage.querySelector(".settings_sidebar");
+      const headerSidebarViewport = headerSidebar.firstElementChild;
+      const sidebarContent = headerSidebar.querySelector(".content");
+      const sidebarColumn = sidebarContent.firstElementChild;
+      const headerContent = settingsPage.querySelector(".settings_sidebar + div");
+      const headerScrollPane = settingsPage.querySelector(".settings_cont");
+      const headerMainColumn = settingsPage.querySelector(".e2e-main-column");
+      const headerActionRail = settingsPage.querySelector(".e2e-action-rail");
+      headerSidebar.style.cssText = "box-sizing:border-box;display:flex;flex:1 0 218px;padding-left:8px;justify-content:flex-end;min-width:0;";
+      headerSidebarViewport.style.cssText = "box-sizing:border-box;height:100%;overflow:auto;";
+      sidebarContent.style.cssText = "box-sizing:border-box;min-width:230px;max-width:300px;min-height:100%;padding:74px 0 8px;display:flex;flex-direction:column;gap:2px;";
+      sidebarColumn.style.cssText = "box-sizing:border-box;display:flex;flex-direction:column;gap:16px;min-height:1000px;";
+      settingsPage.querySelector(".e2e-prepend").style.cssText = "display:flex;flex-direction:column;gap:8px;";
+      for (const group of settingsPage.querySelectorAll(".e2e-group")) group.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+      for (const list of settingsPage.querySelectorAll(".e2e-list")) list.style.cssText = "display:flex;flex-direction:column;gap:6px;";
+      for (const link of settingsPage.querySelectorAll(".settings_sidebar a.button")) {
+        if (!link.classList.contains("back")) Object.assign(link.style, { display: "flex", alignItems: "center", minHeight: "40px" });
+      }
+      headerContent.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 800px;min-width:0;height:100%;overflow:auto;";
+      headerScrollPane.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 800px;min-width:0;max-width:740px;padding:80px 32px;overflow:auto;";
+      headerMainColumn.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;gap:12px;min-width:0;";
+      headerActionRail.style.cssText = "box-sizing:border-box;position:sticky;top:0;display:flex;flex:0 0 56px;flex-direction:column;min-width:56px;height:100%;padding:80px 8px 16px;";
       document.body.append(settingsPage);
 
       // группы боковой панели: «Мои боты» — у пользователя, «Обратная
@@ -1524,8 +1551,9 @@ ${sidebarGroup("", [
       // заголовка, пока открыта эта страница
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
+      pageTitle.className = "title";
       pageTitle.style.cssText = "font-size:22px";
-      pageTitle.innerHTML = "<div><span>Appearance</span></div>";
+      pageTitle.innerHTML = '<div class="e2e-breadcrumbs" style="display:flex;align-items:center;gap:8px"><div class="e2e-breadcrumb-link" style="cursor:pointer">Settings</div><div class="e2e-breadcrumb-current">Appearance</div></div>';
       const appearancePage = document.createElement("div");
       const appearanceRoot = document.createElement("div");
       const welcome = document.createElement("div");
@@ -1541,129 +1569,160 @@ ${sidebarGroup("", [
 
       const activatedTheme = await invoke("extensions_set_theme", { file: "mint-switch" });
       settingsColumn.append(pageTitle, appearancePage);
-      const appearanceActions = await waitFor(() => pageTitle.querySelector('[data-arachnid-appearance="actions"]'), 3000, 50);
+      const appearanceActions = await waitFor(() => settingsPage.querySelector('[data-arachnid-appearance="actions"]'), 3000, 50);
       const activeThemeShown = await waitFor(
         () => appearancePage.querySelector('[data-arachnid-appearance="picker"]')?.textContent.includes("Rounded Switches"),
         3000,
         50,
       );
       const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:mint-switch"]'), 3000, 50);
-      // Mirror the real desktop SettingsSidebar + SettingsContent + ActionRail
-      // structure without changing the separate functional settings-page probe below.
-      const settingsHeaderProbe = document.createElement("div");
-      settingsHeaderProbe.className = "settings_overlay";
-      settingsHeaderProbe.style.cssText = "display:flex;flex-direction:row;margin-inline:auto;animation:none!important;";
-      settingsHeaderProbe.innerHTML = `<div class="settings_sidebar"><div><div class="content"><div class="e2e-sidebar-column">
-<div class="e2e-prepend"><a class="button e2e-account-card" aria-selected="false" style="display:flex;align-items:center"><svg viewBox="0 0 32 32" width="36" height="36"><circle cx="16" cy="16" r="16"/></svg><div><span>Sample User</span><span>My Account</span></div></a></div>
-<div class="e2e-nav">${Array.from({ length: 12 }, (_, index) => `<div class="e2e-nav-item">Section ${index + 1}</div>`).join("")}</div>
-</div></div></div></div><div class="e2e-settings-content"><div class="settings_cont"><div class="e2e-main-column">
-<span class="title" data-arachnid-title-row><div><span>Appearance</span></div><div class="arachnid-buttons"><button class="arachnid-button" type="button"><span class="arachnid-icon">download</span><span class="arachnid-button-label">Theme Catalog</span></button><button class="arachnid-button" type="button"><span class="arachnid-icon">folder_open</span><span class="arachnid-button-label">Themes Folder</span></button><button class="arachnid-button" type="button"><span class="arachnid-icon">css</span><span class="arachnid-button-label">QuickCSS</span></button></div></span>
-<div class="e2e-settings-filler"></div>
-</div></div><div class="e2e-action-rail"><div class="close"><button type="button"><span class="material-symbols-outlined">close</span></button></div><div></div></div></div>`;
-      const headerSidebar = settingsHeaderProbe.querySelector(".settings_sidebar");
-      const headerSidebarViewport = headerSidebar.firstElementChild;
-      const headerSidebarColumn = settingsHeaderProbe.querySelector(".e2e-sidebar-column");
-      const headerAccountCard = settingsHeaderProbe.querySelector(".e2e-account-card");
-      const headerContent = settingsHeaderProbe.querySelector(".e2e-settings-content");
-      const headerScrollPane = settingsHeaderProbe.querySelector(".settings_cont");
-      const headerMainColumn = settingsHeaderProbe.querySelector(".e2e-main-column");
-      const appearanceHeaderTitle = settingsHeaderProbe.querySelector(".settings_cont > div > .title");
-      const headerActions = appearanceHeaderTitle.querySelector(".arachnid-buttons");
-      const headerClose = settingsHeaderProbe.querySelector(".close > button");
-      headerSidebar.style.cssText = "box-sizing:border-box;flex:0 0 240px;min-width:0;overflow:hidden;";
-      headerSidebarViewport.style.cssText = "box-sizing:border-box;height:100%;overflow:auto;";
-      settingsHeaderProbe.querySelector(".settings_sidebar > div > .content").style.cssText = "box-sizing:border-box;min-height:100%;padding:74px 0 8px;";
-      headerSidebarColumn.style.cssText = "box-sizing:border-box;display:flex;flex-direction:column;gap:16px;min-height:1000px;";
-      settingsHeaderProbe.querySelector(".e2e-prepend").style.cssText = "display:flex;flex-direction:column;gap:8px;";
-      settingsHeaderProbe.querySelector(".e2e-nav").style.cssText = "display:flex;flex-direction:column;gap:8px;";
-      for (const item of settingsHeaderProbe.querySelectorAll(".e2e-nav-item")) item.style.cssText = "height:40px;flex:none;";
-      headerContent.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;min-width:0;height:100%;overflow:hidden;";
-      headerScrollPane.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;min-width:0;height:100%;overflow:auto;";
-      headerMainColumn.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;gap:12px;min-width:0;";
-      settingsHeaderProbe.querySelector(".e2e-settings-filler").style.cssText = "height:1200px;flex:none;";
-      settingsHeaderProbe.querySelector(".e2e-action-rail").style.cssText = "box-sizing:border-box;position:sticky;top:0;display:flex;flex:0 0 56px;flex-direction:column;min-width:56px;height:100%;";
-      document.body.append(settingsHeaderProbe);
+      // This is the same SettingsSidebar + SettingsContent + ActionRail tree as
+      // for-web. The client script must discover the real source nodes and build
+      // the visible header mirrors itself; the test does not prebuild a header.
+      const settingsHeader = await waitFor(() => settingsPage.querySelector(":scope > .arachnid-settings-header"), 3000, 50);
+      const headerAccountCard = await waitFor(
+        () => settingsHeader?.querySelector(".arachnid-settings-header-account > .arachnid-settings-header-account-card"),
+        3000,
+        50,
+      );
+      const appearanceHeaderTitle = await waitFor(
+        () => settingsHeader?.querySelector(".arachnid-settings-header-title"),
+        3000,
+        50,
+      );
+      const appearanceActionsInHeader = await waitFor(
+        () => settingsHeader?.querySelector(".arachnid-settings-header-tools [data-arachnid-appearance=actions]"),
+        3000,
+        50,
+      );
+      const headerClose = await waitFor(() => settingsHeader?.querySelector(".arachnid-settings-header-close .close > button"), 3000, 50);
+      const accountSource = settingsPage.querySelector('.settings_sidebar a.button[data-arachnid-header-source="account"]');
+      const titleSource = settingsPage.querySelector('.settings_cont > div > .title[data-arachnid-header-source="title"]');
+      const closeSource = settingsPage.querySelector('.e2e-action-rail .close[data-arachnid-header-source="close"] > button');
+      const headerMain = settingsHeader.querySelector(".arachnid-settings-header-main");
+      const headerTitleLink = appearanceHeaderTitle.querySelector(".e2e-breadcrumb-link");
+      let accountForwarded = false;
+      let titleLinkForwarded = false;
+      let closeForwarded = false;
+      accountSource?.addEventListener("click", () => (accountForwarded = true));
+      titleSource?.querySelector(".e2e-breadcrumb-link")?.addEventListener("click", () => (titleLinkForwarded = true));
+      closeSource?.addEventListener("click", () => (closeForwarded = true));
+      headerAccountCard.click();
+      headerTitleLink?.click();
+      headerClose.click();
+
       const accountBox = headerAccountCard.getBoundingClientRect();
       const appearanceTitleBox = appearanceHeaderTitle.getBoundingClientRect();
-      const appearanceActionsBox = headerActions.getBoundingClientRect();
+      const appearanceActionsBox = appearanceActionsInHeader.getBoundingClientRect();
       const headerCloseBox = headerClose.getBoundingClientRect();
       const accountStyle = getComputedStyle(headerAccountCard);
       const titleStyle = getComputedStyle(appearanceHeaderTitle);
       const closeStyle = getComputedStyle(headerClose);
-      const headerBandStyle = getComputedStyle(settingsHeaderProbe, "::before");
+      const headerBandStyle = getComputedStyle(settingsHeader);
       const appearanceHeaderLayout = {
-        bandHeight: headerBandStyle.height,
+        bandHeight: Math.round(headerBandStyle.height),
+        headerDisplay: getComputedStyle(settingsPage).display,
         accountMinHeight: accountStyle.minHeight,
         accountRadius: accountStyle.borderTopLeftRadius,
+        accountText: headerAccountCard.textContent.trim(),
         accountToTitleCenter: Math.round(Math.abs(accountBox.top + accountBox.height / 2 - (appearanceTitleBox.top + appearanceTitleBox.height / 2))),
-        accountIsSeparateFromSectionLinks: headerAccountCard.parentElement.classList.contains("e2e-prepend") &&
-          settingsHeaderProbe.querySelectorAll(".e2e-nav-item").length === 12,
+        accountIsInDedicatedSlot: headerAccountCard.parentElement === settingsHeader.querySelector(".arachnid-settings-header-account") &&
+          accountSource?.parentElement.classList.contains("e2e-prepend") &&
+          settingsPage.querySelectorAll(".e2e-group").length >= 4,
+        sourceAccountHidden: accountSource && getComputedStyle(accountSource).display === "none" && accountSource.getAttribute("aria-hidden") === "true",
         titlePosition: titleStyle.position,
+        titleIsInHeader: appearanceHeaderTitle.parentElement === headerMain && titleSource?.getAttribute("aria-hidden") === "true" &&
+          getComputedStyle(titleSource).display === "none",
         titleHeight: Math.round(appearanceTitleBox.height),
+        actionsInHeader: appearanceActionsInHeader.parentElement === settingsHeader.querySelector(".arachnid-settings-header-tools"),
         actionCloseGap: Math.round(headerCloseBox.left - appearanceActionsBox.right),
         actionCloseCenter: Math.round(Math.abs(appearanceActionsBox.top + appearanceActionsBox.height / 2 - (headerCloseBox.top + headerCloseBox.height / 2))),
         closeSize: [closeStyle.width, closeStyle.height],
         closeRadius: closeStyle.borderTopLeftRadius,
+        nativeAccountClick: accountForwarded,
+        nativeBreadcrumbClick: titleLinkForwarded,
+        nativeCloseClick: closeForwarded,
       };
       await check(
-        "mint-switch: шапка «Мой аккаунт — раздел — действия — крестик»",
-        appearanceHeaderLayout.bandHeight === "72px" &&
+        "mint-switch: реальная карточка аккаунта, заголовок, действия и крестик собраны в отдельную шапку",
+        appearanceHeaderLayout.bandHeight === 72 &&
+          appearanceHeaderLayout.headerDisplay === "grid" &&
           appearanceHeaderLayout.accountMinHeight === "56px" &&
           appearanceHeaderLayout.accountRadius === "16px" &&
+          appearanceHeaderLayout.accountText.includes("My Account") &&
           appearanceHeaderLayout.accountToTitleCenter <= 8 &&
-          appearanceHeaderLayout.accountIsSeparateFromSectionLinks &&
-          appearanceHeaderLayout.titlePosition === "sticky" &&
+          appearanceHeaderLayout.accountIsInDedicatedSlot &&
+          appearanceHeaderLayout.sourceAccountHidden &&
+          appearanceHeaderLayout.titlePosition === "static" &&
+          appearanceHeaderLayout.titleIsInHeader &&
           appearanceHeaderLayout.titleHeight >= 56 &&
+          appearanceHeaderLayout.actionsInHeader &&
           appearanceHeaderLayout.actionCloseGap >= 0 &&
           appearanceHeaderLayout.actionCloseGap <= 24 &&
           appearanceHeaderLayout.actionCloseCenter <= 8 &&
           appearanceHeaderLayout.closeSize[0] === "40px" &&
           appearanceHeaderLayout.closeSize[1] === "40px" &&
-          Number.parseFloat(appearanceHeaderLayout.closeRadius) >= 20,
+          Number.parseFloat(appearanceHeaderLayout.closeRadius) >= 20 &&
+          appearanceHeaderLayout.nativeAccountClick &&
+          appearanceHeaderLayout.nativeBreadcrumbClick &&
+          appearanceHeaderLayout.nativeCloseClick,
         appearanceHeaderLayout,
       );
-      const pluginHeaderProbe = document.createElement("div");
-      pluginHeaderProbe.className = "arachnid-page-header";
-      pluginHeaderProbe.innerHTML = `<span class="arachnid-title">Plugins</span><div class="arachnid-buttons"><button class="arachnid-button" type="button"><span class="arachnid-icon">download</span><span class="arachnid-button-label">Catalog</span></button><button class="arachnid-button" type="button"><span class="arachnid-icon">folder_open</span><span class="arachnid-button-label">Plugins Folder</span></button></div>`;
-      appearanceHeaderTitle.replaceWith(pluginHeaderProbe);
+
+      const filler = document.createElement("div");
+      filler.className = "e2e-settings-filler";
+      filler.style.cssText = "height:1200px;flex:none;";
+      settingsColumn.append(filler);
       headerScrollPane.scrollTop = 0;
+      headerSidebarViewport.scrollTop = 0;
       await frame();
-      await frame();
-      const pluginHeaderActions = pluginHeaderProbe.querySelector(".arachnid-buttons").getBoundingClientRect();
-      const pluginTitleBox = pluginHeaderProbe.querySelector(".arachnid-title").getBoundingClientRect();
-      const pluginHeaderBox = pluginHeaderProbe.getBoundingClientRect();
-      const pluginHeaderLayout = {
-        position: getComputedStyle(pluginHeaderProbe).position,
-        actionCloseGap: Math.round(headerClose.getBoundingClientRect().left - pluginHeaderActions.right),
-        sameRow: Math.abs(pluginTitleBox.top + pluginTitleBox.height / 2 - (pluginHeaderActions.top + pluginHeaderActions.height / 2)) <= 2,
-        actionsAtHeaderRight: Math.abs(pluginHeaderBox.right - pluginHeaderActions.right) <= 2,
-      };
-      await check(
-        "mint-switch: заголовок и действия «Плагины» стоят в шапке перед крестиком",
-        pluginHeaderLayout.position === "sticky" &&
-          pluginHeaderLayout.actionCloseGap >= 0 &&
-          pluginHeaderLayout.actionCloseGap <= 24 &&
-          pluginHeaderLayout.sameRow &&
-          pluginHeaderLayout.actionsAtHeaderRight,
-        pluginHeaderLayout,
-      );
+      const headerTopBeforeScroll = settingsHeader.getBoundingClientRect().top;
+      const accountTopBeforeScroll = headerAccountCard.getBoundingClientRect().top;
+      const titleTopBeforeScroll = appearanceHeaderTitle.getBoundingClientRect().top;
+      const contentTopBeforeScroll = filler.getBoundingClientRect().top;
+      const sidebarTopBeforeScroll = settingsPage.querySelector(".e2e-group").getBoundingClientRect().top;
       headerScrollPane.scrollTop = 180;
+      await frame();
+      const sidebarStayedIndependent = headerSidebarViewport.scrollTop === 0;
       headerSidebarViewport.scrollTop = 180;
       await frame();
       await frame();
-      const pinnedAccountTop = Math.round(headerAccountCard.getBoundingClientRect().top - headerSidebarViewport.getBoundingClientRect().top);
-      const pinnedTitleTop = Math.round(pluginHeaderProbe.getBoundingClientRect().top - headerScrollPane.getBoundingClientRect().top);
-      const reducedMotionStart = themeStyle.textContent.lastIndexOf("@media (prefers-reduced-motion: reduce) {");
-      const reducedMotionRuleEnd = themeStyle.textContent.indexOf("}", reducedMotionStart);
+      const headerTopAfterScroll = settingsHeader.getBoundingClientRect().top;
+      const headerMotionStart = themeStyle.textContent.lastIndexOf("@media (prefers-reduced-motion: reduce) {");
+      const headerMotionRuleEnd = themeStyle.textContent.indexOf("}", headerMotionStart);
       const headerMotionAccessible =
-        reducedMotionStart >= 0 &&
-        themeStyle.textContent.slice(reducedMotionStart, reducedMotionRuleEnd).includes(".settings_overlay .close > button");
+        headerMotionStart >= 0 &&
+        themeStyle.textContent.slice(headerMotionStart, headerMotionRuleEnd).includes(".settings_overlay .close > button");
+      const independentScroll = {
+        headerStable: Math.abs(headerTopAfterScroll - headerTopBeforeScroll) <= 1,
+        accountStable: Math.abs(headerAccountCard.getBoundingClientRect().top - accountTopBeforeScroll) <= 1,
+        titleStable: Math.abs(appearanceHeaderTitle.getBoundingClientRect().top - titleTopBeforeScroll) <= 1,
+        settingsScrollTop: headerScrollPane.scrollTop,
+        sidebarScrollTop: headerSidebarViewport.scrollTop,
+        settingsContentMoved: filler.getBoundingClientRect().top < contentTopBeforeScroll - 100,
+        sidebarContentMoved: settingsPage.querySelector(".e2e-group").getBoundingClientRect().top < sidebarTopBeforeScroll - 100,
+        sidebarStayedIndependent,
+        outerPaneDoesNotScroll: headerContent.scrollTop === 0,
+        headerMotionAccessible,
+      };
       await check(
-        "mint-switch: шапка остаётся видна при прокрутке и отключает анимацию крестика при reduced motion",
-        pinnedAccountTop <= 10 && pinnedTitleTop <= 10 && headerMotionAccessible,
-        { pinnedAccountTop, pinnedTitleTop, headerMotionAccessible },
+        "mint-switch: заголовок неподвижен; область настроек и боковая панель прокручиваются независимо",
+        independentScroll.headerStable &&
+          independentScroll.accountStable &&
+          independentScroll.titleStable &&
+          independentScroll.settingsScrollTop === 180 &&
+          independentScroll.sidebarScrollTop === 180 &&
+          independentScroll.settingsContentMoved &&
+          independentScroll.sidebarContentMoved &&
+          independentScroll.sidebarStayedIndependent &&
+          independentScroll.outerPaneDoesNotScroll &&
+          independentScroll.headerMotionAccessible,
+        independentScroll,
       );
-      settingsHeaderProbe.remove();
+      headerScrollPane.scrollTop = 0;
+      headerSidebarViewport.scrollTop = 0;
+      await frame();
+
       // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
       // the seam radius) and the inline plugin page, not only the legacy dialog.
       const settingsThemeProbe = document.createElement("div");
@@ -1719,7 +1778,7 @@ ${sidebarGroup("", [
         clientReordersCheckboxes: hasCheckboxOrder(clientStyle),
         themeReordersCheckboxes: hasCheckboxOrder(themeCss),
       };
-      const titleBox = pageTitle.getBoundingClientRect();
+      const titleBox = appearanceHeaderTitle.getBoundingClientRect();
       const actionsBox = appearanceActions?.getBoundingClientRect();
       const buttonMetrics = (button) => {
         const rect = button.getBoundingClientRect();
@@ -1737,8 +1796,8 @@ ${sidebarGroup("", [
         .map(buttonMetrics);
       const appearanceHeader = {
         labels: [...(appearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
-        right: actionsBox ? Math.round(titleBox.right - actionsBox.right) : null,
-        sameRow: actionsBox ? Math.abs(pageTitle.firstElementChild.getBoundingClientRect().top + pageTitle.firstElementChild.getBoundingClientRect().height / 2 - (actionsBox.top + actionsBox.height / 2)) < 2 : null,
+        right: actionsBox ? Math.round(headerMain.getBoundingClientRect().right - actionsBox.right) : null,
+        sameRow: actionsBox ? Math.abs(titleBox.top + titleBox.height / 2 - (actionsBox.top + actionsBox.height / 2)) < 2 : null,
         inPage: appearancePage.querySelectorAll(".arachnid-button").length,
         picker: Boolean(appearancePage.querySelector('[data-arachnid-appearance="picker"] .arachnid-collapse')),
         actionMetrics: themeActionMetrics,
@@ -1755,19 +1814,48 @@ ${sidebarGroup("", [
       );
       // переход на другую страницу: for-web сразу меняет заголовок, страница
       // уходит после анимации
-      pageTitle.firstElementChild.firstElementChild.textContent = "Notifications";
-      appearanceHeader.leftOnNavigate = await waitFor(() => !pageTitle.querySelector(".arachnid-button"), 3000, 50);
+      pageTitle.querySelector(".e2e-breadcrumb-current").textContent = "Notifications";
+      appearanceHeader.leftOnNavigate = await waitFor(() => !appearanceActions.isConnected, 3000, 50);
+      appearanceHeader.titleOnNavigate = await waitFor(
+        () => settingsHeader.querySelector(".arachnid-settings-header-title")?.textContent.includes("Notifications"),
+        3000,
+        50,
+      );
       appearancePage.remove();
       pageTitle.remove();
       await check(
         "«Внешний вид»: каталог тем, папка тем и QuickCSS напротив заголовка",
         ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
-          appearanceHeader.right === 0 &&
+          appearanceHeader.right >= 0 &&
+          appearanceHeader.right <= 10 &&
           appearanceHeader.sameRow &&
           appearanceHeader.inPage === 0 &&
           appearanceHeader.picker &&
-          appearanceHeader.leftOnNavigate,
+          appearanceHeader.leftOnNavigate &&
+          appearanceHeader.titleOnNavigate,
         appearanceHeader,
+      );
+      accountSource.setAttribute("aria-selected", "true");
+      const accountFallbackTitle = await waitFor(
+        () => settingsHeader.querySelector('.arachnid-settings-header-title[data-arachnid-header-fallback="account"]'),
+        3000,
+        50,
+      );
+      const accountHeaderState = {
+        title: accountFallbackTitle?.textContent.trim(),
+        accountSelected: settingsHeader.querySelector(".arachnid-settings-header-account-card")?.hasAttribute("data-arachnid-account-active"),
+        hasBreadcrumb: settingsHeader.querySelector(".arachnid-settings-header-title a") !== null,
+      };
+      await check(
+        "mint-switch: на странице аккаунта шапка показывает «Мой аккаунт» и выделяет карточку",
+        accountHeaderState.title === "My Account" && accountHeaderState.accountSelected && !accountHeaderState.hasBreadcrumb,
+        accountHeaderState,
+      );
+      accountSource.setAttribute("aria-selected", "false");
+      await waitFor(
+        () => !settingsHeader.querySelector(".arachnid-settings-header-account-card")?.hasAttribute("data-arachnid-account-active"),
+        3000,
+        50,
       );
 
       // Имитируем открытую штатную вкладку Stoat: у ссылки есть
@@ -1833,7 +1921,11 @@ ${sidebarGroup("", [
         panelText.slice(0, 400),
       );
       // папка плагинов — напротив заголовка, автор клиента и QoL — _sssHpion007
-      const pluginsHeader = settingsPage.querySelector("[data-arachnid-panel] > .arachnid-page-header");
+      const pluginsHeader = await waitFor(
+        () => settingsPage.querySelector(".arachnid-settings-header-main > .arachnid-page-header"),
+        3000,
+        50,
+      );
       const headerTitle = pluginsHeader?.querySelector(".arachnid-title")?.getBoundingClientRect();
       // кнопки заголовка: «Каталог», затем папка — у правого края
       const headerButtons = [...(pluginsHeader?.querySelectorAll(".arachnid-button") ?? [])];
@@ -2837,7 +2929,7 @@ ${sidebarGroup("", [
 
         // У установленного плагина повторная установка должна быть подписана,
         // а не оставаться одним значком скачивания.
-        const pluginHeader = settingsPage.querySelector("[data-arachnid-panel] > .arachnid-page-header");
+        const pluginHeader = settingsPage.querySelector(".arachnid-settings-header-main > .arachnid-page-header");
         pluginHeader?.querySelector(".arachnid-button")?.click();
         const installedTile = await waitFor(
           () =>
