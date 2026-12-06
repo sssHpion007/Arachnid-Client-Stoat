@@ -1949,10 +1949,16 @@ ${sidebarGroup("", [
           after: metric.width,
           delta: Math.round((metric.width - voiceBaseline[metricIndex].width) * 100) / 100,
         }));
+        const scrollOverflowGrew =
+          scrollAfterOpen.settingsPane.scrollHeight > voiceScrollBaseline.settingsPane.scrollHeight;
+        const paneWidthStayedStable =
+          scrollAfterOpen.settingsPane.clientWidth === voiceScrollBaseline.settingsPane.clientWidth;
         const openCount = voiceSelects.filter(({ dropdown }) => dropdown.classList.contains("open")).length;
         await check(
           `mint-switch: открытие голосового селектора ${index + 1} не сужает кнопки соседних шторок`,
           changed.every((metric) => Math.abs(metric.delta) <= 1) &&
+            scrollOverflowGrew &&
+            paneWidthStayedStable &&
             voiceScrollBaseline.settingsPane.scrollbarGutter === "stable" &&
             openCount === 1,
           {
