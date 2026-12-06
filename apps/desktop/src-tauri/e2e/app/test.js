@@ -1578,9 +1578,10 @@ ${sidebarGroup("", [
         50,
       );
       const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:mint-switch"]'), 3000, 50);
-      // This is the same SettingsSidebar + SettingsContent + ActionRail tree as
-      // for-web. The client script must discover the real source nodes and build
-      // the visible header mirrors itself; the test does not prebuild a header.
+      // The fixture follows for-web's SettingsSidebar + SettingsContent +
+      // ActionRail structure. It runs the production settings.js and theme in
+      // WebView2, but is not the live for-web page; do not treat it as visual
+      // proof for the upstream app DOM. The header itself is never prebuilt.
       const settingsHeader = await waitFor(() => settingsPage.querySelector(":scope > .arachnid-settings-header"), 3000, 50);
       const headerAccountCard = await waitFor(
         () => settingsHeader?.querySelector(".arachnid-settings-header-account > .arachnid-settings-header-account-card"),
@@ -1646,7 +1647,7 @@ ${sidebarGroup("", [
         nativeCloseClick: closeForwarded,
       };
       await check(
-        "mint-switch: реальная карточка аккаунта, заголовок, действия и крестик собраны в отдельную шапку",
+        "mint-switch: зеркала карточки аккаунта, заголовка, действий и крестика собраны в отдельную шапку",
         appearanceHeaderLayout.bandHeight === 72 &&
           appearanceHeaderLayout.headerDisplay === "grid" &&
           appearanceHeaderLayout.accountMinHeight === "56px" &&
@@ -1680,7 +1681,8 @@ ${sidebarGroup("", [
       await frame();
       const headerTopBeforeScroll = settingsHeader.getBoundingClientRect().top;
       const accountTopBeforeScroll = headerAccountCard.getBoundingClientRect().top;
-      const titleTopBeforeScroll = appearanceHeaderTitle.getBoundingClientRect().top;
+      const titleBeforeScroll = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+      const titleTopBeforeScroll = titleBeforeScroll?.getBoundingClientRect().top ?? null;
       const contentTopBeforeScroll = filler.getBoundingClientRect().top;
       const sidebarTopBeforeScroll = settingsPage.querySelector(".e2e-group").getBoundingClientRect().top;
       headerScrollPane.scrollTop = 180;
@@ -1695,10 +1697,17 @@ ${sidebarGroup("", [
       const headerMotionAccessible =
         headerMotionStart >= 0 &&
         themeStyle.textContent.slice(headerMotionStart, headerMotionRuleEnd).includes(".settings_overlay .close > button");
+      const titleAfterScroll = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
       const independentScroll = {
         headerStable: Math.abs(headerTopAfterScroll - headerTopBeforeScroll) <= 1,
         accountStable: Math.abs(headerAccountCard.getBoundingClientRect().top - accountTopBeforeScroll) <= 1,
-        titleStable: Math.abs(appearanceHeaderTitle.getBoundingClientRect().top - titleTopBeforeScroll) <= 1,
+        titleStable: Boolean(
+          titleBeforeScroll?.isConnected &&
+            titleAfterScroll?.isConnected &&
+            titleTopBeforeScroll !== null &&
+            Math.abs(titleAfterScroll.getBoundingClientRect().top - titleTopBeforeScroll) <= 1,
+        ),
+        titleReplacedDuringScroll: titleAfterScroll !== titleBeforeScroll,
         settingsScrollTop: headerScrollPane.scrollTop,
         sidebarScrollTop: headerSidebarViewport.scrollTop,
         settingsContentMoved: filler.getBoundingClientRect().top < contentTopBeforeScroll - 100,
@@ -1781,8 +1790,17 @@ ${sidebarGroup("", [
         clientReordersCheckboxes: hasCheckboxOrder(clientStyle),
         themeReordersCheckboxes: hasCheckboxOrder(themeCss),
       };
-      const titleBox = appearanceHeaderTitle.getBoundingClientRect();
-      const actionsBox = appearanceActions?.getBoundingClientRect();
+      // The mirrored title is rebuilt when for-web mutates its source. Always
+      // measure the currently connected header node, never the first clone kept
+      // by the earlier probe.
+      const liveAppearanceHeaderTitle = settingsHeader.querySelector(
+        ".arachnid-settings-header-main > .arachnid-settings-header-title",
+      );
+      const liveAppearanceActions = settingsHeader.querySelector(
+        ".arachnid-settings-header-tools > [data-arachnid-appearance=actions]",
+      );
+      const titleBox = liveAppearanceHeaderTitle?.getBoundingClientRect();
+      const actionsBox = liveAppearanceActions?.getBoundingClientRect();
       const buttonMetrics = (button) => {
         const rect = button.getBoundingClientRect();
         const style = getComputedStyle(button);
@@ -1798,11 +1816,16 @@ ${sidebarGroup("", [
         .slice(0, 2)
         .map(buttonMetrics);
       const appearanceHeader = {
-        labels: [...(appearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
+        labels: [...(liveAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
         right: actionsBox ? Math.round(headerMain.getBoundingClientRect().right - actionsBox.right) : null,
-        titleCenter: Math.round(titleBox.top + titleBox.height / 2),
+        titleConnected: Boolean(liveAppearanceHeaderTitle?.isConnected),
+        titleWasRebuilt: liveAppearanceHeaderTitle !== appearanceHeaderTitle,
+        actionsConnected: Boolean(liveAppearanceActions?.isConnected),
+        titleCenter: titleBox ? Math.round(titleBox.top + titleBox.height / 2) : null,
         actionsCenter: actionsBox ? Math.round(actionsBox.top + actionsBox.height / 2) : null,
-        sameRow: actionsBox ? Math.abs(titleBox.top + titleBox.height / 2 - (actionsBox.top + actionsBox.height / 2)) < 2 : null,
+        sameRow: titleBox && actionsBox
+          ? Math.abs(titleBox.top + titleBox.height / 2 - (actionsBox.top + actionsBox.height / 2)) < 2
+          : false,
         inPage: appearancePage.querySelectorAll(".arachnid-button").length,
         picker: Boolean(appearancePage.querySelector('[data-arachnid-appearance="picker"] .arachnid-collapse')),
         actionMetrics: themeActionMetrics,
@@ -1833,6 +1856,8 @@ ${sidebarGroup("", [
         ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
           appearanceHeader.right >= 0 &&
           appearanceHeader.right <= 10 &&
+          appearanceHeader.titleConnected &&
+          appearanceHeader.actionsConnected &&
           appearanceHeader.sameRow &&
           appearanceHeader.inPage === 0 &&
           appearanceHeader.picker &&
