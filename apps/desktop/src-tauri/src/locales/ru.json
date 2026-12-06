@@ -117,6 +117,8 @@
     "willStop": "Остановится после перезагрузки",
     "pluginActions": "Действия плагинов",
     "openPlugins": "Папка плагинов",
+    "pluginCatalogButton": "Каталог",
+    "pluginsFolderButton": "Папка",
     "catalog": "Каталог плагинов",
     "themeCatalog": "Каталог тем",
     "themeCatalogLoading": "Загрузка каталога тем…",

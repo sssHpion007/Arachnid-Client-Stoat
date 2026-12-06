@@ -117,6 +117,8 @@
     "willStop": "Apstāsies pēc pārlādes",
     "pluginActions": "Spraudņu darbības",
     "openPlugins": "Spraudņu mape",
+    "pluginCatalogButton": "Katalogs",
+    "pluginsFolderButton": "Mape",
     "catalog": "Spraudņu katalogs",
     "themeCatalog": "Tēmu katalogs",
     "themeCatalogLoading": "Tiek ielādēts tēmu katalogs…",

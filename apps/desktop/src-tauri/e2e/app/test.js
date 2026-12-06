@@ -1605,12 +1605,27 @@ ${sidebarGroup("", [
       };
       const titleBox = pageTitle.getBoundingClientRect();
       const actionsBox = appearanceActions?.getBoundingClientRect();
+      const buttonMetrics = (button) => {
+        const rect = button.getBoundingClientRect();
+        const style = getComputedStyle(button);
+        return {
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          padding: style.padding,
+          fontSize: style.fontSize,
+          borderRadius: style.borderRadius,
+        };
+      };
+      const themeActionMetrics = [...(appearanceActions?.querySelectorAll(".arachnid-button") ?? [])]
+        .slice(0, 2)
+        .map(buttonMetrics);
       const appearanceHeader = {
         labels: [...(appearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
         right: actionsBox ? Math.round(titleBox.right - actionsBox.right) : null,
         sameRow: actionsBox ? Math.abs(pageTitle.firstElementChild.getBoundingClientRect().top + pageTitle.firstElementChild.getBoundingClientRect().height / 2 - (actionsBox.top + actionsBox.height / 2)) < 2 : null,
         inPage: appearancePage.querySelectorAll(".arachnid-button").length,
         picker: Boolean(appearancePage.querySelector('[data-arachnid-appearance="picker"] .arachnid-collapse')),
+        actionMetrics: themeActionMetrics,
       };
       await check(
         "CSS-тема переставляет флажки; штатные режим и выбор акцента остаются доступны",
@@ -1639,6 +1654,27 @@ ${sidebarGroup("", [
         appearanceHeader,
       );
 
+      // Имитируем открытую штатную вкладку Stoat: у ссылки есть
+      // aria-selected=true, но класс у неё такой же, как у остальных.
+      // Собственная страница плагинов должна заменить её визуально и скрыть
+      // содержимое прежней вкладки, а не выглядеть как вторая страница поверх.
+      const previousTab = [...settingsPage.querySelectorAll(".settings_sidebar a.button")].find((link) =>
+        link.textContent.includes("Appearance"),
+      );
+      previousTab?.setAttribute("aria-selected", "true");
+      const activeTabProbe = document.createElement("style");
+      activeTabProbe.textContent = `
+        :root { --md-sys-color-on-surface: rgb(20, 30, 40); }
+        .settings_sidebar a.button:not([data-arachnid-entry])[aria-selected="true"],
+        .settings_sidebar a.button:not([data-arachnid-entry])[data-arachnid-muted] {
+          background: rgb(255, 0, 0); color: rgb(255, 0, 0); fill: rgb(255, 0, 0);
+        }
+      `;
+      document.head.append(activeTabProbe);
+      const previousContent = document.createElement("div");
+      previousContent.textContent = "Previous native settings page";
+      settingsColumn.append(previousContent);
+
       const pluginsEntry = await waitFor(() => settingsPage.querySelector('a.button[data-arachnid-entry="plugins"]'), 3000, 50);
       pluginsEntry?.click();
       const qolRow = await waitFor(
@@ -1652,6 +1688,30 @@ ${sidebarGroup("", [
         50,
       );
       const panelText = settingsPage.querySelector("[data-arachnid-panel]")?.textContent ?? "";
+      const previousTabStyle = previousTab ? getComputedStyle(previousTab) : null;
+      const pluginPageState = {
+        previousTabMuted: previousTab?.hasAttribute("data-arachnid-muted"),
+        previousTabNoLongerSelected: previousTab?.getAttribute("aria-selected") === "false",
+        previousTabColor: previousTabStyle?.color,
+        previousTabFill: previousTabStyle?.fill,
+        previousTabBackground: previousTabStyle?.backgroundColor,
+        previousContentDisplay: getComputedStyle(previousContent).display,
+        pluginTabSelected: pluginsEntry?.getAttribute("aria-selected") === "true",
+        pluginPanelDisplay: getComputedStyle(settingsPage.querySelector("[data-arachnid-panel]")).display,
+      };
+      await check(
+        "раздел «Плагины»: прежняя вкладка не подсвечена и её содержимое скрыто",
+        pluginPageState.previousTabMuted &&
+          pluginPageState.previousTabNoLongerSelected &&
+          pluginPageState.previousTabColor === "rgb(20, 30, 40)" &&
+          pluginPageState.previousTabFill === "rgb(20, 30, 40)" &&
+          pluginPageState.previousTabBackground !== "rgb(255, 0, 0)" &&
+          pluginPageState.previousContentDisplay === "none" &&
+          pluginPageState.pluginTabSelected &&
+          pluginPageState.pluginPanelDisplay !== "none",
+        pluginPageState,
+      );
+      activeTabProbe.remove();
       await check(
         "раздел «Плагины»: без «null» и «undefined»",
         qolRow && !/\b(null|undefined)\b/.test(panelText),
@@ -1663,13 +1723,35 @@ ${sidebarGroup("", [
       // кнопки заголовка: «Каталог», затем папка — у правого края
       const headerButtons = [...(pluginsHeader?.querySelectorAll(".arachnid-button") ?? [])];
       const headerButton = headerButtons.at(-1)?.getBoundingClientRect();
+      const pluginButtonMetrics = headerButtons.map(buttonMetrics);
+      const settingsText = window.__arachnidI18n.text("settings");
+      const pluginButtonsMatchTheme =
+        pluginButtonMetrics.length === 2 &&
+        themeActionMetrics.length === 2 &&
+        pluginButtonMetrics.every((metric, index) =>
+          metric.height === themeActionMetrics[index].height &&
+          metric.padding === themeActionMetrics[index].padding &&
+          metric.fontSize === themeActionMetrics[index].fontSize &&
+          metric.borderRadius === themeActionMetrics[index].borderRadius &&
+          metric.width <= themeActionMetrics[index].width,
+        );
       // автор, версия и папка — в нижней строке плашки, отдельно от описания
       const qolFooter = qolRow?.querySelector(".arachnid-item-footer")?.textContent ?? "";
       const pluginsLayout = {
         header: Boolean(pluginsHeader && headerTitle && headerButton),
         sameRow: headerTitle && headerButton ? Math.abs(headerTitle.top + headerTitle.height / 2 - (headerButton.top + headerButton.height / 2)) < 2 : null,
         right: headerButton ? Math.round(pluginsHeader.getBoundingClientRect().right - headerButton.right) : null,
-        catalogButton: headerButtons.length === 2 && headerButtons[0].textContent.includes("download"),
+        catalogButton:
+          headerButtons.length === 2 &&
+          headerButtons[0].textContent.includes("download") &&
+          headerButtons[0].lastElementChild.textContent === settingsText.pluginCatalogButton,
+        folderButton: headerButtons[1]?.lastElementChild.textContent === settingsText.pluginsFolderButton,
+        accessibleLabels:
+          headerButtons[0]?.getAttribute("aria-label") === settingsText.catalog &&
+          headerButtons[1]?.getAttribute("aria-label") === settingsText.openPlugins,
+        buttonMetrics: pluginButtonMetrics,
+        themeButtonMetrics: themeActionMetrics,
+        buttonsMatchTheme: pluginButtonsMatchTheme,
         bottomButtons: settingsPage.querySelectorAll("[data-arachnid-panel] > .arachnid-buttons").length,
         cardAuthor: settingsPage.querySelector("[data-arachnid-panel] .arachnid-card")?.textContent.includes("_sssHpion007"),
         qolAuthor: qolFooter.includes("_sssHpion007"),
@@ -1680,11 +1762,26 @@ ${sidebarGroup("", [
           pluginsLayout.sameRow &&
           pluginsLayout.right === 0 &&
           pluginsLayout.catalogButton &&
+          pluginsLayout.folderButton &&
+          pluginsLayout.accessibleLabels &&
+          pluginsLayout.buttonsMatchTheme &&
           pluginsLayout.bottomButtons === 0 &&
           pluginsLayout.cardAuthor &&
           pluginsLayout.qolAuthor,
         pluginsLayout,
       );
+      previousContent.remove();
+      previousTab.click();
+      const pluginsPageClosed = await waitFor(() => !settingsPage.querySelector("[data-arachnid-panel]"), 3000, 50);
+      const previousTabRestored =
+        previousTab.getAttribute("aria-selected") === "true" && !previousTab.hasAttribute("data-arachnid-muted");
+      await check(
+        "раздел «Плагины»: при выходе восстанавливается выбранная вкладка Stoat",
+        pluginsPageClosed && previousTabRestored && pluginsEntry.getAttribute("aria-selected") === "false",
+        { pluginsPageClosed, previousTabRestored, pluginEntrySelected: pluginsEntry.getAttribute("aria-selected") },
+      );
+      pluginsEntry.click();
+      await waitFor(() => settingsPage.querySelector("[data-arachnid-panel] .arachnid-item"), 3000, 50);
       // плашки плагинов одной высоты; длинное описание — подсказкой при наведении.
       // Раздел может перерисоваться (события плагинов) — плашку ищем заново
       const pluginRows = [...settingsPage.querySelectorAll("[data-arachnid-panel] .arachnid-item[data-fixed]")];

@@ -117,6 +117,8 @@
     "willStop": "Peatub pärast uuesti laadimist",
     "pluginActions": "Pluginate toimingud",
     "openPlugins": "Pluginate kaust",
+    "pluginCatalogButton": "Kataloog",
+    "pluginsFolderButton": "Kaust",
     "catalog": "Pluginate kataloog",
     "themeCatalog": "Teemakataloog",
     "themeCatalogLoading": "Teemakataloogi laadimine…",

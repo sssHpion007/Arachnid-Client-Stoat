@@ -117,6 +117,8 @@
     "willStop": "Stoppas efter omladdning",
     "pluginActions": "Pluginåtgärder",
     "openPlugins": "Pluginmapp",
+    "pluginCatalogButton": "Katalog",
+    "pluginsFolderButton": "Mapp",
     "catalog": "Tilläggskatalog",
     "themeCatalog": "Temakatalog",
     "themeCatalogLoading": "Läser in temakatalogen…",

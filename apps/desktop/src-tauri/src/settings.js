@@ -113,6 +113,8 @@
   const STYLE = `
 .settings_sidebar a.button[data-arachnid-muted] {
   background: unset !important;
+  color: var(--md-sys-color-on-surface) !important;
+  fill: var(--md-sys-color-on-surface) !important;
 }
 .settings_sidebar a.button[data-arachnid-entry][aria-selected="true"] {
   background: var(--md-sys-color-primary-container) !important;
@@ -1164,6 +1166,15 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         ),
       ];
     });
+    // Контекст раздела уже задан заголовком: короткие подписи не раздувают
+    // кнопки; полные названия остаются в подсказках и aria-label.
+    const catalogButton = button(text.pluginCatalogButton, () => openCatalog(), "filled", "download");
+    Object.assign(catalogButton, { onpointerenter: prefetchCatalog, onfocus: prefetchCatalog });
+    catalogButton.title = text.catalog;
+    catalogButton.setAttribute("aria-label", text.catalog);
+    const folderButton = button(text.pluginsFolderButton, () => openFolder("plugins"), undefined, "folder_open");
+    folderButton.title = text.openPlugins;
+    folderButton.setAttribute("aria-label", text.openPlugins);
 
     setChildren(
       page.panel,
@@ -1172,15 +1183,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         "div",
         { class: "arachnid-page-header" },
         h("span", { class: "arachnid-title" }, text.plugins),
-        h(
-          "div",
-          { class: "arachnid-buttons" },
-          Object.assign(button(text.catalog, () => openCatalog(), "filled", "download"), {
-            onpointerenter: prefetchCatalog,
-            onfocus: prefetchCatalog,
-          }),
-          button(text.openPlugins, () => openFolder("plugins"), undefined, "folder_open"),
-        ),
+        h("div", { class: "arachnid-buttons" }, catalogButton, folderButton),
       ),
       h(
         "div",
@@ -1401,9 +1404,17 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     column.append(panel);
     animateSettingsPage(panel);
     column.dataset.arachnidContentPage = kind;
-    // подсветка открытой страницы for-web — класс варианта Panda, а не
-    // атрибут: она гасится, пока открыт раздел
-    for (const link of selectedLinks(sidebar)) link.setAttribute("data-arachnid-muted", "");
+    // Встроенная страница Stoat остаётся под нашей, но не должна выглядеть
+    // активной параллельно. Запоминаем выбор и временно снимаем его; если
+    // пользователь успеет перейти на другой нативный раздел, старый не вернём.
+    const mutedLinks = selectedLinks(sidebar).map((link) => ({
+      link,
+      ariaSelected: link.getAttribute("aria-selected"),
+    }));
+    for (const { link, ariaSelected } of mutedLinks) {
+      link.setAttribute("data-arachnid-muted", "");
+      if (ariaSelected === "true") link.setAttribute("aria-selected", "false");
+    }
     entry.setAttribute("aria-selected", "true");
 
     // for-web перешёл на другую страницу (новый блок в колонке) — раздел
@@ -1420,7 +1431,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     });
     observer.observe(column, { childList: true });
 
-    page = { kind, sidebar, entry, column, panel, observer };
+    page = { kind, sidebar, entry, column, panel, observer, mutedLinks };
     content.scrollTop = 0;
     renderPage();
     void refresh();
@@ -1437,8 +1448,16 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     page.observer.disconnect();
     page.panel.remove();
     delete page.column.dataset.arachnidContentPage;
+    const mutedLinks = page.mutedLinks ?? [];
+    const mutedSet = new Set(mutedLinks.map(({ link }) => link));
+    const anotherNativePageSelected = selectedLinks(page.sidebar).some((link) => !mutedSet.has(link));
     for (const link of page.sidebar.querySelectorAll("[data-arachnid-muted]")) {
       link.removeAttribute("data-arachnid-muted");
+    }
+    if (!anotherNativePageSelected) {
+      for (const { link, ariaSelected } of mutedLinks) {
+        if (link.isConnected && ariaSelected === "true") link.setAttribute("aria-selected", "true");
+      }
     }
     page.entry.setAttribute("aria-selected", "false");
     page = null;
@@ -1479,10 +1498,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return best;
   }
 
-  /** Пункты for-web, отмеченные как открытая страница */
+  /** Пункты for-web, отмеченные как открытая страница. Новые версии ставят
+   * `aria-selected`; резервный вариант нужен сборкам, которые меняют класс. */
   function selectedLinks(sidebar) {
+    const links = sidebarLinks(sidebar);
+    const ariaSelected = links.filter((link) => link.getAttribute("aria-selected") === "true");
+    if (ariaSelected.length) return ariaSelected;
     const plain = plainClass(sidebar);
-    return plain === null ? [] : sidebarLinks(sidebar).filter((link) => link.className !== plain);
+    return plain === null ? [] : links.filter((link) => link.className !== plain);
   }
 
   /** Пункт «ПК»: ссылка боковой панели со значком desktop_windows */

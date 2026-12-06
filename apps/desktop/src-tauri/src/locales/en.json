@@ -117,6 +117,8 @@
     "willStop": "Stops after reload",
     "pluginActions": "Plugin Actions",
     "openPlugins": "Plugins Folder",
+    "pluginCatalogButton": "Catalog",
+    "pluginsFolderButton": "Folder",
     "catalog": "Plugin Catalog",
     "themeCatalog": "Theme Catalog",
     "themeCatalogLoading": "Loading the theme catalog…",

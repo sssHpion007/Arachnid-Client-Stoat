@@ -117,6 +117,8 @@
     "willStop": "S’arrête après le rechargement",
     "pluginActions": "Actions des plugins",
     "openPlugins": "Dossier des plugins",
+    "pluginCatalogButton": "Catalogue",
+    "pluginsFolderButton": "Dossier",
     "catalog": "Catalogue de plugins",
     "themeCatalog": "Catalogue de thèmes",
     "themeCatalogLoading": "Chargement du catalogue de thèmes…",

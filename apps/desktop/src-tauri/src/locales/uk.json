@@ -117,6 +117,8 @@
     "willStop": "Зупиниться після перезавантаження",
     "pluginActions": "Дії плагінів",
     "openPlugins": "Тека плагінів",
+    "pluginCatalogButton": "Каталог",
+    "pluginsFolderButton": "Тека",
     "catalog": "Каталог плагінів",
     "themeCatalog": "Каталог тем",
     "themeCatalogLoading": "Завантаження каталогу тем…",

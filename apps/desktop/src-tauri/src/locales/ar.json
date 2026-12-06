@@ -117,6 +117,8 @@
     "willStop": "يتوقف بعد إعادة التحميل",
     "pluginActions": "إجراءات المكوّنات",
     "openPlugins": "مجلد المكوّنات",
+    "pluginCatalogButton": "الكتالوج",
+    "pluginsFolderButton": "المجلد",
     "catalog": "كتالوج الإضافات",
     "themeCatalog": "كتالوج السمات",
     "themeCatalogLoading": "جارٍ تحميل كتالوج السمات…",

@@ -117,6 +117,8 @@
     "willStop": "Újratöltés után leáll",
     "pluginActions": "Plugin-műveletek",
     "openPlugins": "Pluginok mappája",
+    "pluginCatalogButton": "Katalógus",
+    "pluginsFolderButton": "Mappa",
     "catalog": "Bővítménykatalógus",
     "themeCatalog": "Témakatalógus",
     "themeCatalogLoading": "Témakatalógus betöltése…",

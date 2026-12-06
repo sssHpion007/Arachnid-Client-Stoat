@@ -117,6 +117,8 @@
     "willStop": "پس از بارگذاری دوباره متوقف می‌شود",
     "pluginActions": "کنش‌های پلاگین‌ها",
     "openPlugins": "پوشهٔ پلاگین‌ها",
+    "pluginCatalogButton": "کاتالوگ",
+    "pluginsFolderButton": "پوشه",
     "catalog": "کاتالوگ افزونه‌ها",
     "themeCatalog": "فهرست پوسته‌ها",
     "themeCatalogLoading": "در حال بارگیری فهرست پوسته‌ها…",

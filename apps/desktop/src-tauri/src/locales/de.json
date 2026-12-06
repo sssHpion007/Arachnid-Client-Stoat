@@ -117,6 +117,8 @@
     "willStop": "Stoppt nach dem Neuladen",
     "pluginActions": "Plugin-Aktionen",
     "openPlugins": "Plugin-Ordner",
+    "pluginCatalogButton": "Katalog",
+    "pluginsFolderButton": "Ordner",
     "catalog": "Plugin-Katalog",
     "themeCatalog": "Theme-Katalog",
     "themeCatalogLoading": "Theme-Katalog wird geladen…",
