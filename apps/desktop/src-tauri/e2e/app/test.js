@@ -1673,7 +1673,7 @@ ${sidebarGroup("", [
           appearanceHeaderLayout.titleFont.size === "22px" &&
           appearanceHeaderLayout.titleFont.lineHeight === "28px" &&
           appearanceHeaderLayout.titleFont.weight === "550" &&
-          appearanceHeaderLayout.titleFont.letterSpacing === "0px" &&
+          ["0px", "normal"].includes(appearanceHeaderLayout.titleFont.letterSpacing) &&
           appearanceHeaderLayout.titleIsInHeader &&
           appearanceHeaderLayout.titleHeight >= 56 &&
           appearanceHeaderLayout.actionsInHeader &&
