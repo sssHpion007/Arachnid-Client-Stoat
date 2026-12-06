@@ -4,6 +4,7 @@
    content pane, never the sidebar. The short offset mirrors ArachnidMP. */
 .settings_overlay {
   --arachnid-settings-page-transitions: enabled;
+  --arachnid-mint-settings-dropdown-scroll: preserve;
 }
 
 .settings_overlay > .settings_sidebar + div,
@@ -1032,6 +1033,17 @@ mdui-checkbox:focus-visible::part(control) {
     white-space: nowrap;
     text-overflow: ellipsis;
     background: transparent;
+  }
+
+  /* Match for-web's Text title-large on the account-page fallback only; the
+     account card on the left keeps its original sizing and styling. */
+  .arachnid-settings-header-main > .arachnid-settings-header-title[data-arachnid-header-fallback="account"] {
+    font-family: inherit;
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+    letter-spacing: 0;
+    font-weight: 550;
+    color: var(--md-sys-color-on-surface);
   }
 
   .arachnid-settings-header-title > :first-child {

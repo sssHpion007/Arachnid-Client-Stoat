@@ -670,6 +670,41 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   // state in sync; this also coordinates Arachnid's custom theme selector.
   let closingSettingsDropdowns = false;
 
+  function preserveSettingsDropdownScroll(dropdown) {
+    const overlay = dropdown.closest(".settings_overlay");
+    if (
+      !overlay ||
+      getComputedStyle(overlay).getPropertyValue("--arachnid-mint-settings-dropdown-scroll").trim() !== "preserve"
+    ) {
+      return;
+    }
+
+    // CategoryButton.Select calls scrollIntoView() on its selected row before
+    // opening a long menu. A positioned theme popover is not part of the page
+    // flow, so that call should scroll only the menu, never its settings pane.
+    const scrollPositions = [];
+    for (let node = dropdown.parentElement; node; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) {
+        scrollPositions.push({ node, top: node.scrollTop, left: node.scrollLeft });
+      }
+    }
+    const windowLeft = window.scrollX;
+    const windowTop = window.scrollY;
+    const restore = () => {
+      for (const position of scrollPositions) {
+        if (!position.node.isConnected) continue;
+        if (position.node.scrollTop !== position.top) position.node.scrollTop = position.top;
+        if (position.node.scrollLeft !== position.left) position.node.scrollLeft = position.left;
+      }
+      if (window.scrollX !== windowLeft || window.scrollY !== windowTop) window.scrollTo(windowLeft, windowTop);
+    };
+
+    // Restore before paint and again after the open-state layout settles. The
+    // menu's own scroll position is intentionally left untouched.
+    queueMicrotask(restore);
+    requestAnimationFrame(restore);
+  }
+
   function settingsDropdownRoot(start) {
     let node = start instanceof Element ? start : null;
     while (node && node !== document.documentElement) {
@@ -692,6 +727,15 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     (event) => {
       if (closingSettingsDropdowns) return;
       const current = settingsDropdownRoot(event.target);
+      if (
+        current &&
+        !current.classList.contains("open") &&
+        current.firstElementChild?.tagName === "SUMMARY" &&
+        event.target instanceof Element &&
+        current.firstElementChild.contains(event.target)
+      ) {
+        preserveSettingsDropdownScroll(current);
+      }
       const open = [...document.querySelectorAll(".settings_cont div.open, .settings_cont .arachnid-collapse[data-open]")]
         .filter((node) => settingsDropdownRoot(node) === node);
       const otherOpen = open.filter((node) => node !== current);

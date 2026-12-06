@@ -1556,7 +1556,7 @@ ${sidebarGroup("", [
       // for-web's Text consumes the "title" prop as a typography variant;
       // its emitted span uses a generated CSS class, not class="title".
       pageTitle.className = "e2e-generated-text-typography";
-      pageTitle.style.cssText = "font-size:22px";
+      pageTitle.style.cssText = "font-size:22px;line-height:28px;letter-spacing:0;font-weight:550";
       pageTitle.innerHTML = '<div class="e2e-breadcrumbs" style="display:flex;align-items:center;gap:8px"><div class="e2e-breadcrumb-link" style="cursor:pointer">Settings</div><div class="e2e-breadcrumb-current">Appearance</div></div>';
       const appearancePage = document.createElement("div");
       const appearanceRoot = document.createElement("div");
@@ -1640,6 +1640,13 @@ ${sidebarGroup("", [
           settingsPage.querySelectorAll(".e2e-group").length >= 4,
         sourceAccountHidden: accountSource && getComputedStyle(accountSource).display === "none" && accountSource.getAttribute("aria-hidden") === "true",
         titlePosition: titleStyle.position,
+        titleFont: {
+          family: titleStyle.fontFamily,
+          size: titleStyle.fontSize,
+          lineHeight: titleStyle.lineHeight,
+          weight: titleStyle.fontWeight,
+          letterSpacing: titleStyle.letterSpacing,
+        },
         titleIsInHeader: appearanceHeaderTitle.parentElement === headerMain && titleSource?.getAttribute("aria-hidden") === "true" &&
           getComputedStyle(titleSource).display === "none",
         titleHeight: Math.round(appearanceTitleBox.height),
@@ -1663,6 +1670,10 @@ ${sidebarGroup("", [
           appearanceHeaderLayout.accountIsInDedicatedSlot &&
           appearanceHeaderLayout.sourceAccountHidden &&
           appearanceHeaderLayout.titlePosition === "static" &&
+          appearanceHeaderLayout.titleFont.size === "22px" &&
+          appearanceHeaderLayout.titleFont.lineHeight === "28px" &&
+          appearanceHeaderLayout.titleFont.weight === "550" &&
+          appearanceHeaderLayout.titleFont.letterSpacing === "0px" &&
           appearanceHeaderLayout.titleIsInHeader &&
           appearanceHeaderLayout.titleHeight >= 56 &&
           appearanceHeaderLayout.actionsInHeader &&
@@ -1745,6 +1756,94 @@ ${sidebarGroup("", [
       headerSidebarViewport.scrollTop = 0;
       await frame();
       filler.remove();
+
+      // for-web CategoryButton.Select calls scrollIntoView() on the active row
+      // of a long menu. With the theme's out-of-flow panel, opening a language
+      // or audio-output menu must not move the settings pane itself.
+      for (const label of ["Select your language", "Select audio output"]) {
+        const dropdown = document.createElement("div");
+        dropdown.style.cssText = "margin-block-start:900px;flex:0 0 auto;";
+        const triggerRow = document.createElement("summary");
+        const trigger = document.createElement("a");
+        trigger.className = "button";
+        trigger.textContent = label;
+        triggerRow.append(trigger);
+        const optionsPane = document.createElement("div");
+        optionsPane.style.cssText = "display:flex;flex-direction:column;";
+        let selectedOption;
+        for (let index = 0; index < 12; index++) {
+          const option = document.createElement("a");
+          option.className = "button";
+          option.style.cssText = "display:flex;min-height:60px;flex:0 0 auto;";
+          option.textContent = `${label} option ${index + 1}`;
+          if (index === 9) {
+            selectedOption = option;
+            option.setAttribute("aria-checked", "true");
+          }
+          optionsPane.append(option);
+        }
+        dropdown.append(triggerRow, optionsPane);
+        settingsColumn.append(dropdown);
+        let dropdownOpen = false;
+        let scrollIntoViewCalled = false;
+        dropdown.addEventListener("click", (event) => {
+          if (event.target !== trigger) return;
+          if (!dropdownOpen && optionsPane.scrollHeight > 340) {
+            scrollIntoViewCalled = true;
+            selectedOption.scrollIntoView();
+          }
+          dropdownOpen = !dropdownOpen;
+          dropdown.classList.toggle("open", dropdownOpen);
+        });
+
+        headerScrollPane.scrollTop = 60;
+        await frame();
+        const scrollBeforeOpen = headerScrollPane.scrollTop;
+        const outerScrollBeforeOpen = headerContent.scrollTop;
+        const windowScrollBeforeOpen = window.scrollY;
+        trigger.click();
+        await frame();
+        await frame();
+        const scrollAfterOpen = headerScrollPane.scrollTop;
+        const outerScrollAfterOpen = headerContent.scrollTop;
+        const windowScrollAfterOpen = window.scrollY;
+        trigger.click();
+        await frame();
+        await frame();
+        const scrollAfterClose = headerScrollPane.scrollTop;
+        const outerScrollAfterClose = headerContent.scrollTop;
+        const windowScrollAfterClose = window.scrollY;
+        const dropdownScrollState = {
+          label,
+          scrollIntoViewCalled,
+          openScroll: scrollAfterOpen,
+          closeScroll: scrollAfterClose,
+          outerOpenScroll: outerScrollAfterOpen,
+          outerCloseScroll: outerScrollAfterClose,
+          windowOpenScroll: windowScrollAfterOpen,
+          windowCloseScroll: windowScrollAfterClose,
+          scrollBeforeOpen,
+          outerScrollBeforeOpen,
+          windowScrollBeforeOpen,
+          closed: !dropdown.classList.contains("open"),
+          themeOptIn: getComputedStyle(settingsPage).getPropertyValue("--arachnid-mint-settings-dropdown-scroll").trim(),
+        };
+        await check(
+          `mint-switch: шторка «${label}» не прокручивает страницу настроек при открытии и закрытии`,
+          dropdownScrollState.scrollIntoViewCalled &&
+            dropdownScrollState.themeOptIn === "preserve" &&
+            dropdownScrollState.openScroll === dropdownScrollState.scrollBeforeOpen &&
+            dropdownScrollState.closeScroll === dropdownScrollState.scrollBeforeOpen &&
+            dropdownScrollState.outerOpenScroll === dropdownScrollState.outerScrollBeforeOpen &&
+            dropdownScrollState.outerCloseScroll === dropdownScrollState.outerScrollBeforeOpen &&
+            dropdownScrollState.windowOpenScroll === dropdownScrollState.windowScrollBeforeOpen &&
+            dropdownScrollState.windowCloseScroll === dropdownScrollState.windowScrollBeforeOpen &&
+            dropdownScrollState.closed,
+          dropdownScrollState,
+        );
+        dropdown.remove();
+        headerScrollPane.scrollTop = 0;
+      }
 
       // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
       // the seam radius) and the inline plugin page, not only the legacy dialog.
@@ -1928,14 +2027,30 @@ ${sidebarGroup("", [
         3000,
         50,
       );
+      const accountTitleStyle = accountFallbackTitle ? getComputedStyle(accountFallbackTitle) : null;
+      const accountTitleFont = accountTitleStyle
+        ? {
+            family: accountTitleStyle.fontFamily,
+            size: accountTitleStyle.fontSize,
+            lineHeight: accountTitleStyle.lineHeight,
+            weight: accountTitleStyle.fontWeight,
+            letterSpacing: accountTitleStyle.letterSpacing,
+          }
+        : null;
       const accountHeaderState = {
         title: accountFallbackTitle?.textContent.trim(),
         accountSelected: settingsHeader.querySelector(".arachnid-settings-header-account-card")?.hasAttribute("data-arachnid-account-active"),
         hasBreadcrumb: settingsHeader.querySelector(".arachnid-settings-header-title a") !== null,
+        font: accountTitleFont,
+        fontMatchesRegularHeading:
+          accountTitleFont && Object.keys(appearanceHeaderLayout.titleFont).every((key) => accountTitleFont[key] === appearanceHeaderLayout.titleFont[key]),
       };
       await check(
         "mint-switch: на странице аккаунта шапка показывает «Мой аккаунт» и выделяет карточку",
-        accountHeaderState.title === "My Account" && accountHeaderState.accountSelected && !accountHeaderState.hasBreadcrumb,
+        accountHeaderState.title === "My Account" &&
+          accountHeaderState.accountSelected &&
+          !accountHeaderState.hasBreadcrumb &&
+          accountHeaderState.fontMatchesRegularHeading,
         accountHeaderState,
       );
       accountSource.setAttribute("aria-selected", "false");
