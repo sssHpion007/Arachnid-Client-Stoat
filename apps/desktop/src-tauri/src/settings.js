@@ -1617,14 +1617,18 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     if (!sidebar.dataset.arachnidListening) {
       sidebar.dataset.arachnidListening = "";
-      // повторный щелчок по странице, которую for-web считает открытой:
-      // она не перерисуется, поэтому раздел закрывается сам; остальные
-      // страницы for-web заменят раздел сами
+      // Возврат на нативную вкладку, которая оставалась под нашим разделом:
+      // закрываем свою страницу и гасим повторную навигацию for-web на тот же
+      // route (она запускает to-parent, хотя активная страница не меняется).
       sidebar.addEventListener(
         "click",
         (event) => {
           const link = event.target instanceof Element ? event.target.closest("a.button") : null;
-          if (page && link && link.hasAttribute("data-arachnid-muted")) closePage();
+          if (page && link && link.hasAttribute("data-arachnid-muted")) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            closePage();
+          }
         },
         true,
       );

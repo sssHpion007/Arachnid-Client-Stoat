@@ -1770,16 +1770,29 @@ ${sidebarGroup("", [
           pluginsLayout.qolAuthor,
         pluginsLayout,
       );
-      previousContent.remove();
+      let nativeTabNavigationCount = 0;
+      previousTab.addEventListener("click", () => nativeTabNavigationCount++);
       previousTab.click();
       const pluginsPageClosed = await waitFor(() => !settingsPage.querySelector("[data-arachnid-panel]"), 3000, 50);
       const previousTabRestored =
         previousTab.getAttribute("aria-selected") === "true" && !previousTab.hasAttribute("data-arachnid-muted");
+      const previousContentRestored = getComputedStyle(previousContent).display !== "none";
       await check(
-        "раздел «Плагины»: при выходе восстанавливается выбранная вкладка Stoat",
-        pluginsPageClosed && previousTabRestored && pluginsEntry.getAttribute("aria-selected") === "false",
-        { pluginsPageClosed, previousTabRestored, pluginEntrySelected: pluginsEntry.getAttribute("aria-selected") },
+        "раздел «Плагины»: повторный щелчок возвращает прежнюю страницу без ложной навигации",
+        pluginsPageClosed &&
+          previousTabRestored &&
+          previousContentRestored &&
+          nativeTabNavigationCount === 0 &&
+          pluginsEntry.getAttribute("aria-selected") === "false",
+        {
+          pluginsPageClosed,
+          previousTabRestored,
+          previousContentRestored,
+          nativeTabNavigationCount,
+          pluginEntrySelected: pluginsEntry.getAttribute("aria-selected"),
+        },
       );
+      previousContent.remove();
       pluginsEntry.click();
       await waitFor(() => settingsPage.querySelector("[data-arachnid-panel] .arachnid-item"), 3000, 50);
       // плашки плагинов одной высоты; длинное описание — подсказкой при наведении.
