@@ -1588,11 +1588,15 @@ ${sidebarGroup("", [
         3000,
         50,
       );
-      const appearanceHeaderTitle = await waitFor(
-        () => settingsHeader?.querySelector(".arachnid-settings-header-title"),
-        3000,
-        50,
-      );
+      const waitForStableHeaderTitle = () =>
+        waitFor(async () => {
+          const current = settingsHeader?.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+          if (!current?.isConnected) return null;
+          await frame();
+          const next = settingsHeader?.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+          return current === next && next?.isConnected ? next : null;
+        }, 3000, 25);
+      const appearanceHeaderTitle = await waitForStableHeaderTitle();
       const appearanceActionsInHeader = await waitFor(
         () => settingsHeader?.querySelector(".arachnid-settings-header-tools [data-arachnid-appearance=actions]"),
         3000,
@@ -1603,14 +1607,6 @@ ${sidebarGroup("", [
       const titleSource = settingsPage.querySelector('.settings_cont > div > .title[data-arachnid-header-source="title"]');
       const closeSource = settingsPage.querySelector('.e2e-action-rail .close[data-arachnid-header-source="close"] > button');
       const headerMain = settingsHeader.querySelector(".arachnid-settings-header-main");
-      const waitForStableHeaderTitle = () =>
-        waitFor(async () => {
-          const current = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
-          if (!current?.isConnected) return null;
-          await frame();
-          const next = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
-          return current === next && next?.isConnected ? next : null;
-        }, 3000, 25);
       const headerTitleLink = appearanceHeaderTitle.querySelector(".e2e-breadcrumb-link");
       let accountForwarded = false;
       let titleLinkForwarded = false;
@@ -1678,6 +1674,7 @@ ${sidebarGroup("", [
           appearanceHeaderLayout.nativeBreadcrumbClick &&
           appearanceHeaderLayout.nativeCloseClick,
         appearanceHeaderLayout,
+        { measured: true },
       );
 
       const filler = document.createElement("div");
@@ -1740,6 +1737,7 @@ ${sidebarGroup("", [
           independentScroll.outerPaneDoesNotScroll &&
           independentScroll.headerMotionAccessible,
         independentScroll,
+        { measured: true },
       );
       headerScrollPane.scrollTop = 0;
       headerSidebarViewport.scrollTop = 0;
@@ -1804,9 +1802,7 @@ ${sidebarGroup("", [
       // The mirrored title is rebuilt when for-web mutates its source. Always
       // measure the currently connected header node, never the first clone kept
       // by the earlier probe.
-      const liveAppearanceHeaderTitle = settingsHeader.querySelector(
-        ".arachnid-settings-header-main > .arachnid-settings-header-title",
-      );
+      const liveAppearanceHeaderTitle = await waitForStableHeaderTitle();
       const liveAppearanceActions = settingsHeader.querySelector(
         ".arachnid-settings-header-tools > [data-arachnid-appearance=actions]",
       );
@@ -1875,6 +1871,7 @@ ${sidebarGroup("", [
           appearanceHeader.leftOnNavigate &&
           appearanceHeader.titleOnNavigate,
         appearanceHeader,
+        { measured: true },
       );
       accountSource.setAttribute("aria-selected", "true");
       const accountFallbackTitle = await waitFor(
@@ -2017,9 +2014,10 @@ ${sidebarGroup("", [
           pluginsLayout.cardAuthor &&
           pluginsLayout.qolAuthor,
         pluginsLayout,
+        { measured: true },
       );
 
-      // The shared-header checks above use a real desktop settings tree. Restore
+      // The shared-header checks above use the desktop layout fixture. Restore
       // the unstyled functional fixture so later plugin and hotkey probes remain
       // independent of the presentation-only header layout.
       settingsPage.classList.remove("settings_overlay");
