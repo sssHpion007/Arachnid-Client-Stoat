@@ -1,4 +1,4 @@
 name = "Rounded Switches"
-version = "1.6.25"
+version = "1.6.26"
 description = "Rounded-square toggles, Stoat-colored Material You swatches, a Discord-style settings header, sliding settings-page transitions, and a centered desktop settings window with an animated blurred backdrop."
 main = "theme.css"

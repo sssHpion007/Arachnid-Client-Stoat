@@ -995,6 +995,10 @@ mdui-checkbox:focus-visible::part(control) {
     background: var(--md-sys-color-surface-container-highest);
   }
 
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child > a.button:has(svg[viewBox="0 0 32 32"]) {
+    order: -1;
+  }
+
   .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]) {
     box-sizing: border-box;
     width: calc(100% - 16px);
@@ -1036,9 +1040,27 @@ mdui-checkbox:focus-visible::part(control) {
     min-width: 0;
     min-height: 56px;
     margin: 0;
+    padding-inline: 0 !important;
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 16px;
     background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] {
+    flex-wrap: nowrap !important;
+  }
+
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+
+  /* Keep the title and its controls in one compact row beside the close action. */
+  .settings_overlay .arachnid-buttons > .arachnid-button {
+    padding-inline: 12px;
   }
 
   /* Inline plugin/hotkey pages provide their own title row instead of the native breadcrumb. */
@@ -1049,7 +1071,13 @@ mdui-checkbox:focus-visible::part(control) {
     box-sizing: border-box;
     min-height: 56px;
     padding-block: 8px;
+    flex-wrap: nowrap;
     background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .arachnid-page-header > .arachnid-buttons {
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
   }
 
   /* Let the main pane use available width while reserving a compact rail for the close control. */
@@ -1128,6 +1156,167 @@ mdui-checkbox:focus-visible::part(control) {
 
   #floating div:has(> .settings_overlay)[data-arachnid-closing] > .settings_overlay {
     animation: arachnid-mint-settings-window-out 180ms ease-in both;
+  }
+}
+
+@media (max-width: 840px), (max-height: 600px) {
+  .settings_overlay {
+    position: relative;
+  }
+
+  .settings_overlay::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 72px;
+    pointer-events: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .settings_sidebar > div > .content {
+    padding-block-start: 8px !important;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child {
+    position: sticky;
+    z-index: 4;
+    inset-block-start: 8px;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child > a.button:has(svg[viewBox="0 0 32 32"]) {
+    order: -1;
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]) {
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    min-height: 56px;
+    margin-inline: 8px;
+    padding: 8px 10px !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    border-radius: 16px !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont {
+    padding-block-start: 8px !important;
+    padding-inline-end: 56px !important;
+  }
+
+  .settings_overlay .settings_cont > div > .title {
+    position: sticky;
+    z-index: 3;
+    inset-block-start: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    margin: 0;
+    padding-inline: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .arachnid-page-header {
+    position: sticky;
+    z-index: 3;
+    inset-block-start: 8px;
+    min-height: 56px;
+    padding-block: 8px;
+    flex-wrap: nowrap;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .arachnid-page-header > .arachnid-buttons {
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
+  }
+
+  .settings_overlay > .settings_sidebar + div > div:has(> .close) > .close {
+    position: absolute !important;
+    inset-block-start: 16px;
+    inset-inline-end: 8px;
+    z-index: 4;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    margin: 0 !important;
+  }
+
+  .settings_overlay .close > button {
+    box-sizing: border-box;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: var(--borderRadius-full, 9999px) !important;
+    display: grid !important;
+    place-items: center;
+    background: transparent !important;
+    color: var(--md-sys-color-on-surface) !important;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+
+  .settings_overlay .close > button:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 8%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+
+  .settings_overlay .close > button .material-symbols-outlined {
+    font-size: 22px;
+    line-height: 1;
+  }
+}
+
+@media (max-width: 840px) {
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button,
+  .settings_overlay .arachnid-page-header > .arachnid-button,
+  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button {
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button-label,
+  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button > .arachnid-button-label {
+    display: none;
+  }
+}
+
+@media (min-width: 841px) and (max-width: 1100px) {
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button,
+  .settings_overlay .arachnid-page-header > .arachnid-button,
+  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button {
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button-label,
+  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button > .arachnid-button-label {
+    display: none;
   }
 }
 
