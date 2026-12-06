@@ -1486,7 +1486,9 @@ ${sidebarGroup("", [
       for (const group of settingsPage.querySelectorAll(".e2e-group")) group.style.cssText = "display:flex;flex-direction:column;gap:8px;";
       for (const list of settingsPage.querySelectorAll(".e2e-list")) list.style.cssText = "display:flex;flex-direction:column;gap:6px;";
       for (const link of settingsPage.querySelectorAll(".settings_sidebar a.button")) {
-        if (!link.classList.contains("back")) Object.assign(link.style, { display: "flex", alignItems: "center", minHeight: "40px" });
+        if (!link.classList.contains("back") && !link.classList.contains("e2e-account-card")) {
+          Object.assign(link.style, { display: "flex", alignItems: "center", minHeight: "40px" });
+        }
       }
       headerContent.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 800px;min-width:0;height:100%;overflow:auto;";
       headerScrollPane.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 800px;min-width:0;max-width:740px;padding:80px 32px;overflow:auto;";
@@ -1620,7 +1622,7 @@ ${sidebarGroup("", [
       const closeStyle = getComputedStyle(headerClose);
       const headerBandStyle = getComputedStyle(settingsHeader);
       const appearanceHeaderLayout = {
-        bandHeight: Math.round(headerBandStyle.height),
+        bandHeight: Math.round(Number.parseFloat(headerBandStyle.height)),
         headerDisplay: getComputedStyle(settingsPage).display,
         accountMinHeight: accountStyle.minHeight,
         accountRadius: accountStyle.borderTopLeftRadius,
@@ -1722,6 +1724,7 @@ ${sidebarGroup("", [
       headerScrollPane.scrollTop = 0;
       headerSidebarViewport.scrollTop = 0;
       await frame();
+      filler.remove();
 
       // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
       // the seam radius) and the inline plugin page, not only the legacy dialog.
@@ -1797,6 +1800,8 @@ ${sidebarGroup("", [
       const appearanceHeader = {
         labels: [...(appearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
         right: actionsBox ? Math.round(headerMain.getBoundingClientRect().right - actionsBox.right) : null,
+        titleCenter: Math.round(titleBox.top + titleBox.height / 2),
+        actionsCenter: actionsBox ? Math.round(actionsBox.top + actionsBox.height / 2) : null,
         sameRow: actionsBox ? Math.abs(titleBox.top + titleBox.height / 2 - (actionsBox.top + actionsBox.height / 2)) < 2 : null,
         inPage: appearancePage.querySelectorAll(".arachnid-button").length,
         picker: Boolean(appearancePage.querySelector('[data-arachnid-appearance="picker"] .arachnid-collapse')),
@@ -1977,6 +1982,34 @@ ${sidebarGroup("", [
           pluginsLayout.qolAuthor,
         pluginsLayout,
       );
+
+      // The shared-header checks above use a real desktop settings tree. Restore
+      // the unstyled functional fixture so later plugin and hotkey probes remain
+      // independent of the presentation-only header layout.
+      settingsPage.classList.remove("settings_overlay");
+      settingsPage.removeAttribute("style");
+      accountSource.remove();
+      const backCard = settingsPage.querySelector(".settings_sidebar a.button.back");
+      backCard.className = "button";
+      backCard.removeAttribute("aria-hidden");
+      backCard.removeAttribute("style");
+      backCard.innerHTML = '<span class="material-symbols-outlined">arrow_back</span><div><span>Back</span></div>';
+      await waitFor(() => !settingsPage.querySelector(":scope > .arachnid-settings-header"), 3000, 50);
+      for (const element of [
+        headerSidebar,
+        headerSidebarViewport,
+        sidebarContent,
+        sidebarColumn,
+        settingsPage.querySelector(".e2e-prepend"),
+        ...settingsPage.querySelectorAll(".e2e-group, .e2e-list"),
+        headerContent,
+        headerScrollPane,
+        headerMainColumn,
+        headerActionRail,
+      ]) {
+        element.removeAttribute("style");
+      }
+      for (const link of settingsPage.querySelectorAll(".settings_sidebar a.button")) link.removeAttribute("style");
       let nativeTabNavigationCount = 0;
       previousTab.addEventListener("click", () => nativeTabNavigationCount++);
       for (let cycle = 1; cycle <= 3; cycle++) {
@@ -2929,7 +2962,7 @@ ${sidebarGroup("", [
 
         // У установленного плагина повторная установка должна быть подписана,
         // а не оставаться одним значком скачивания.
-        const pluginHeader = settingsPage.querySelector(".arachnid-settings-header-main > .arachnid-page-header");
+        const pluginHeader = settingsPage.querySelector("[data-arachnid-panel] > .arachnid-page-header");
         pluginHeader?.querySelector(".arachnid-button")?.click();
         const installedTile = await waitFor(
           () =>
