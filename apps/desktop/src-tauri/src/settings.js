@@ -1839,7 +1839,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       current.title.isConnected &&
       titleText(current.title, current.actions) === current.label;
     if (!shown) return hideAppearanceActions(current);
-    current.title.setAttribute("data-arachnid-title-row", "");
+    if (current.title.getAttribute("data-arachnid-title-row") !== "") {
+      current.title.setAttribute("data-arachnid-title-row", "");
+    }
     if (settingsHeader?.header.isConnected && settingsHeaderEnabled(overlay)) {
       if (current.actions.parentElement !== settingsHeader.tools) settingsHeader.tools.replaceChildren(current.actions);
       if (settingsHeader.tools.parentElement !== settingsHeader.main) settingsHeader.main.append(settingsHeader.tools);

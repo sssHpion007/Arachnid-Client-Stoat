@@ -1603,6 +1603,14 @@ ${sidebarGroup("", [
       const titleSource = settingsPage.querySelector('.settings_cont > div > .title[data-arachnid-header-source="title"]');
       const closeSource = settingsPage.querySelector('.e2e-action-rail .close[data-arachnid-header-source="close"] > button');
       const headerMain = settingsHeader.querySelector(".arachnid-settings-header-main");
+      const waitForStableHeaderTitle = () =>
+        waitFor(async () => {
+          const current = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+          if (!current?.isConnected) return null;
+          await frame();
+          const next = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+          return current === next && next?.isConnected ? next : null;
+        }, 3000, 25);
       const headerTitleLink = appearanceHeaderTitle.querySelector(".e2e-breadcrumb-link");
       let accountForwarded = false;
       let titleLinkForwarded = false;
@@ -1679,9 +1687,9 @@ ${sidebarGroup("", [
       headerScrollPane.scrollTop = 0;
       headerSidebarViewport.scrollTop = 0;
       await frame();
+      const titleBeforeScroll = await waitForStableHeaderTitle();
       const headerTopBeforeScroll = settingsHeader.getBoundingClientRect().top;
       const accountTopBeforeScroll = headerAccountCard.getBoundingClientRect().top;
-      const titleBeforeScroll = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
       const titleTopBeforeScroll = titleBeforeScroll?.getBoundingClientRect().top ?? null;
       const contentTopBeforeScroll = filler.getBoundingClientRect().top;
       const sidebarTopBeforeScroll = settingsPage.querySelector(".e2e-group").getBoundingClientRect().top;
@@ -1697,7 +1705,7 @@ ${sidebarGroup("", [
       const headerMotionAccessible =
         headerMotionStart >= 0 &&
         themeStyle.textContent.slice(headerMotionStart, headerMotionRuleEnd).includes(".settings_overlay .close > button");
-      const titleAfterScroll = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+      const titleAfterScroll = await waitForStableHeaderTitle();
       const independentScroll = {
         headerStable: Math.abs(headerTopAfterScroll - headerTopBeforeScroll) <= 1,
         accountStable: Math.abs(headerAccountCard.getBoundingClientRect().top - accountTopBeforeScroll) <= 1,
@@ -1707,6 +1715,8 @@ ${sidebarGroup("", [
             titleTopBeforeScroll !== null &&
             Math.abs(titleAfterScroll.getBoundingClientRect().top - titleTopBeforeScroll) <= 1,
         ),
+        titleTopBeforeScroll,
+        titleTopAfterScroll: titleAfterScroll?.getBoundingClientRect().top ?? null,
         titleReplacedDuringScroll: titleAfterScroll !== titleBeforeScroll,
         settingsScrollTop: headerScrollPane.scrollTop,
         sidebarScrollTop: headerSidebarViewport.scrollTop,
@@ -1721,6 +1731,7 @@ ${sidebarGroup("", [
         independentScroll.headerStable &&
           independentScroll.accountStable &&
           independentScroll.titleStable &&
+          !independentScroll.titleReplacedDuringScroll &&
           independentScroll.settingsScrollTop === 180 &&
           independentScroll.sidebarScrollTop === 180 &&
           independentScroll.settingsContentMoved &&
