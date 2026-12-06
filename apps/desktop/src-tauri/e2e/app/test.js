@@ -1911,13 +1911,38 @@ ${sidebarGroup("", [
           groupWidth: voiceGroup.getBoundingClientRect().width,
         };
       });
+      const voiceScrollMetrics = () => {
+        const metrics = (node) => ({
+          width: node.getBoundingClientRect().width,
+          clientWidth: node.clientWidth,
+          offsetWidth: node.offsetWidth,
+          scrollWidth: node.scrollWidth,
+          clientHeight: node.clientHeight,
+          scrollHeight: node.scrollHeight,
+        });
+        return {
+          settingsPane: {
+            ...metrics(headerScrollPane),
+            scrollbarGutter: getComputedStyle(headerScrollPane).scrollbarGutter,
+          },
+          contentPane: metrics(headerContent),
+          settingsColumn: metrics(settingsColumn),
+          document: {
+            clientWidth: document.documentElement.clientWidth,
+            scrollWidth: document.documentElement.scrollWidth,
+            scrollY: window.scrollY,
+          },
+        };
+      };
       await frame();
       const voiceBaseline = voiceTriggerMetrics();
+      const voiceScrollBaseline = voiceScrollMetrics();
       for (const [index, voiceSelect] of voiceSelects.entries()) {
         voiceSelect.trigger.click();
         await frame();
         await frame();
         const afterOpen = voiceTriggerMetrics();
+        const scrollAfterOpen = voiceScrollMetrics();
         const changed = afterOpen.map((metric, metricIndex) => ({
           label: metric.label,
           before: voiceBaseline[metricIndex].width,
@@ -1927,13 +1952,31 @@ ${sidebarGroup("", [
         const openCount = voiceSelects.filter(({ dropdown }) => dropdown.classList.contains("open")).length;
         await check(
           `mint-switch: открытие голосового селектора ${index + 1} не сужает кнопки соседних шторок`,
-          changed.every((metric) => Math.abs(metric.delta) <= 1) && openCount === 1,
-          { label: voiceSelect.label, changed, baseline: voiceBaseline, afterOpen, openCount },
+          changed.every((metric) => Math.abs(metric.delta) <= 1) &&
+            voiceScrollBaseline.settingsPane.scrollbarGutter === "stable" &&
+            openCount === 1,
+          {
+            label: voiceSelect.label,
+            changed,
+            baseline: voiceBaseline,
+            afterOpen,
+            scrollBefore: voiceScrollBaseline,
+            scrollAfter: scrollAfterOpen,
+            openCount,
+          },
           { measured: true },
         );
       }
       voiceSelects.at(-1)?.trigger.click();
       await frame();
+      await frame();
+      const voiceAfterClose = voiceTriggerMetrics();
+      await check(
+        "mint-switch: закрытие нижней голосовой шторки не меняет ширину кнопок",
+        voiceAfterClose.every((metric, index) => Math.abs(metric.width - voiceBaseline[index].width) <= 1),
+        { baseline: voiceBaseline, afterClose: voiceAfterClose, scrollAfterClose: voiceScrollMetrics() },
+        { measured: true },
+      );
       voiceGroup.remove();
       headerScrollPane.scrollTop = 0;
 
