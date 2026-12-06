@@ -313,14 +313,6 @@ fn qol_settings() -> Vec<usercss::Setting> {
             "Открывать окно GIF сразу на избранном",
             false,
         ),
-        choice(
-            "gif_previews",
-            "Превью избранных GIF",
-            &[
-                ("remote", "Загружать из интернета"),
-                ("local", "Хранить на компьютере"),
-            ],
-        ),
         checkbox("hotkeys", "Горячие клавиши", false),
     ]
 }
@@ -2779,9 +2771,8 @@ mod tests {
         assert_eq!(
             names.join(","),
             "interface,history,media_player,emoji_picker,format_menu,live_formatting,\
-             colored_text_font,favorite_gifs,gifs_open_favorites,gif_previews,hotkeys"
+             colored_text_font,favorite_gifs,gifs_open_favorites,hotkeys"
         );
-        assert_eq!(qol.values["gif_previews"], "remote");
         assert_eq!(qol.values["history"], "1");
         assert_eq!(qol.values["media_player"], "1");
         assert_eq!(qol.values["format_menu"], "1");
@@ -2798,11 +2789,9 @@ mod tests {
 
         assert!(extensions.set_plugin_value("builtin:qol", "gifs_open_favorites", Some("1")));
         assert!(!extensions.set_plugin_value("builtin:qol", "nothing", Some("1")));
-        assert!(extensions.set_plugin_value("builtin:qol", "gif_previews", Some("local")));
-        assert!(!extensions.set_plugin_value("builtin:qol", "gif_previews", Some("cloud")));
+        assert!(!extensions.set_plugin_value("builtin:qol", "gif_previews", Some("local")));
         let values = extensions.plugin_values("builtin:qol").unwrap();
         assert_eq!(values["gifs_open_favorites"], true);
-        assert_eq!(values["gif_previews"], "local");
         assert_eq!(values["interface"], true);
         let script = extensions.plugins().remove(0).1;
         assert!(script.contains("\"gifs_open_favorites\":true"));

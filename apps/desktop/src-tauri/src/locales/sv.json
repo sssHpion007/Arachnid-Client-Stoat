@@ -61,23 +61,12 @@
           "label": "Öppna GIF-väljaren på favoriter",
           "hint": "Bakåtpilen öppnar Gifbox."
         },
-        "gif_previews": {
-          "label": "Förhandsvisningar av favorit-GIF:ar",
-          "hint": "Från internet sparas inget på disken, lokalt går snabbare.",
-          "options": {
-            "remote": "Hämta från internet",
-            "local": "Spara på den här datorn"
-          }
-        },
         "hotkeys": {
           "label": "Kortkommandon",
           "hint": "Styr samtal och klientfönstret med tangentbord och mus, även när det är minimerat."
         }
       }
     },
-    "clearGifPreviews": "Töm mappen för förhandsvisningar",
-    "gifPreviewsSize": "Använt: {0}",
-    "gifPreviewsEmpty": "Mappen för förhandsvisningar är tom",
     "hotkeys": "Kortkommandon",
     "hotkeysIntro": "De fungerar överallt, även när klienten är minimerad eller dold i meddelandefältet. I klientfönstret utför ett kortkommando bara sin åtgärd; andra program tar också emot det. Samtalsåtgärder fungerar som knapparna på samtalskortet.",
     "hotkeysInactive": "Kortkommandon börjar fungera när ”Livskvalitet” körs igen – efter att klienten laddats om.",

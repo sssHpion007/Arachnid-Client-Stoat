@@ -61,23 +61,12 @@
           "label": "GIF-Auswahl mit Favoriten öffnen",
           "hint": "Der Zurück-Pfeil öffnet Gifbox."
         },
-        "gif_previews": {
-          "label": "Vorschauen der Lieblings-GIFs",
-          "hint": "Aus dem Internet bleibt nichts auf der Festplatte, lokal ist schneller.",
-          "options": {
-            "remote": "Aus dem Internet laden",
-            "local": "Auf diesem Computer speichern"
-          }
-        },
         "hotkeys": {
           "label": "Tastenkürzel",
           "hint": "Steuere Anrufe und das Client-Fenster mit Tastatur und Maus, auch wenn es minimiert ist."
         }
       }
     },
-    "clearGifPreviews": "Vorschau-Ordner leeren",
-    "gifPreviewsSize": "Belegt: {0}",
-    "gifPreviewsEmpty": "Der Vorschau-Ordner ist leer",
     "hotkeys": "Tastenkürzel",
     "hotkeysIntro": "Sie funktionieren überall, auch wenn der Client minimiert oder im Infobereich ausgeblendet ist. Im Client-Fenster führt ein Tastenkürzel nur seine Aktion aus; andere Programme erhalten es ebenfalls. Anrufaktionen wirken wie die Schaltflächen auf der Anrufkarte.",
     "hotkeysInactive": "Tastenkürzel funktionieren, sobald „Lebensqualität“ wieder läuft – nach dem Neuladen des Clients.",

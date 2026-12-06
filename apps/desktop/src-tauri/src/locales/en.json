@@ -54,20 +54,12 @@
           "hint": "Colored text in messages uses the chat font instead of the formula font."
         },
         "favorite_gifs": {
-          "label": "Favorite GIFs",
-          "hint": "Save your favorite GIFs and get to them quickly."
+          "label": "Enhanced Favorite GIFs",
+          "hint": "Adds search, drag-and-drop ordering, link import and context menus to Stoat's account-synced GIF favorites."
         },
         "gifs_open_favorites": {
           "label": "Open the GIF Picker on Favorites",
-          "hint": "The Back arrow opens Gifbox."
-        },
-        "gif_previews": {
-          "label": "Favorite GIF previews",
-          "hint": "From the internet nothing is kept on disk; stored locally they load faster.",
-          "options": {
-            "remote": "Load from the internet",
-            "local": "Store on this computer"
-          }
+          "hint": "The Back arrow returns to Gifbox."
         },
         "hotkeys": {
           "label": "Keybinds",
@@ -75,9 +67,6 @@
         }
       }
     },
-    "clearGifPreviews": "Clear preview folder",
-    "gifPreviewsSize": "Used: {0}",
-    "gifPreviewsEmpty": "The preview folder is empty",
     "hotkeys": "Keybinds",
     "hotkeysIntro": "They work everywhere, even while the client is minimized or hidden in the tray. In the client window a keybind only does its action; other programs receive it as well. Call actions work like the buttons on the call card.",
     "hotkeysInactive": "Keybinds start working when “Quality of Life” runs again — after the client reloads.",
@@ -228,6 +217,16 @@
     "copyLink": "Copy Link",
     "emptyTitle": "No favorite GIFs yet",
     "emptyBody": "Add GIFs from the right-click menu — in chat and in Gifbox — or by link with the + button.",
+    "legacyAvailable": "{0} GIFs are still saved on this computer. Import them into the signed-in Stoat account; duplicates are merged.",
+    "legacyImport": "Import local GIFs",
+    "legacyConfirmTitle": "Import local GIFs?",
+    "legacyConfirmBody": "{0} saved GIFs will be merged into this Stoat account. Existing account favorites will keep their names and order. The local list is deleted only after sync succeeds.",
+    "legacyConfirm": "Import",
+    "legacyInvalid": "Some old GIF entries are incomplete or invalid. The local list was kept unchanged.",
+    "legacyImported": "Imported {0} new GIFs into Stoat. The local list has been cleared.",
+    "nativeFavorites": "Favourites",
+    "invalidSync": "Stoat returned an unreadable favorites setting; nothing was changed.",
+    "syncConflict": "Favorites changed on another client. The update could not be verified; try again.",
     "notFound": "No favorites match",
     "dialogAdd": "GIF by link",
     "dialogDescribe": "GIF description",

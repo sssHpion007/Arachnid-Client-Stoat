@@ -33,7 +33,7 @@ themes/               свои темы (docs/extensions.md)
 plugins/              плагины
 quickcss.css          свой CSS (создаётся редактором QuickCSS)
 extensions.json       выбранная тема, её настройки и включённые плагины
-favorite-gifs/        избранные GIF: ссылки, описания и превью
+favorite-gifs/        прежний локальный список GIF; остаётся до подтверждённого импорта в аккаунт Stoat
 logs/                 журналы
 ```
 

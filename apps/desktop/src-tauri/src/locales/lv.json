@@ -61,23 +61,12 @@
           "label": "Atvērt GIF atlasītāju ar izlasi",
           "hint": "Bultiņa Atpakaļ atver Gifbox."
         },
-        "gif_previews": {
-          "label": "Izlases GIF priekšskatījumi",
-          "hint": "No interneta — diskā nekas netiek glabāts, datorā ir ātrāk.",
-          "options": {
-            "remote": "Ielādēt no interneta",
-            "local": "Glabāt šajā datorā"
-          }
-        },
         "hotkeys": {
           "label": "Īsinājumtaustiņi",
           "hint": "Vadi zvanus un klienta logu ar tastatūru un peli, pat ja tas ir minimizēts."
         }
       }
     },
-    "clearGifPreviews": "Iztīrīt priekšskatījumu mapi",
-    "gifPreviewsSize": "Aizņemts: {0}",
-    "gifPreviewsEmpty": "Priekšskatījumu mape ir tukša",
     "hotkeys": "Īsinājumtaustiņi",
     "hotkeysIntro": "Tie darbojas visur, pat ja klients ir minimizēts vai paslēpts paziņojumu apgabalā. Klienta logā īsinājumtaustiņš veic tikai savu darbību; arī citas programmas to saņem. Zvana darbības strādā kā zvana kartītes pogas.",
     "hotkeysInactive": "Īsinājumtaustiņi sāks darboties, kad “Dzīves kvalitāte” atkal būs palaists – pēc klienta pārlādes.",

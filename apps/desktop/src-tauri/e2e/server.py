@@ -54,6 +54,28 @@ LOGINS: list[dict] = []
 # запросы истории (GET /api/channels/<id>/messages): канал → сколько было
 HISTORY: dict[str, int] = {}
 HISTORY_PATH = re.compile(r"/api/channels/([0-9A-Za-z]+)/messages")
+# Поддельное состояние штатного Stoat sync store `favourites` для GIF E2E.
+SYNC_TIMESTAMP = 1
+SYNC_DATA: dict = {
+    "gifs": [
+        {
+            "url": "https://legacy.example/duplicate-cat",
+            "name": "Official account caption",
+            "preview": "http://127.0.0.1:8765/e2e/cat.gif",
+            "favouritedAt": "2026-11-01T00:00:00.000Z",
+            "image": True,
+        }
+    ],
+    "emojis": {
+        "favourites": [{"id": "thumbsup", "favouritedAt": "2026-11-01T00:00:00.000Z"}],
+        "usageMap": {},
+    },
+}
+SYNC_READS = 0
+SYNC_ATTEMPTS: list[dict] = []
+SYNC_WRITES: list[dict] = []
+SYNC_FAIL_NEXT_WRITE = False
+SYNC_CONFLICT_NEXT_WRITE = False
 # ответ на запрос, который повис: клиент через 5 с отправляет его ещё раз
 STALL_SECONDS = 20
 # через сколько мс освободится корзина после 429
@@ -98,6 +120,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/e2e/history":
             self.reply(json.dumps(HISTORY).encode("utf-8"), "application/json")
             return
+        if path == "/e2e/favourites":
+            self.reply(
+                json.dumps(
+                    {
+                        "timestamp": SYNC_TIMESTAMP,
+                        "data": SYNC_DATA,
+                        "reads": SYNC_READS,
+                        "attempts": SYNC_ATTEMPTS,
+                        "writes": SYNC_WRITES,
+                    }
+                ).encode("utf-8"),
+                "application/json",
+            )
+            return
         history = HISTORY_PATH.fullmatch(path)
         if history:
             self.history(history.group(1))
@@ -130,8 +166,8 @@ class Handler(BaseHTTPRequestHandler):
         reply = {"messages": [], "users": [], "request": count}
         self.reply(json.dumps(reply).encode("utf-8"), "application/json")
 
-    def reply(self, body: bytes, content_type: str) -> None:
-        self.send_response(200)
+    def reply(self, body: bytes, content_type: str, status: int = 200) -> None:
+        self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -139,6 +175,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self) -> None:
+        global SYNC_DATA, SYNC_TIMESTAMP, SYNC_READS, SYNC_FAIL_NEXT_WRITE, SYNC_CONFLICT_NEXT_WRITE
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length).decode("utf-8")
         if self.path == "/log":
@@ -150,6 +187,77 @@ class Handler(BaseHTTPRequestHandler):
             LOGINS.append(json.loads(body))
             reply = {"result": "Success", "_id": "01J2E2E0000000000000SESS01", "token": "e2e-token"}
             self.reply(json.dumps(reply).encode("utf-8"), "application/json")
+            return
+        elif self.path == "/e2e/favourites/fail-next":
+            SYNC_FAIL_NEXT_WRITE = True
+            self.reply(b"{}", "application/json")
+            return
+        elif self.path == "/e2e/favourites/conflict-next":
+            SYNC_CONFLICT_NEXT_WRITE = True
+            self.reply(b"{}", "application/json")
+            return
+        elif self.path == "/api/sync/settings/fetch":
+            if self.headers.get("X-Session-Token") != "e2e-session":
+                self.reply(b'{"type":"Unauthenticated"}', "application/json", 401)
+                return
+            SYNC_READS += 1
+            request = json.loads(body)
+            keys = request.get("keys", [])
+            result = {
+                key: [SYNC_TIMESTAMP, json.dumps(SYNC_DATA, separators=(",", ":"))]
+                for key in keys
+                if key == "favourites"
+            }
+            self.reply(json.dumps(result).encode("utf-8"), "application/json")
+            return
+        elif self.path == "/api/sync/settings/set":
+            payload = json.loads(body)
+            timestamp = int(payload["timestamp"])
+            token = self.headers.get("X-Session-Token")
+            attempt = {
+                "timestamp": timestamp,
+                "token": token,
+                "idempotency": self.headers.get("Idempotency-Key"),
+            }
+            SYNC_ATTEMPTS.append(attempt)
+            if token != "e2e-session":
+                attempt["status"] = 401
+                self.reply(b'{"type":"Unauthenticated"}', "application/json", 401)
+                return
+            if SYNC_FAIL_NEXT_WRITE:
+                SYNC_FAIL_NEXT_WRITE = False
+                attempt["status"] = 500
+                self.reply(b'{"type":"InternalError"}', "application/json", 500)
+                return
+            if SYNC_CONFLICT_NEXT_WRITE:
+                SYNC_CONFLICT_NEXT_WRITE = False
+                if not any(item.get("id") == "star_struck" for item in SYNC_DATA["emojis"]["favourites"]):
+                    SYNC_DATA["emojis"]["favourites"].append(
+                        {"id": "star_struck", "favouritedAt": "2026-11-10T00:00:00.000Z"}
+                    )
+                SYNC_TIMESTAMP = max(SYNC_TIMESTAMP, timestamp) + 1
+                attempt["status"] = 409
+                self.reply(b'{"type":"Conflict"}', "application/json", 409)
+                return
+            if timestamp <= SYNC_TIMESTAMP:
+                attempt["status"] = 409
+                self.reply(b'{"type":"Conflict"}', "application/json", 409)
+                return
+
+            data = json.loads(payload["favourites"])
+            SYNC_DATA = data
+            SYNC_TIMESTAMP = timestamp
+            attempt["status"] = 204
+            SYNC_WRITES.append(
+                {
+                    "timestamp": SYNC_TIMESTAMP,
+                    "token": token,
+                    "idempotency": attempt["idempotency"],
+                    "data": json.loads(json.dumps(data)),
+                }
+            )
+            self.send_response(204)
+            self.end_headers()
             return
         elif self.path.startswith("/api/channels/") and self.path.endswith("/messages"):
             SENT.append(

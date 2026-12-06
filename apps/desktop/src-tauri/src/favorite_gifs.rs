@@ -1,27 +1,16 @@
-//! Избранные GIF встроенного плагина «Quality of Life» (`gifs.js`).
+//! Чтение прежнего локального избранного GIF и разбор ссылок для плагина
+//! «Quality of Life» (`gifs.js`).
 //!
-//! Всё хранится только на компьютере, в каталоге данных:
+//! Список в `favorite-gifs/favorites.json` и файлы `previews/` — только
+//! наследие старой версии: новые GIF сохраняются в аккаунтном
+//! `favourites.gifs` Stoat. `favorite_gifs_list` оставляет старые записи
+//! доступными для подтверждённого импорта; `clear_legacy` вызывается лишь
+//! после успешной синхронизации и удаляет прежний список и превью.
 //!
-//! ```text
-//! favorite-gifs/favorites.json      список по порядку: ссылка, описание…
-//! favorite-gifs/previews/<id>.webp  превью — один кадр, до 240 px в ширину
-//! ```
-//!
-//! Сами GIF на диск не скачиваются: окно воспроизводит их по ссылке и только
-//! пока на плитку наведён указатель, а до того показывает превью в несколько
-//! килобайт. Хранить превью можно и не на компьютере (настройка плагина
-//! `gif_previews`): тогда окно загружает готовые превью сайтов, а папку
-//! превью можно очистить ([`FavoriteGifs::clear_previews`]). Кадр для превью снимает страница (WebView2 разбирает все
-//! форматы, которые умеет показывать), а файл для неё скачивает клиент:
-//! чужие сайты не дают странице рисовать свои файлы на холсте (CORS). Превью
-//! страница получает по адресам `http://arachnid.localhost/favorite-gifs/
-//! <id>.webp` — схема файлов расширений ([`crate::extensions`]).
-//!
-//! Ссылку на страницу (Tenor, Giphy, Imgur, любой сайт) клиент разбирает по
-//! тем же тегам Open Graph и Twitter, по которым сервис встраивания Stoat
-//! (January) строит встраивание в чате: видео или картинка страницы.
-//! Запросы идут через WinHTTP ([`crate::http`]), поэтому разбор ссылок
-//! работает только в Windows.
+//! При добавлении по ссылке страницу (Tenor, Giphy, Imgur и другие сайты)
+//! клиент разбирает по Open Graph и Twitter — тем же способом, которым Stoat
+//! строит встраивания. Запросы идут через WinHTTP ([`crate::http`]), поэтому
+//! этот разбор поддерживается только в Windows desktop-клиенте.
 
 // без WinHTTP разбор ссылок нужен только тестам
 #![cfg_attr(not(windows), allow(dead_code))]
@@ -161,8 +150,7 @@ pub struct FavoriteGifs {
 }
 
 impl FavoriteGifs {
-    /// Прочитать список. Превью, которых нет в списке, удаляются; GIF, у
-    /// которых пропал файл превью, получают превью заново (страница).
+    /// Прочитать прежний список для импорта и удалить превью, которых в нём нет.
     pub fn new(dir: PathBuf) -> Self {
         let mut list = load(&dir.join(LIST_FILE));
         let previews = dir.join(PREVIEWS_DIR);
@@ -185,6 +173,20 @@ impl FavoriteGifs {
 
     pub fn list(&self) -> Vec<Favorite> {
         self.lock().clone()
+    }
+
+    /// Удалить старое локальное избранное после подтверждённого импорта
+    /// в синхронизируемый список Stoat.
+    pub fn clear_legacy(&self) -> Result<(), GifError> {
+        match std::fs::remove_dir_all(self.dir.join(PREVIEWS_DIR)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(GifError::PreviewsNotCleared(error.to_string())),
+        }
+        self.change(|list| {
+            list.clear();
+            Ok(())
+        })
     }
 
     /// Изменить список и сохранить его; при ошибке список не меняется.
@@ -865,6 +867,12 @@ pub fn favorite_gifs_list(gifs: State<'_, Arc<FavoriteGifs>>) -> Listing {
     }
 }
 
+/// Очистить прежний локальный список после успешного импорта в Stoat.
+#[tauri::command]
+pub fn favorite_gifs_clear_legacy(gifs: State<'_, Arc<FavoriteGifs>>) -> CmdResult<()> {
+    gifs.clear_legacy().map_err(error)
+}
+
 #[tauri::command]
 pub fn favorite_gifs_add(
     favorite: NewFavorite,
@@ -1015,6 +1023,21 @@ mod tests {
         // после перезапуска превью нет и в списке
         assert_eq!(FavoriteGifs::new(dir.clone()).list()[0].preview, 0);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn clear_legacy_removes_the_old_list_and_previews() {
+        let dir = temp_dir("legacy-clear");
+        let gifs = FavoriteGifs::new(dir.clone());
+        let gif = gifs.add(new_gif("https://example.com/legacy.gif")).unwrap();
+        gifs.set_preview(&gif.id, WEBP).unwrap();
+
+        gifs.clear_legacy().unwrap();
+        assert!(gifs.list().is_empty());
+        assert_eq!(gifs.previews_usage(), PreviewsUsage::default());
+        assert!(!gifs.preview_file(&gif.id).exists());
+        assert!(FavoriteGifs::new(dir.clone()).list().is_empty());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

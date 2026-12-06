@@ -19,6 +19,34 @@ $data = Join-Path $work "data"
 $out = Join-Path $work "out"
 New-Item -ItemType Directory -Force -Path $data, $out | Out-Null
 
+# Старый формат нужен только для E2E одноразового импорта в аккаунт Stoat.
+$legacy = Join-Path $data "favorite-gifs"
+New-Item -ItemType Directory -Force -Path $legacy | Out-Null
+$legacyEntry = @{
+  media = "http://127.0.0.1:8765/e2e/cat.gif"
+  kind = "image"
+  width = 60
+  height = 40
+  query = "legacy"
+  added = 1760000000000
+  sent = 0
+  lastSent = 0
+  preview = 0
+}
+$legacyList = @{
+  favorites = @(
+    ($legacyEntry + @{ id = "0123456789abcdef"; url = "https://legacy.example/duplicate-cat"; description = "Local caption must not replace official" }),
+    ($legacyEntry + @{ id = "1123456789abcdef"; url = "https://legacy.example/duplicate-cat"; description = "Duplicate legacy entry" }),
+    ($legacyEntry + @{ id = "2123456789abcdef"; url = "https://legacy.example/legacy-cat"; description = "Old local cat" })
+  )
+}
+$legacyJson = ConvertTo-Json -InputObject $legacyList -Depth 8 -Compress
+[System.IO.File]::WriteAllText(
+  (Join-Path $legacy "favorites.json"),
+  $legacyJson,
+  [System.Text.UTF8Encoding]::new($false)
+)
+
 # свой каталог данных: чистый профиль WebView2 и адрес тестового инстанса
 Set-Content -Encoding utf8 -Path (Join-Path $data "config.toml") -Value @"
 [instance]

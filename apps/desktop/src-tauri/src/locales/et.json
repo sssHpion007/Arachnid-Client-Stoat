@@ -61,23 +61,12 @@
           "label": "Ava GIF-ivalija lemmikutega",
           "hint": "Tagasi-nool avab Gifboxi."
         },
-        "gif_previews": {
-          "label": "Lemmik-GIF-ide eelvaated",
-          "hint": "Internetist laadides ei jää kettale midagi, arvutis on kiirem.",
-          "options": {
-            "remote": "Laadi internetist",
-            "local": "Salvesta selles arvutis"
-          }
-        },
         "hotkeys": {
           "label": "Kiirklahvid",
           "hint": "Juhi kõnesid ja kliendi akent klaviatuuri ja hiirega, ka siis, kui see on minimeeritud."
         }
       }
     },
-    "clearGifPreviews": "Tühjenda eelvaadete kaust",
-    "gifPreviewsSize": "Kasutusel: {0}",
-    "gifPreviewsEmpty": "Eelvaadete kaust on tühi",
     "hotkeys": "Kiirklahvid",
     "hotkeysIntro": "Need töötavad kõikjal, ka siis, kui klient on minimeeritud või süsteemisalve peidetud. Kliendi aknas teeb kiirklahv ainult oma toimingu; teised programmid saavad selle samuti. Kõnetoimingud töötavad nagu kõnekaardi nupud.",
     "hotkeysInactive": "Kiirklahvid hakkavad tööle, kui „Elukvaliteet” uuesti käivitub – pärast kliendi uuesti laadimist.",

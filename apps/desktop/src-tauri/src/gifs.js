@@ -1,41 +1,24 @@
-// Избранные GIF в окне выбора GIF, как в Discord: часть встроенного плагина
+// Улучшения официального избранного GIF Stoat: часть встроенного плагина
 // «Quality of Life» (выполняется вместе с emoji.js).
 //
-// * В сетке категорий Gifbox первая плитка — «Избранное». Внутри — свой
-//   поиск (по каждому слову описания, запроса Gifbox и ссылки), кнопка «+»
-//   (GIF по любой ссылке: на файл, на вложение Stoat, на страницу Tenor,
-//   Giphy, Imgur и любого сайта с GIF или видео в тегах Open Graph) и сетка в
-//   две колонки: каждая GIF — в более короткую колонку, по порядку, как
-//   читается текст. Порядок меняется перетаскиванием, новые — в начале.
-// * Добавить и убрать — через меню правой кнопки: у GIF, картинок и видео в
-//   чате (пункт for-web рядом с «Copy link to file»), у плиток Gifbox и в
-//   самом избранном (там же «Отправить», «Переместить в самый верх»,
-//   «Изменить описание», «Копировать ссылку»). Звёздочек на плитках нет.
-// * Избранное ищется только в избранном: результаты Gifbox оно не трогает.
-// * GIF в избранном и в Gifbox воспроизводятся, только пока на них наведён
-//   указатель; до того видно превью — один кадр. Где оно берётся — по
-//   настройке `gif_previews`:
-//   - «remote» (по умолчанию): на диск ничего не пишется — плитка загружает
-//     готовое маленькое превью сайта (Tenor, Giphy), а у других сайтов — сам
-//     файл, от которого остаётся первый кадр;
-//   - «local»: превью делает эта страница (WebView2 умеет разбирать всё, что
-//     показывает), а файлы для него скачивает и хранит клиент
-//     (favorite_gifs.rs) — превью в несколько килобайт в каталоге данных.
-//   Список — в каталоге данных, на этом компьютере. Сами GIF не сохраняются —
-//   только ссылки.
-// * Отправка — как у Gifbox for-web: ссылка уходит сообщением в открытый
-//   канал через API Stoat с сессией страницы, набранный текст не меняется.
-//   Окно, открытое с панели сообщения, отвечает на это сообщение (как for-web).
+// * Сам список, ссылки, подписи и порядок принадлежат аккаунтному
+//   `favourites.gifs` Stoat. Плагин сохраняет их через тот же API
+//   `/sync/settings` и не создаёт второй локальный список.
+// * В окне GIF используется штатная плитка Stoat «Избранное», если она есть;
+//   иначе добавляется плитка для пустого списка. Она открывает расширенный
+//   поиск, добавление по ссылке и сетку в две колонки с перетаскиванием.
+// * Добавить и убрать можно из меню правой кнопки у GIF в чате и у плитки
+//   Gifbox; в избранном есть «Отправить», «Переместить вверх», «Изменить
+//   описание» и «Копировать ссылку». Описание синхронизируется в `name`.
+// * GIF играют только под указателем, пока показывается статичный кадр.
+//   Ссылка на файл или страницу разбирается клиентом; для старого локального
+//   списка остаётся одноразовый импорт в аккаунт.
+// * Отправка идёт в открытый канал через API Stoat; окно, открытое по
+//   сообщению, отвечает на него. Настройки `favorite_gifs` и
+//   `gifs_open_favorites` действуют сразу.
 //
-// * Настройки плагина (шестерёнка в его строке): `favorite_gifs` включает
-//   всё это — избранное, пункты меню и воспроизведение под указателем, —
-//   `gifs_open_favorites` открывает окно GIF сразу на избранном. Они
-//   действуют сразу, в том числе в открытом окне.
-//
-// for-web ничего не знает об избранном: всё, что видно, добавляет скрипт,
-// а элементы for-web он только скрывает и показывает. Работает только там,
-// где bridge.js создал window.__arachnidDesktop; объект `plugin` — от
-// встроенного плагина (extensions.rs).
+// Работает только в desktop-клиенте: bridge.js создаёт
+// window.__arachnidDesktop и объект `plugin` для встроенного плагина.
 (() => {
   "use strict";
 
@@ -49,12 +32,8 @@
   const SEARCH_PLACEHOLDER = "Search for GIFs...";
   /** Сервер Gifbox for-web (Instance.ts), если запросов к нему ещё не было */
   const GIFBOX_URL = "https://api.gifbox.me";
-  /** Ширина превью */
+  /** Ширина статичного кадра плитки */
   const PREVIEW_WIDTH = 240;
-  /** Событие settings.js: папка превью очищена */
-  const PREVIEWS_CLEARED = "arachnid:gif-previews-cleared";
-  /** Самое высокое превью — во столько раз выше ширины */
-  const PREVIEW_MAX_RATIO = 4;
   /** Плитка не ниже и не выше стольких ширин колонки */
   const TILE_MIN_RATIO = 0.3;
   const TILE_MAX_RATIO = 2.5;
@@ -244,6 +223,23 @@
   padding-inline: var(--gap-md);
 }
 .arachnid-gifs-bar > .arachnid-gifs-field { flex-grow: 1; min-width: 0; cursor: text; }
+.arachnid-gifs-migration {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-sm);
+  margin-inline: var(--gap-md);
+  padding: 8px 12px;
+  border-radius: var(--borderRadius-md);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.arachnid-gifs-migration[hidden] { display: none; }
+.arachnid-gifs-migration > span { min-width: 0; }
+.arachnid-gifs-migration > button { flex-shrink: 0; }
 .arachnid-gifs-plain-field {
   box-sizing: border-box;
   height: 56px;
@@ -475,9 +471,27 @@
   const failure = (error) => toast(`${text.failed}: ${errorText(error)}`);
 
   // ─────────────────────────────── избранное ───────────────────────────────
-  /** Список клиента: `base` — начало адресов превью, `list` — по порядку */
-  const store = { base: "", list: [], loading: null };
+  // Stoat хранит избранное в синхронизируемом аккаунтном разделе `favourites`.
+  // Эта копия нужна только на время работы окна; второй список на диске не ведём.
+  const emptySettings = () => ({ gifs: [], emojis: { favourites: [], usageMap: {} } });
+  const store = {
+    data: emptySettings(),
+    timestamp: 0,
+    account: null,
+    list: [],
+    loading: null,
+    legacy: [],
+    legacyLoading: null,
+    legacyLoaded: false,
+    version: 0,
+  };
   const listeners = new Set();
+  const favoriteIds = new Map();
+  const dimensions = new Map();
+  let nextFallbackId = 0;
+  let mutations = Promise.resolve();
+  let syncObserver = null;
+  let syncRefreshTimer = 0;
 
   function changed() {
     for (const listener of listeners) {
@@ -489,36 +503,316 @@
     }
   }
 
-  function load() {
-    store.loading ??= invoke("favorite_gifs_list").then(
-      (listing) => {
-        store.base = listing.base;
-        store.list = listing.favorites;
-        changed();
-        void makePreviews();
-      },
-      (error) => {
-        store.loading = null;
-        console.error("[favorite gifs]", error);
-      },
-    );
-    return store.loading;
+  function accountKey() {
+    try {
+      const session = JSON.parse(localStorage.getItem("auth") ?? "null")?.session;
+      if (typeof session?.token !== "string" || !session.token) return null;
+      return session.userId || session.user_id || session.token;
+    } catch {
+      return null;
+    }
   }
 
-  function put(favorite, { top = false } = {}) {
-    const rest = store.list.filter((known) => known.id !== favorite.id);
-    if (top) store.list = [favorite, ...rest];
-    else store.list = store.list.map((known) => (known.id === favorite.id ? favorite : known));
+  function ensureAccount() {
+    const account = accountKey();
+    if (store.account === account) return account;
+    store.account = account;
+    store.data = emptySettings();
+    store.timestamp = 0;
+    store.list = [];
+    store.loading = null;
+    store.version++;
+    changed();
+    return account;
+  }
+
+  function favoriteId(url) {
+    let id = favoriteIds.get(url);
+    if (id) return id;
+    const random = new Uint32Array(4);
+    if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(random);
+    else random[0] = ++nextFallbackId;
+    id = Array.from(random, (part) => part.toString(16).padStart(8, "0")).join("");
+    favoriteIds.set(url, id);
+    return id;
+  }
+
+  function normalizeSettings(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(text.invalidSync);
+    const data = value;
+    if (data.gifs === undefined) data.gifs = [];
+    else if (!Array.isArray(data.gifs)) throw new Error(text.invalidSync);
+    if (data.emojis === undefined) data.emojis = emptySettings().emojis;
+    else if (!data.emojis || typeof data.emojis !== "object" || Array.isArray(data.emojis)) {
+      throw new Error(text.invalidSync);
+    } else {
+      if (data.emojis.favourites === undefined) data.emojis.favourites = [];
+      else if (!Array.isArray(data.emojis.favourites)) throw new Error(text.invalidSync);
+      if (data.emojis.usageMap === undefined) data.emojis.usageMap = {};
+      else if (!data.emojis.usageMap || typeof data.emojis.usageMap !== "object" || Array.isArray(data.emojis.usageMap)) {
+        throw new Error(text.invalidSync);
+      }
+    }
+    return data;
+  }
+
+  function viewFavorite(item) {
+    if (!item || typeof item.url !== "string" || !item.url || typeof item.preview !== "string" || !item.preview) return null;
+    const size = dimensions.get(item.url);
+    const added = Date.parse(item.favouritedAt ?? "");
+    return {
+      id: favoriteId(item.url),
+      url: item.url,
+      media: item.preview,
+      kind: item.image === true ? "image" : "video",
+      width: size?.width ?? 0,
+      height: size?.height ?? 0,
+      description: typeof item.name === "string" && item.name !== item.url ? item.name : "",
+      query: "",
+      added: Number.isFinite(added) ? added : 0,
+      sent: 0,
+      lastSent: 0,
+      official: item,
+    };
+  }
+
+  const findFavorite = (url) =>
+    url ? (store.list.find((known) => known.url === url || known.media === url) ?? null) : null;
+
+  function applySettings(value, timestamp, account) {
+    if (account !== accountKey()) return;
+    const data = normalizeSettings(value);
+    store.data = data;
+    store.timestamp = timestamp;
+    store.account = account;
+    store.list = data.gifs.map(viewFavorite).filter(Boolean);
+    store.version++;
     changed();
   }
 
-  const findFavorite = (url) => (url ? (store.list.find((known) => known.url === url || known.media === url) ?? null) : null);
+  async function readSettings() {
+    const response = await request("POST", "/sync/settings/fetch", { keys: ["favourites"] });
+    if (!response || typeof response !== "object" || Array.isArray(response)) throw new Error(text.invalidSync);
+    if (!Object.prototype.hasOwnProperty.call(response, "favourites")) {
+      return { value: emptySettings(), timestamp: 0 };
+    }
+    const row = response.favourites;
+    if (!Array.isArray(row) || row.length < 2) throw new Error(text.invalidSync);
+    const timestamp = Number(row[0]);
+    if (!Number.isFinite(timestamp) || timestamp < 0) throw new Error(text.invalidSync);
+    let value = row[1];
+    try {
+      if (typeof value === "string") value = JSON.parse(value);
+    } catch {
+      throw new Error(text.invalidSync);
+    }
+    return { value: normalizeSettings(value), timestamp };
+  }
 
-  /** Превью хранятся на компьютере (иначе — загружаются с сайта) */
-  let storing = plugin.settings.gif_previews === "local";
+  function readLegacy() {
+    if (store.legacyLoaded) return Promise.resolve(store.legacy);
+    if (store.legacyLoading) return store.legacyLoading;
+    let pending;
+    pending = invoke("favorite_gifs_list")
+      .then((listing) => {
+        store.legacy = Array.isArray(listing?.favorites) ? listing.favorites : [];
+        store.legacyLoaded = true;
+        changed();
+        return store.legacy;
+      })
+      .finally(() => {
+        if (store.legacyLoading === pending) store.legacyLoading = null;
+      });
+    store.legacyLoading = pending;
+    return pending;
+  }
 
-  /** Превью, сохранённое клиентом */
-  const localPreview = (favorite) => (favorite.preview ? `${store.base}${favorite.id}.webp?v=${favorite.preview}` : null);
+  function load() {
+    ensureAccount();
+    if (!sessionToken()) return readLegacy();
+    if (store.loading) return store.loading;
+    const account = accountKey();
+    const version = store.version;
+    let pending;
+    pending = Promise.all([readSettings(), readLegacy()])
+      .then(([remote]) => {
+        // An account switch or a completed write makes this response stale.
+        if (account === accountKey() && version === store.version) {
+          applySettings(remote.value, remote.timestamp, account);
+        }
+      })
+      .catch((error) => {
+        console.warn("[favorite gifs] синхронизация избранного", error);
+        throw error;
+      })
+      .finally(() => {
+        if (store.loading === pending) store.loading = null;
+      });
+    store.loading = pending;
+    return pending;
+  }
+
+  function cleanDescription(value) {
+    return String(value ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 500);
+  }
+
+  function updateSettings(change) {
+    const operation = mutations.then(async () => {
+      const account = ensureAccount();
+      if (!sessionToken() || account !== accountKey()) throw new Error(text.signedOut);
+
+      // The sync API replaces the whole `favourites` value (GIFs and emojis).
+      // Re-read before each attempt and reapply only this operation if another
+      // client wins the timestamp race; never retry by replaying a stale blob.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const remote = await readSettings();
+        if (!sessionToken() || account !== accountKey()) throw new Error(text.signedOut);
+        const data = normalizeSettings(JSON.parse(JSON.stringify(remote.value)));
+        const result = change(data);
+        if (JSON.stringify(data) === JSON.stringify(remote.value)) {
+          applySettings(remote.value, remote.timestamp, account);
+          return result;
+        }
+
+        const timestamp = Math.max(Date.now(), remote.timestamp) + 1;
+        try {
+          await request("POST", "/sync/settings/set", {
+            timestamp,
+            favourites: JSON.stringify(data),
+          });
+        } catch (error) {
+          const conflict = error?.status === 409 || error?.status === 412 || /conflict|stale|timestamp/i.test(error?.type ?? "");
+          if (conflict && attempt < 3) continue;
+          throw error;
+        }
+        if (!sessionToken() || account !== accountKey()) throw new Error(text.signedOut);
+
+        const saved = await readSettings();
+        if (saved.timestamp === timestamp && JSON.stringify(saved.value) === JSON.stringify(data)) {
+          applySettings(saved.value, saved.timestamp, account);
+          return result;
+        }
+      }
+      throw new Error(text.syncConflict);
+    });
+    // A failed edit must not poison the queue for later user actions.
+    mutations = operation.catch(() => {});
+    return operation;
+  }
+
+  async function addFavorite(entry) {
+    const url = String(entry.url ?? "").trim();
+    const media = String(entry.media ?? "").trim();
+    if (!url || !media || !/^https?:\/\//i.test(url) || !/^https?:\/\//i.test(media)) {
+      throw new Error(text.badMedia);
+    }
+    const description = cleanDescription(entry.description);
+    await updateSettings((data) => {
+      const existing = data.gifs.find((item) => item?.url === url);
+      const favorite = {
+        ...(existing ?? {}),
+        url,
+        name: description || existing?.name || url,
+        preview: media,
+        favouritedAt: existing?.favouritedAt || new Date().toJSON(),
+        image: entry.kind === "image",
+      };
+      data.gifs = [favorite, ...data.gifs.filter((item) => item?.url !== url)];
+      return favorite;
+    });
+    return store.list.find((favorite) => favorite.url === url) ?? null;
+  }
+
+  async function removeFavorite(favorite) {
+    await updateSettings((data) => {
+      data.gifs = data.gifs.filter((item) => item?.url !== favorite.url);
+    });
+    favoriteIds.delete(favorite.url);
+  }
+
+  async function moveFavorite(favorite, index) {
+    const before = store.list.slice();
+    const rest = before.filter((known) => known.url !== favorite.url);
+    rest.splice(Math.min(index, rest.length), 0, favorite);
+    store.list = rest;
+    changed();
+    try {
+      await updateSettings((data) => {
+        const from = data.gifs.findIndex((item) => item?.url === favorite.url);
+        if (from < 0) return;
+        const [item] = data.gifs.splice(from, 1);
+        data.gifs.splice(Math.min(index, data.gifs.length), 0, item);
+      });
+    } catch (error) {
+      failure(error);
+      await load().catch(() => {});
+    }
+  }
+
+  async function describeFavorite(favorite, description) {
+    const name = cleanDescription(description) || favorite.url;
+    await updateSettings((data) => {
+      const known = data.gifs.find((item) => item?.url === favorite.url);
+      if (known) known.name = name;
+    });
+  }
+
+  function legacyItem(favorite) {
+    const url = typeof favorite?.url === "string" ? favorite.url.trim() : "";
+    const preview = typeof favorite?.media === "string" ? favorite.media.trim() : "";
+    if (!/^https?:\/\//i.test(url) || !/^https?:\/\//i.test(preview)) return null;
+    const milliseconds = Number(favorite.added);
+    const date = new Date(Number.isFinite(milliseconds) && milliseconds > 0 ? milliseconds : Date.now());
+    const favouritedAt = Number.isFinite(date.getTime()) ? date.toJSON() : new Date().toJSON();
+    return {
+      url,
+      name: cleanDescription(favorite.description) || url,
+      preview,
+      favouritedAt,
+      image: favorite.kind === "image",
+    };
+  }
+
+  async function importLegacyFavorites() {
+    const legacy = store.legacy.slice();
+    if (legacy.length === 0) return 0;
+    const account = ensureAccount();
+    if (!sessionToken() || !account) throw new Error(text.signedOut);
+    const entries = legacy.map(legacyItem);
+    if (entries.some((item) => !item)) throw new Error(text.legacyInvalid);
+    const added = await updateSettings((data) => {
+      const existing = new Set(data.gifs.filter((item) => typeof item?.url === "string").map((item) => item.url));
+      const seen = new Set();
+      const imported = [];
+      for (const item of entries) {
+        if (seen.has(item.url)) continue;
+        seen.add(item.url);
+        // Existing account entries, their descriptions, timestamps, and order
+        // are authoritative. Keep only genuinely new URLs from the old list.
+        if (!existing.has(item.url)) imported.push(item);
+      }
+      data.gifs = [...data.gifs, ...imported];
+      return imported.length;
+    });
+    // Verify every legacy URL is present in the account before clearing it.
+    // This also makes a duplicate-only import safe when no server write was needed.
+    if (!sessionToken() || account !== accountKey()) throw new Error(text.signedOut);
+    const verified = await readSettings();
+    if (!sessionToken() || account !== accountKey()) throw new Error(text.signedOut);
+    applySettings(verified.value, verified.timestamp, account);
+    const syncedUrls = new Set(verified.value.gifs.filter((item) => typeof item?.url === "string").map((item) => item.url));
+    if (entries.some((item) => !syncedUrls.has(item.url))) throw new Error(text.syncConflict);
+    // Keep the old file unless the account write and read-back both succeeded.
+    await invoke("favorite_gifs_clear_legacy");
+    store.legacy = [];
+    store.legacyLoaded = true;
+    changed();
+    return added;
+  }
 
   /**
    * Готовое маленькое превью сайта — первый кадр, по адресу файла:
@@ -544,27 +838,21 @@
     return null;
   }
 
-  /**
-   * Откуда превью плитки: адрес картинки, `frame:<адрес файла>` — первый
-   * кадр самого файла, null — превью нет (ещё делается или не получилось)
-   */
-  function stillKey(favorite) {
-    if (storing) return localPreview(favorite);
-    return sitePreview(favorite.media) ?? `frame:${favorite.media}`;
-  }
+  /** Превью Stoat (обычно видео или GIF) либо первый кадр прямой ссылки */
+  const stillKey = (favorite) => sitePreview(favorite.media) ?? `frame:${favorite.media}`;
 
-  /** Картинка-превью для обложки «Избранного»: только готовая, без кадра из файла */
-  const coverUrl = (favorite) => (storing ? localPreview(favorite) : sitePreview(favorite.media));
+  /** Обложка первой плитки — только готовый статичный кадр сайта */
+  const coverUrl = (favorite) => sitePreview(favorite.media);
 
   /** Слова поиска: всё, что не буквы и не цифры, разделяет слова */
   const words = (value) => value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-  /** GIF подходят под запрос, если каждое слово входит в описание, запрос или ссылку */
+  /** GIF подходят под запрос, если каждое слово входит в описание или ссылку */
   function matching(query) {
     const needles = words(query);
     if (needles.length === 0) return store.list;
     return store.list.filter((favorite) => {
-      const haystack = `${favorite.description} ${favorite.query} ${decoded(favorite.url)}`.toLowerCase();
+      const haystack = `${favorite.description} ${decoded(favorite.url)}`.toLowerCase();
       return needles.every((needle) => haystack.includes(needle));
     });
   }
@@ -578,63 +866,21 @@
     }
   }
 
-  /** Превью, которое сейчас делается, и те, что не получились */
-  const busy = new Set();
+  function rememberDimensions(favorite, width, height) {
+    if (!(width > 0 && height > 0)) return;
+    const size = { width: Math.round(width), height: Math.round(height) };
+    const current = dimensions.get(favorite.url);
+    if (current?.width === size.width && current?.height === size.height) return;
+    dimensions.set(favorite.url, size);
+    for (const known of store.list) {
+      if (known.url === favorite.url) Object.assign(known, size);
+    }
+    changed();
+  }
+
+  /** Превью, которые не удалось загрузить */
   const broken = new Set();
 
-  /**
-   * Добавить GIF. Если размеры неизвестны, сначала снимается кадр (он же —
-   * превью); иначе превью делается после добавления.
-   */
-  async function addFavorite(entry, shot = null) {
-    let { width, height, kind } = entry;
-    if (!(width > 0 && height > 0)) {
-      shot ??= await capture(entry.media, entry.kind);
-      ({ width, height, kind } = shot);
-    }
-    const favorite = await invoke("favorite_gifs_add", {
-      favorite: { ...entry, kind, width: Math.round(width), height: Math.round(height) },
-    });
-    put(favorite, { top: true });
-    if (storing && shot && !favorite.preview) {
-      busy.add(favorite.id);
-      try {
-        put(await invoke("favorite_gifs_set_preview", { id: favorite.id, preview: Array.from(shot.webp) }));
-      } catch (error) {
-        console.warn("[favorite gifs] превью", error);
-      } finally {
-        busy.delete(favorite.id);
-      }
-    }
-    void makePreviews();
-    return favorite;
-  }
-
-  async function removeFavorite(favorite) {
-    await invoke("favorite_gifs_remove", { id: favorite.id });
-    store.list = store.list.filter((known) => known.id !== favorite.id);
-    changed();
-  }
-
-  async function moveFavorite(favorite, index) {
-    const rest = store.list.filter((known) => known.id !== favorite.id);
-    rest.splice(Math.min(index, rest.length), 0, favorite);
-    store.list = rest;
-    changed();
-    try {
-      await invoke("favorite_gifs_move", { id: favorite.id, index });
-    } catch (error) {
-      failure(error);
-      store.loading = null;
-      await load();
-    }
-  }
-
-  async function describeFavorite(favorite, description) {
-    put(await invoke("favorite_gifs_describe", { id: favorite.id, description }));
-  }
-
-  // ─────────────────────────────── превью ───────────────────────────────
   function withTimeout(promise, ms) {
     return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(text.badMedia)), ms))]);
   }
@@ -683,64 +929,38 @@
     }
   }
 
-  /**
-   * Скачать файл (клиентом: чужие сайты не дают странице рисовать свои
-   * файлы на холсте) и снять первый кадр: WebP до 240 px в ширину.
-   * `blob` — сам файл, для показа в окне «+».
-   */
+  /** Скачать медиа клиентом и показать его в окне добавления ссылки. */
   async function capture(media, kind) {
     const buffer = await invoke("favorite_gifs_download", { url: media });
     const blob = new Blob([buffer]);
     const frame = await firstFrame(blob, kind);
     try {
       if (!(frame.width > 0 && frame.height > 0)) throw new Error(text.badMedia);
-      const width = Math.min(PREVIEW_WIDTH, frame.width);
-      const height = Math.max(1, Math.min(Math.round((width * frame.height) / frame.width), width * PREVIEW_MAX_RATIO));
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      canvas.getContext("2d").drawImage(frame.source, 0, 0, width, height);
-      const webp = await new Promise((resolve, reject) =>
-        canvas.toBlob((result) => (result ? resolve(result) : reject(new Error(text.badMedia))), "image/webp", 0.8),
-      );
-      return {
-        webp: new Uint8Array(await webp.arrayBuffer()),
-        width: frame.width,
-        height: frame.height,
-        kind: frame.kind,
-        blob,
-      };
+      return { width: frame.width, height: frame.height, kind: frame.kind, blob };
     } finally {
       frame.close();
     }
   }
 
-  /**
-   * Превью для GIF, у которых его нет (пропал файл, не успело сделаться), —
-   * по одной. Не получилось — до перезапуска плитка остаётся без превью.
-   */
-  let making = false;
-  async function makePreviews() {
-    if (making || !storing) return;
-    making = true;
+  function watchSyncSettings() {
+    if (syncObserver || typeof PerformanceObserver !== "function") return;
     try {
-      for (;;) {
-        const favorite = store.list.find((known) => !known.preview && !busy.has(known.id) && !broken.has(known.id));
-        if (!favorite || !storing) break;
-        busy.add(favorite.id);
-        try {
-          const shot = await capture(favorite.media, favorite.kind);
-          put(await invoke("favorite_gifs_set_preview", { id: favorite.id, preview: Array.from(shot.webp) }));
-        } catch (error) {
-          broken.add(favorite.id);
-          console.warn("[favorite gifs] нет превью", favorite.url, error);
-          changed();
-        } finally {
-          busy.delete(favorite.id);
+      syncObserver = new PerformanceObserver((entries) => {
+        for (const entry of entries.getEntries()) {
+          if (entry.initiatorType !== "fetch") continue;
+          try {
+            if (!/\/sync\/settings\/set\/?$/.test(new URL(entry.name).pathname)) continue;
+          } catch {
+            continue;
+          }
+          clearTimeout(syncRefreshTimer);
+          syncRefreshTimer = setTimeout(() => void load().catch(() => {}), 200);
+          break;
         }
-      }
-    } finally {
-      making = false;
+      });
+      syncObserver.observe({ type: "resource" });
+    } catch {
+      syncObserver = null;
     }
   }
 
@@ -803,7 +1023,10 @@
       } catch {
         // тело не JSON
       }
-      throw new Error(`HTTP ${response.status}${type ? ` ${type}` : ""}`);
+      const error = new Error(`HTTP ${response.status}${type ? ` ${type}` : ""}`);
+      error.status = response.status;
+      error.type = type;
+      throw error;
     }
     return response.status === 204 ? null : response.json();
   }
@@ -858,13 +1081,6 @@
       return;
     }
     closePicker();
-    invoke("favorite_gifs_sent", { id: favorite.id }).then(
-      () => {
-        const known = store.list.find((item) => item.id === favorite.id);
-        if (known) put({ ...known, sent: known.sent + 1, lastSent: Date.now() });
-      },
-      (error) => console.warn("[favorite gifs]", error),
-    );
   }
 
   function copyLink(url) {
@@ -1054,10 +1270,15 @@
       try {
         if (adding) {
           const { url, media, kind, shot } = found;
-          await addFavorite(
-            { url, media, kind, width: shot.width, height: shot.height, description: descriptionField.value ?? "", query: "" },
-            shot,
-          );
+          await addFavorite({
+            url,
+            media,
+            kind,
+            width: shot.width,
+            height: shot.height,
+            description: descriptionField.value ?? "",
+            query: "",
+          });
           toast(text.added);
         } else {
           await describeFavorite(favorite, descriptionField.value ?? "");
@@ -1148,16 +1369,18 @@
     else tile.prepend(icon(name));
   }
 
-  /** Превью не загрузилось: у сайта — кадр из самого файла, иначе — значок */
+  /** Превью сайта не загрузилось — пробуем снять кадр с исходного файла. */
   function stillFailed(tile, favorite, still) {
     if (!still.isConnected) return;
-    if (!storing && !still.matches("canvas")) return still.replaceWith(frameStill(tile, favorite));
+    if (!still.matches("canvas")) return still.replaceWith(frameStill(tile, favorite));
     still.remove();
+    broken.add(favorite.id);
     placeholder(tile, "broken_image");
   }
 
   function imageStill(tile, favorite, src) {
     const image = h("img", { class: "arachnid-gifs-still", alt: "", draggable: "false", decoding: "async", src });
+    image.addEventListener("load", () => rememberDimensions(favorite, image.naturalWidth, image.naturalHeight), { once: true });
     image.addEventListener("error", () => stillFailed(tile, favorite, image), { once: true });
     return image;
   }
@@ -1175,6 +1398,7 @@
       canvas.width = side;
       canvas.height = Math.max(1, Math.round((side * height) / width));
       canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+      rememberDimensions(favorite, width, height);
     };
     if (favorite.kind === "video") {
       const video = document.createElement("video");
@@ -1253,11 +1477,53 @@
   }
 
   // ─────────────────────────────── избранное в окне ───────────────────────────────
+  /** Подтверждение переноса локальных ссылок в синхронизируемый аккаунт */
+  function confirmLegacyImport() {
+    if (!sessionToken() || store.legacy.length === 0) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const cancel = h("button", { type: "button", class: "arachnid-gifs-text-button" }, text.cancel);
+      const confirm = h("button", { type: "button", class: "arachnid-gifs-text-button" }, text.legacyConfirm);
+      const dialog = h(
+        "div",
+        { class: "arachnid-gifs-dialog", role: "dialog", "aria-modal": "true", "aria-label": text.legacyConfirmTitle },
+        h("div", { class: "arachnid-gifs-dialog-title" }, text.legacyConfirmTitle),
+        h("div", null, text.legacyConfirmBody(store.legacy.length)),
+        h("div", { class: "arachnid-gifs-dialog-actions" }, cancel, confirm),
+      );
+      const scrim = h("div", { class: "arachnid-gifs-scrim" }, dialog);
+      let finished = false;
+      const finish = (accepted) => {
+        if (finished) return;
+        finished = true;
+        removeEventListener("keydown", onKey, true);
+        scrim.remove();
+        resolve(accepted);
+      };
+      const onKey = (event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        finish(false);
+      };
+      cancel.addEventListener("click", () => finish(false));
+      confirm.addEventListener("click", () => finish(true));
+      scrim.addEventListener("click", (event) => {
+        if (event.target === scrim) finish(false);
+      });
+      keepFloating(scrim);
+      addEventListener("keydown", onKey, true);
+      document.body.append(scrim);
+      requestAnimationFrame(() => confirm.focus());
+    });
+  }
+
   /** Раздел «Избранное» вместо содержимого окна GIF for-web */
   function createView(picker) {
     const back = iconButton("arrow_back", text.back, () => picker.closeFavorites());
     const search = textField({ placeholder: text.search, clearable: true });
     const plus = iconButton("add", text.addByLink, () => openAddDialog());
+    const migrationText = h("span");
+    const importButton = h("button", { type: "button", class: "arachnid-gifs-text-button" }, text.legacyImport);
+    const migration = h("div", { class: "arachnid-gifs-migration", hidden: true }, migrationText, importButton);
     const grid = h("div", { class: "arachnid-gifs-grid", role: "list" });
     const emptyTitle = h("span", { class: "arachnid-gifs-title" });
     const emptyBody = h("span", { class: "arachnid-gifs-body" });
@@ -1267,6 +1533,7 @@
       "div",
       { class: "arachnid-gifs-view", hidden: true },
       h("div", { class: "arachnid-gifs-bar" }, back, search, plus),
+      migration,
       scroller,
     );
 
@@ -1278,6 +1545,7 @@
     /** Перетаскивание: `{ favorite, tile, order, … }` */
     let drag = null;
     let pressed = null;
+    let importing = false;
 
     function gap() {
       return parseFloat(getComputedStyle(grid).columnGap) || 8;
@@ -1285,6 +1553,9 @@
 
     function render() {
       if (view.hidden) return;
+      migration.hidden = store.legacy.length === 0;
+      migrationText.textContent = store.legacy.length ? text.legacyAvailable(store.legacy.length) : "";
+      importButton.disabled = importing || !sessionToken();
       shown = drag ? drag.order : matching(filter);
       const nothing = shown.length === 0;
       empty.hidden = !nothing;
@@ -1465,6 +1736,21 @@
       filter = "";
       render();
     });
+    importButton.addEventListener("click", async () => {
+      if (importing || !sessionToken()) return;
+      if (!(await confirmLegacyImport())) return;
+      importing = true;
+      render();
+      try {
+        const count = await importLegacyFavorites();
+        toast(text.legacyImported(count));
+      } catch (error) {
+        failure(error);
+      } finally {
+        importing = false;
+        render();
+      }
+    });
     let queued = false;
     scroller.addEventListener("scroll", () => {
       if (queued) return;
@@ -1476,6 +1762,9 @@
     });
     const resize = new ResizeObserver(() => render());
     resize.observe(scroller);
+    let refreshTimer = 0;
+    let accountTimer = 0;
+    let wasSignedIn = Boolean(sessionToken());
 
     return {
       view,
@@ -1485,16 +1774,45 @@
         view.hidden = false;
         filter = search.value ?? "";
         render();
+        void load().catch((error) => {
+          if (sessionToken()) failure(error);
+        });
+        clearInterval(refreshTimer);
+        clearInterval(accountTimer);
+        refreshTimer = setInterval(() => {
+          if (sessionToken()) void load().catch(() => {});
+        }, 20000);
+        wasSignedIn = Boolean(sessionToken());
+        accountTimer = setInterval(() => {
+          const account = accountKey();
+          const signedIn = Boolean(sessionToken());
+          if (account !== store.account) {
+            ensureAccount();
+            if (signedIn) void load().catch(() => {});
+          } else if (signedIn !== wasSignedIn) {
+            render();
+            if (signedIn) void load().catch(() => {});
+          }
+          wasSignedIn = signedIn;
+        }, 1000);
         requestAnimationFrame(() => search.focus());
       },
       close() {
         view.hidden = true;
+        clearInterval(refreshTimer);
+        clearInterval(accountTimer);
+        refreshTimer = 0;
+        accountTimer = 0;
         for (const tile of tiles.values()) stopLive(tile);
       },
       render,
       dispose() {
         resize.disconnect();
         stopPointer();
+        clearInterval(refreshTimer);
+        clearInterval(accountTimer);
+        refreshTimer = 0;
+        accountTimer = 0;
         if (drag) cancelAnimationFrame(drag.frame);
         drag = null;
         view.remove();
@@ -1608,6 +1926,7 @@
       ...found,
       replyTo: replyTarget(),
       category: null,
+      nativeCategory: null,
       view: null,
       openFavorites,
       closeFavorites,
@@ -1631,6 +1950,40 @@
         if (event.key === "Enter") openFavorites();
       });
       return tile;
+    }
+
+    function isNativeFavoritesTile(tile) {
+      if (!tile || tile.classList.contains("arachnid-gifs-category")) return false;
+      const label = (tile.textContent ?? "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+      const translated = String(text.nativeFavorites ?? "").trim().toLocaleLowerCase();
+      const labels = new Set([
+        translated,
+        "favorites",
+        "favourites",
+        "favoriten",
+        "favoris",
+        "favoriter",
+        "favoritos",
+        "izlase",
+        "lemmikud",
+        "kedvencek",
+        "избранное",
+        "обране",
+        "المفضلة",
+        "المفضلات",
+        "علاقه‌مندی‌ها",
+        "علاقه‌مندی‌ها",
+      ]);
+      return labels.has(label);
+    }
+
+    function onNativeFavoritesClick(event) {
+      const tile = event.target.closest?.('[role="listitem"]');
+      if (!isNativeFavoritesTile(tile)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      openFavorites();
     }
 
     function paintCategory() {
@@ -1693,6 +2046,7 @@
     stack.addEventListener("pointerover", onOver);
     stack.addEventListener("pointerout", onOut);
     stack.addEventListener("contextmenu", onContextMenu);
+    stack.addEventListener("click", onNativeFavoritesClick, true);
 
     function openFavorites() {
       picker.view ??= createView(picker);
@@ -1710,9 +2064,17 @@
     function refresh() {
       const { grid, masonry } = lists(stack);
       if (grid) {
-        picker.category ??= categoryTile();
-        if (grid.firstElementChild !== picker.category) grid.prepend(picker.category);
-        paintCategory();
+        const native = Array.from(grid.querySelectorAll(':scope > [role="listitem"]')).find(isNativeFavoritesTile);
+        if (native) {
+          picker.nativeCategory = native;
+          picker.category?.remove();
+          picker.category = null;
+        } else {
+          picker.nativeCategory = null;
+          picker.category ??= categoryTile();
+          if (grid.firstElementChild !== picker.category) grid.prepend(picker.category);
+          paintCategory();
+        }
       }
       if (masonry) quiet(masonry);
     }
@@ -1731,6 +2093,7 @@
       stack.removeEventListener("pointerover", onOver);
       stack.removeEventListener("pointerout", onOut);
       stack.removeEventListener("contextmenu", onContextMenu);
+      stack.removeEventListener("click", onNativeFavoritesClick, true);
       picker.view?.dispose();
       picker.category?.remove();
       stack.removeAttribute("data-arachnid-gifs-hidden");
@@ -1744,7 +2107,7 @@
       closeMenu();
     }
 
-    void load();
+    void load().catch(() => {});
     refresh();
     if (opening && plugin.settings.gifs_open_favorites === true) openFavorites();
     return picker;
@@ -1984,17 +2347,11 @@
   let favoritesOn = plugin.settings.favorite_gifs !== false;
 
   function onSettingsChange(values) {
-    const local = values.gif_previews === "local";
-    if (local !== storing) {
-      storing = local;
-      changed();
-      if (storing && favoritesOn) void makePreviews();
-    }
     const next = values.favorite_gifs !== false;
     if (next === favoritesOn) return;
     favoritesOn = next;
     if (next) {
-      void load();
+      void load().catch(() => {});
       // уже открытое окно — без перехода в избранное
       for (const field of floating.querySelectorAll(FIELDS)) consider(field, false);
       return;
@@ -2008,19 +2365,15 @@
   function start() {
     ensureStyle();
     watchGifbox();
+    watchSyncSettings();
     addEventListener("contextmenu", onContextMenuCapture, true);
     addEventListener("click", rememberPointer, true);
     floating = document.getElementById("floating") ?? document.body;
     new MutationObserver(observe).observe(floating, { childList: true, subtree: true });
     plugin.onSettingsChange(onSettingsChange);
-    // папку превью очистили в настройках плагина (settings.js)
-    addEventListener(PREVIEWS_CLEARED, () => {
-      store.loading = null;
-      if (favoritesOn) void load();
-    });
     added.push(floating);
     scan();
-    if (favoritesOn) void load();
+    if (favoritesOn) void load().catch(() => {});
   }
 
   if (document.body) start();

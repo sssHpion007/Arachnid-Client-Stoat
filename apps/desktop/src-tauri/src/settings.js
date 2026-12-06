@@ -40,7 +40,7 @@
   const i18n = window.__arachnidI18n;
   const text = i18n.text("settings");
   /** От какого флажка встроенного плагина зависит его настройка */
-  const BUILTIN_REQUIRES = { "builtin:qol": { gifs_open_favorites: "favorite_gifs", gif_previews: "favorite_gifs" } };
+  const BUILTIN_REQUIRES = { "builtin:qol": { gifs_open_favorites: "favorite_gifs" } };
 
   const BRAND = "Arachnid Client";
   /** Подпись for-web под версией, когда есть window.native */
@@ -2280,32 +2280,8 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return `${number.format(Math.max(1, Math.round(bytes / 1024)))} ${units.kb}`;
   }
 
-  /** «Очистить папку превью» и сколько она занимает */
-  function gifPreviewsFolder() {
-    const status = h("span", { class: "arachnid-label" });
-    const clear = button(text.clearGifPreviews, () => void run(), undefined, "delete");
-    clear.disabled = true;
-    const paint = (usage) => {
-      status.textContent = usage.files ? text.gifPreviewsSize(formatSize(usage.bytes)) : text.gifPreviewsEmpty;
-      clear.disabled = !usage.files;
-    };
-    async function run() {
-      clear.disabled = true;
-      try {
-        paint(await invoke("favorite_gifs_clear_previews"));
-        // избранное (gifs.js) перечитывает список
-        dispatchEvent(new CustomEvent("arachnid:gif-previews-cleared"));
-      } catch (error) {
-        status.textContent = i18n.errorText(error);
-        clear.disabled = false;
-      }
-    }
-    invoke("favorite_gifs_previews").then(paint, (error) => (status.textContent = i18n.errorText(error)));
-    return h("div", { class: "arachnid-buttons", style: { alignItems: "center" } }, clear, status);
-  }
-
   /** Кнопки под настройками встроенного плагина: имя настройки → элемент */
-  const BUILTIN_EXTRAS = { "builtin:qol": { gif_previews: gifPreviewsFolder } };
+  const BUILTIN_EXTRAS = {};
 
   /** Спросить разрешение на сеть и включить плагин */
   function askPermissions(plugin) {

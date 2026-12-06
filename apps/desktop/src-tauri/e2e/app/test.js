@@ -25,14 +25,13 @@
 //    плашки, плашка той же высоты; значки ролей видны целиком, во всю
 //    высоту и с шириной по пропорциям картинки; заголовок группы участников
 //    помещается в строку списка, с зазором до карточки участника;
-// 4. избранные GIF: клиент находит GIF по ссылке на файл и на страницу с
-//    og:image (и файл, который сайт отдаёт браузеру страницей, как Tenor),
-//    страницу без GIF не принимает; окно GIF получает плитку
-//    «Избранное», кнопка «+» добавляет GIF по ссылке с описанием и превью
-//    WebP, поиск идёт по словам описания, перетаскивание меняет порядок,
-//    щелчок отправляет ссылку через API Stoat в открытый канал, в
-//    результатах Gifbox избранного нет, а их видео не играют сами; меню
-//    избранного убирает GIF вместе с превью; раздел «Плагины» без «null»,
+// 4. избранные GIF: чтение и запись официального account-sync `favourites`,
+//    импорт старого локального списка только после подтверждения и успешной
+//    синхронизации, объединение по URL без замены аккаунтных GIF, проверка
+//    конфликта и сохранности эмодзи; штатная категория Stoat открывает
+//    расширенный поиск, добавление по ссылке, reorder, описание, отправку и
+//    удаление через API; в результатах Gifbox избранного нет, а их видео не
+//    играют сами; раздел «Плагины» без «null»,
 //    у «Quality of Life» — шестерёнка и окно настроек, настройки действуют
 //    сразу (улучшенный медиаплеер и панель воспроизведения, избранное в
 //    окне GIF, окно сразу на избранном, исправления интерфейса, в том числе
@@ -403,7 +402,7 @@
     const grid = document.createElement("div");
     grid.setAttribute("role", "list");
     grid.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr)";
-    for (const title of ["Trending GIFs", "cat"]) {
+    for (const title of ["Trending GIFs", "Favourites", "cat"]) {
       const tile = document.createElement("div");
       tile.setAttribute("role", "listitem");
       tile.textContent = title;
@@ -1206,22 +1205,73 @@
       const origin = location.origin;
       const gif = `${origin}/e2e/cat.gif`;
       const page = `${origin}/e2e/page`;
-      const favorites = async () => (await invoke("favorite_gifs_list")).favorites;
+      const duplicateUrl = "https://legacy.example/duplicate-cat";
+      const legacyUrl = "https://legacy.example/legacy-cat";
+      const account = { session: { token: "e2e-session", userId: "01J2E2E0000000000000000001" } };
+      const syncState = async () => (await (await fetch("/e2e/favourites")).json());
+      const favorites = async () => (await syncState()).data.gifs;
+      const legacyFavorites = async () => (await invoke("favorite_gifs_list")).favorites;
       const failed = (error) => ({ failed: error });
 
-      // по умолчанию превью загружаются из интернета; здесь проверяются
-      // превью на компьютере
-      const previewsDefault = (await pluginInfo("builtin:qol"))?.values.gif_previews;
-      await check("превью избранных GIF по умолчанию — из интернета", previewsDefault === "remote", previewsDefault);
-      await invoke("extensions_set_plugin_value", { file: "builtin:qol", name: "gif_previews", value: "local" });
-      await sleep(500); // значение доходит до страницы вызовом из клиента
-
-      const listing = await invoke("favorite_gifs_list");
+      // Без сессии панель импорта остаётся видимой, но не делает сетевых
+      // запросов и не удаляет локальные записи.
+      const localBefore = await legacyFavorites();
+      const unauthenticated = await syncState();
       await check(
-        "избранные GIF: сначала пусто, превью — из файлов клиента",
-        listing.favorites.length === 0 && listing.base.endsWith("/favorite-gifs/"),
-        listing,
+        "старые GIF доступны для переноса, но аккаунтные GIF ещё не читались",
+        localBefore.length === 3 &&
+          unauthenticated.data.gifs.length === 1 &&
+          unauthenticated.reads === 0 &&
+          unauthenticated.data.gifs[0].url === duplicateUrl,
+        { local: localBefore.length, official: unauthenticated.data.gifs, reads: unauthenticated.reads },
       );
+      await check(
+        "исходное избранное эмодзи сохранено в account-sync",
+        unauthenticated.data.emojis.favourites.length === 1 &&
+          unauthenticated.data.emojis.favourites[0].id === "thumbsup",
+        unauthenticated.data.emojis,
+      );
+
+      const picker = gifPicker();
+      document.getElementById("floating").append(picker.base);
+      const nativeCategory = await waitFor(
+        () =>
+          [...picker.grid.querySelectorAll(':scope > [role="listitem"]')].find((tile) =>
+            ["favourites", "favorites", "избранное"].includes(tile.textContent.trim().toLocaleLowerCase()),
+          ),
+        5000,
+        50,
+      );
+      await check(
+        "плагин использует штатную категорию Stoat «Favourites», не добавляя вторую плитку",
+        nativeCategory && !picker.grid.querySelector(".arachnid-gifs-category"),
+        { label: nativeCategory?.textContent, injected: picker.grid.querySelectorAll(".arachnid-gifs-category").length },
+      );
+      nativeCategory?.click();
+      const view = picker.container.querySelector(":scope > .arachnid-gifs-view");
+      const migration = view?.querySelector(".arachnid-gifs-migration");
+      const importButton = migration?.querySelector("button");
+      await waitFor(() => migration && !migration.hidden, 5000, 50);
+      const signedOutPickerState = await syncState();
+      await check(
+        "штатная категория открывает улучшенное избранное, импорт без входа заблокирован",
+        view &&
+          !view.hidden &&
+          getComputedStyle(picker.stack).display === "none" &&
+          importButton.disabled &&
+          signedOutPickerState.reads === 0 &&
+          (await legacyFavorites()).length === 3,
+        {
+          view: Boolean(view),
+          hidden: view?.hidden,
+          importDisabled: importButton?.disabled,
+          syncReads: signedOutPickerState.reads,
+          legacy: (await legacyFavorites()).length,
+        },
+      );
+
+      // Разбор ссылки выполняется клиентом как для старых вариантов: прямой
+      // файл, Open Graph, страница без медиа и сервер, отдающий HTML браузеру.
       const direct = await invoke("favorite_gifs_resolve", { url: gif }).catch(failed);
       await check("ссылка на GIF: файл — она сама", direct.media === gif && direct.kind === "image", direct);
       const found = await invoke("favorite_gifs_resolve", { url: page }).catch(failed);
@@ -1231,7 +1281,6 @@
         (error) => error,
       );
       await check("страница без GIF не принимается", typeof plain?.message === "string" && !plain.value, plain);
-      // как media1.tenor.com/m/…: тому, кто предпочитает HTML, — страница
       const negotiated = `${origin}/e2e/negotiated.gif`;
       const asMedia = await invoke("favorite_gifs_resolve", { url: negotiated }).catch(failed);
       const bytes = await invoke("favorite_gifs_download", { url: negotiated }).then(
@@ -1239,28 +1288,155 @@
         (error) => ({ failed: error }),
       );
       await check(
-        "ссылка на GIF, которую сайт отдаёт браузеру страницей, — запрошена как файл",
+        "ссылка на GIF, которую сайт отдаёт браузеру страницей, запрашивается как файл",
         asMedia.media === negotiated && asMedia.kind === "image" && bytes === "GIF8",
         { asMedia, bytes },
       );
 
-      const picker = gifPicker();
-      document.getElementById("floating").append(picker.base);
-      const category = await waitFor(() => picker.grid.querySelector(":scope > .arachnid-gifs-category"), 5000, 50);
+      // Вход: при повторном открытии читается именно аккаунтная настройка.
+      const grid = view.querySelector(".arachnid-gifs-grid");
+      const tileOf = (url) => [...grid.querySelectorAll(".arachnid-gifs-tile")].find((tile) => tile.favorite?.url === url);
+      view.querySelector(".arachnid-gifs-bar > :first-child").click();
+      localStorage.setItem("auth", JSON.stringify(account));
+      nativeCategory.click();
+      const initialSync = await waitFor(async () => {
+        const state = await syncState();
+        return state.reads > 0 && state.data.gifs.length === 1 && !importButton.disabled && tileOf(duplicateUrl) ? state : null;
+      }, 8000, 50);
       await check(
-        "окно GIF: «Избранное» — первая плитка категорий",
-        category && picker.grid.firstElementChild === category,
-        picker.grid.firstElementChild?.className,
+        "родная плитка показывает GIF из аккаунтного favourites.gifs",
+        Boolean(initialSync) && Boolean(tileOf(duplicateUrl)),
+        { loaded: Boolean(initialSync), nativeCategory: nativeCategory.textContent, tile: tileOf(duplicateUrl)?.favorite?.url },
       );
-      category?.click();
-      const view = picker.container.querySelector(":scope > .arachnid-gifs-view");
       await check(
-        "плитка открывает избранное вместо окна Gifbox",
-        view && !view.hidden && getComputedStyle(picker.stack).display === "none",
-        { view: Boolean(view), hidden: view?.hidden },
+        "чтение аккаунтного избранного не меняет избранные эмодзи",
+        JSON.stringify(initialSync?.data.emojis.favourites) === JSON.stringify(unauthenticated.data.emojis.favourites),
+        initialSync?.data.emojis.favourites,
       );
 
-      // «+»: ссылка, описание, превью
+      // Отдельное подтверждение обязательно; отмена оставляет список и сервер без изменений.
+      const writesBeforeCancel = initialSync.writes.length;
+      importButton.click();
+      const cancelDialog = await waitFor(() => document.querySelector(".arachnid-gifs-dialog[aria-modal='true']"), 2000, 50);
+      const cancelBody = cancelDialog?.textContent ?? "";
+      cancelDialog?.querySelector(".arachnid-gifs-dialog-actions > :first-child")?.click();
+      await waitFor(() => !cancelDialog?.isConnected, 1000, 50);
+      const canceledState = await syncState();
+      await check(
+        "импорт требует отдельного подтверждения, отмена безопасна",
+        cancelBody.includes("3") &&
+          canceledState.writes.length === writesBeforeCancel &&
+          (await legacyFavorites()).length === 3,
+        { confirmation: cancelBody, writes: canceledState.writes.length, local: (await legacyFavorites()).length },
+      );
+
+      // Ошибка сети/API оставляет прежний файл на месте и не трогает favourites.
+      await fetch("/e2e/favourites/fail-next", { method: "POST" });
+      importButton.click();
+      const failedDialog = await waitFor(() => document.querySelector(".arachnid-gifs-dialog[aria-modal='true']"), 2000, 50);
+      failedDialog?.querySelector(".arachnid-gifs-dialog-actions > :last-child")?.click();
+      const failedImport = await waitFor(async () => {
+        const state = await syncState();
+        const local = await legacyFavorites();
+        return state.attempts.some((attempt) => attempt.status === 500) &&
+          local.length === 3 &&
+          !importButton.disabled &&
+          Boolean(document.querySelector(".arachnid-gifs-snackbar"))
+          ? { state, local }
+          : null;
+      }, 8000, 50);
+      await check(
+        "ошибка синхронизации не удаляет локальные GIF и не затирает аккаунтное избранное",
+        Boolean(failedImport) &&
+          failedImport.state.writes.length === writesBeforeCancel &&
+          failedImport.state.data.gifs.length === 1 &&
+          Boolean(document.querySelector(".arachnid-gifs-snackbar")),
+        failedImport && { local: failedImport.local.length, official: failedImport.state.data.gifs, attempts: failedImport.state.attempts },
+      );
+
+      // Параллельное изменение аккаунта между fetch и set даёт 409. Повтор
+      // перечитывает свежий blob, сохраняет новые emoji и объединяет только
+      // отсутствующие URL; локальная копия удаляется лишь после проверки записи.
+      await fetch("/e2e/favourites/conflict-next", { method: "POST" });
+      importButton.click();
+      const importDialog = await waitFor(() => document.querySelector(".arachnid-gifs-dialog[aria-modal='true']"), 2000, 50);
+      importDialog?.querySelector(".arachnid-gifs-dialog-actions > :last-child")?.click();
+      const imported = await waitFor(async () => {
+        const state = await syncState();
+        const local = await legacyFavorites();
+        return local.length === 0 && state.data.gifs.length === 2 && state.writes.length === writesBeforeCancel + 1
+          ? { state, local }
+          : null;
+      }, 12000, 50);
+      const importState = imported?.state;
+      const existing = importState?.data.gifs.find((item) => item.url === duplicateUrl);
+      const importedLegacy = importState?.data.gifs.filter((item) => item.url === legacyUrl) ?? [];
+      const importWrite = importState?.writes.at(-1);
+      const retryStatuses = importState?.attempts.slice(-2).map((attempt) => attempt.status);
+      await check(
+        "импорт объединяет URL, сохраняет порядок и поля уже избранного, удаляет старые данные после успеха",
+        Boolean(imported) &&
+          importState.data.gifs[0]?.url === duplicateUrl &&
+          existing?.name === "Official account caption" &&
+          existing?.preview === unauthenticated.data.gifs[0].preview &&
+          existing?.favouritedAt === unauthenticated.data.gifs[0].favouritedAt &&
+          importedLegacy.length === 1 &&
+          importedLegacy[0].name === "Old local cat" &&
+          importedLegacy[0].preview === gif &&
+          importedLegacy[0].image === true &&
+          retryStatuses?.[0] === 409 &&
+          retryStatuses?.[1] === 204 &&
+          importWrite?.token === "e2e-session" &&
+          /^[0-9A-HJKMNP-TV-Z]{26}$/.test(importWrite?.idempotency ?? "") &&
+          importState.data.emojis.favourites.some((item) => item.id === "thumbsup") &&
+          importState.data.emojis.favourites.some((item) => item.id === "star_struck") &&
+          (await legacyFavorites()).length === 0,
+        imported && {
+          urls: importState.data.gifs.map((item) => item.url),
+          existing,
+          importedLegacy,
+          retryStatuses,
+          emojis: importState.data.emojis.favourites,
+          writes: importState.writes.length,
+          legacyRemaining: (await legacyFavorites()).length,
+        },
+      );
+      const emojisAfterImport = JSON.stringify(importState?.data.emojis);
+      await check(
+        "новых ссылок в старом локальном хранилище после импорта нет",
+        (await legacyFavorites()).length === 0 && migration.hidden,
+        { local: (await legacyFavorites()).length, migrationHidden: migration.hidden },
+      );
+
+      // После выхода список в окне очищается, а после повторного входа
+      // восстанавливается из того же синхронизированного аккаунта.
+      localStorage.removeItem("auth");
+      const signedOut = await waitFor(
+        () => grid.querySelectorAll(".arachnid-gifs-tile").length === 0 && !view.querySelector(".arachnid-gifs-empty").hidden,
+        5000,
+        50,
+      );
+      const persistedWhileSignedOut = await syncState();
+      localStorage.setItem("auth", JSON.stringify(account));
+      const restored = await waitFor(
+        async () =>
+          tileOf(duplicateUrl) && tileOf(legacyUrl) && (await favorites()).length === 2
+            ? await syncState()
+            : null,
+        8000,
+        50,
+      );
+      await check(
+        "избранное не остаётся привязанным к прошлому входу и читается заново после входа",
+        Boolean(signedOut) &&
+          persistedWhileSignedOut.data.gifs.length === 2 &&
+          Boolean(restored) &&
+          Boolean(tileOf(duplicateUrl)) &&
+          Boolean(tileOf(legacyUrl)),
+        { signedOut, storedUrls: persistedWhileSignedOut.data.gifs.map((item) => item.url), restored: Boolean(restored) },
+      );
+
+      // «+»: ссылка на страницу или сам файл, описание — официальное поле name.
       async function addByLink(url, description) {
         view.querySelector(".arachnid-gifs-bar > :last-child").click();
         const dialog = await waitFor(() => document.querySelector(".arachnid-gifs-dialog"), 2000, 50);
@@ -1272,67 +1448,64 @@
         await waitFor(() => !confirm.disabled || dialog.querySelector("[data-error]"), 20000, 100);
         const state = {
           ready: !confirm.disabled,
-          shown: Boolean(dialog.querySelector(".arachnid-gifs-dialog-preview img")),
+          shown: Boolean(dialog.querySelector(".arachnid-gifs-dialog-preview img, .arachnid-gifs-dialog-preview video")),
           status: dialog.querySelector(".arachnid-gifs-dialog-preview").textContent,
         };
         confirm.click();
-        await waitFor(() => !dialog.isConnected, 10000, 50);
+        state.closed = Boolean(await waitFor(() => !dialog.isConnected, 10000, 50));
         return state;
       }
       const first = await addByLink(page, "Рыжий кот машет лапой");
-      await check("окно «+»: по ссылке на страницу видна сама GIF", first.ready && first.shown, first);
+      await check("окно «+»: по ссылке на страницу видна сама GIF", first.ready && first.shown && first.closed, first);
       const one = await waitFor(async () => {
         const list = await favorites();
-        return list.length === 1 && list[0].preview > 0 ? list : null;
-      }, 10000);
-      const cat = one?.[0];
+        return list.find((item) => item.url === page && item.name === "Рыжий кот машет лапой") ? list : null;
+      }, 10000, 50);
+      const cat = one?.find((item) => item.url === page);
       await check(
-        "GIF добавлена: ссылка, файл, размеры, описание и превью",
-        cat?.url === page &&
-          cat.media === gif &&
-          cat.kind === "image" &&
-          cat.width === 60 &&
-          cat.height === 40 &&
-          cat.description === "Рыжий кот машет лапой",
+        "GIF добавлена в account-sync: исходная ссылка, превью, подпись и дата",
+        Boolean(cat) &&
+          cat.preview === gif &&
+          cat.image === true &&
+          cat.name === "Рыжий кот машет лапой" &&
+          Number.isFinite(Date.parse(cat.favouritedAt)),
         cat,
       );
-      const previewSrc = cat ? `${listing.base}${cat.id}.webp?v=${cat.preview}` : "";
-      const preview = await fetch(previewSrc).then(
-        async (response) => ({
-          status: response.status,
-          type: response.headers.get("content-type"),
-          size: (await response.arrayBuffer()).byteLength,
-        }),
-        (error) => ({ error: String(error) }),
-      );
       await check(
-        "превью — WebP в несколько килобайт",
-        preview.status === 200 && preview.type === "image/webp" && preview.size > 0 && preview.size < 16384,
-        preview,
-        { measured: true },
+        "новое избранное не создаёт второй локальный список",
+        (await legacyFavorites()).length === 0 &&
+          (await syncState()).writes.at(-1)?.data.emojis.favourites.length === importState.data.emojis.favourites.length,
+        { legacy: (await legacyFavorites()).length, accountGifs: (await favorites()).length },
       );
 
       const second = await addByLink(`${gif}?pes`, "Пёс");
-      await check("окно «+»: ссылка прямо на GIF", second.ready && second.shown, second);
+      await check("окно «+»: ссылка прямо на GIF", second.ready && second.shown && second.closed, second);
       const two = await waitFor(async () => {
         const list = await favorites();
-        return list.length === 2 && list.every((item) => item.preview > 0) ? list : null;
-      }, 10000);
-      await check("новая GIF — первой", two?.[0].url === `${gif}?pes` && two[1].url === page, two);
+        return list.length === 4 && list[0].url === `${gif}?pes` && list[1].url === page ? list : null;
+      }, 10000, 50);
+      await check("новые GIF в аккаунтном списке — первыми", Boolean(two), two?.map((item) => item.url));
 
-      const grid = view.querySelector(".arachnid-gifs-grid");
-      const tileOf = (id) => grid.querySelector(`.arachnid-gifs-tile[data-id="${id}"]`);
-      await waitFor(() => grid.querySelectorAll(".arachnid-gifs-tile").length === 2, 3000, 50);
-      const still = tileOf(cat.id)?.querySelector(".arachnid-gifs-still");
-      await waitFor(() => still?.complete, 3000, 50);
-      await check("плитка показывает превью", still?.naturalWidth === 60, still?.naturalWidth);
+      const tileByUrl = (url) => tileOf(url);
+      await waitFor(() => tileByUrl(page) && tileByUrl(`${gif}?pes`), 5000, 50);
+      const still = tileByUrl(page)?.querySelector(".arachnid-gifs-still");
+      const stillReady = await waitFor(
+        () => still && (still.tagName === "CANVAS" ? still.width > 0 : still.complete),
+        5000,
+        50,
+      );
+      await check(
+        "родной раздел избранного отображает кадр из официального preview",
+        Boolean(stillReady) && (still?.tagName === "CANVAS" ? still.width === 60 : still.naturalWidth === 60),
+        { tag: still?.tagName, width: still?.width, naturalWidth: still?.naturalWidth },
+      );
 
       const search = view.querySelector(".arachnid-gifs-bar .arachnid-gifs-field");
       const searchFor = async (value) => {
         search.value = value;
         search.dispatchEvent(new Event("input", { bubbles: true }));
         await frame();
-        return Array.from(grid.querySelectorAll(".arachnid-gifs-tile"), (tile) => tile.dataset.id);
+        return Array.from(grid.querySelectorAll(".arachnid-gifs-tile"), (tile) => tile.favorite?.url);
       };
       const byWords = await searchFor("лапой КОТ");
       const byLink = await searchFor("pes");
@@ -1341,11 +1514,11 @@
       await searchFor("");
       await check(
         "поиск: каждое слово — в описании или ссылке",
-        byWords.join() === cat.id && byLink.join() === two[0].id && none.length === 0 && emptyShown,
+        byWords.join() === page && byLink.join() === `${gif}?pes` && none.length === 0 && emptyShown,
         { byWords, byLink, none, emptyShown },
       );
 
-      // перетаскивание: первую GIF — на место второй
+      // Перетаскивание меняет порядок официального массива `gifs`.
       const pointer = (target, type, x, y) =>
         target.dispatchEvent(
           new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, isPrimary: true, clientX: x, clientY: y }),
@@ -1354,26 +1527,46 @@
         const rect = element.getBoundingClientRect();
         return [rect.left + rect.width / 2, rect.top + rect.height / 2];
       };
-      const [fromX, fromY] = center(tileOf(cat.id));
-      const [toX, toY] = center(tileOf(two[0].id));
-      pointer(tileOf(cat.id), "pointerdown", fromX, fromY);
+      const [fromX, fromY] = center(tileByUrl(page));
+      const [toX, toY] = center(tileByUrl(`${gif}?pes`));
+      pointer(tileByUrl(page), "pointerdown", fromX, fromY);
       pointer(document.body, "pointermove", (fromX + toX) / 2, (fromY + toY) / 2);
       pointer(document.body, "pointermove", toX, toY);
       pointer(document.body, "pointerup", toX, toY);
       const moved = await waitFor(async () => {
         const list = await favorites();
-        return list[0]?.id === cat.id ? list : null;
-      }, 3000);
-      await check("перетаскивание меняет порядок", moved, (await favorites()).map((item) => item.url));
+        return list[0]?.url === page && list[1]?.url === `${gif}?pes` ? list : null;
+      }, 5000, 50);
+      await check("перетаскивание меняет порядок account-sync favourites.gifs", Boolean(moved), moved?.map((item) => item.url));
 
-      // щелчок отправляет ссылку в открытый канал
+      // Изменение описания записывается в совместимое официальное поле `name`.
+      const [describeX, describeY] = center(tileByUrl(page));
+      tileByUrl(page).dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: describeX, clientY: describeY }),
+      );
+      const describeMenu = document.querySelector(".arachnid-gifs-menu");
+      describeMenu?.querySelectorAll(".arachnid-gifs-menu-item")[2]?.click();
+      const describeDialog = await waitFor(() => document.querySelector(".arachnid-gifs-dialog"), 2000, 50);
+      const description = describeDialog?.querySelector(".arachnid-gifs-field");
+      if (description) {
+        description.value = "Кот — новое описание";
+        description.dispatchEvent(new Event("input", { bubbles: true }));
+        describeDialog.querySelector(".arachnid-gifs-dialog-actions > :last-child")?.click();
+      }
+      const described = await waitFor(async () => (await favorites()).find((item) => item.url === page)?.name === "Кот — новое описание", 8000, 50);
+      await check(
+        "изменение описания сохраняется в официальном name",
+        Boolean(described) && !describeDialog?.isConnected,
+        (await favorites()).find((item) => item.url === page),
+      );
+
+      // Щелчок отправляет исходную ссылку в открытый канал.
       const channel = "01J2E2E0000000000000000000";
       history.pushState(null, "", `/app/channel/${channel}`);
-      localStorage.setItem("auth", JSON.stringify({ session: { token: "e2e-session" } }));
       await frame();
-      const [sendX, sendY] = center(tileOf(cat.id));
-      pointer(tileOf(cat.id), "pointerdown", sendX, sendY);
-      pointer(tileOf(cat.id), "pointerup", sendX, sendY);
+      const [sendX, sendY] = center(tileByUrl(page));
+      pointer(tileByUrl(page), "pointerdown", sendX, sendY);
+      pointer(tileByUrl(page), "pointerup", sendX, sendY);
       const sent = await waitFor(async () => {
         const list = await (await fetch("/e2e/sent")).json();
         return list.length > 0 ? list : null;
@@ -1389,12 +1582,9 @@
           /^[0-9A-HJKMNP-TV-Z]{26}$/.test(message.idempotency ?? ""),
         sent,
       );
-      const counted = await waitFor(async () => (await favorites()).find((item) => item.id === cat.id)?.sent === 1, 3000);
-      await check("отправка засчитана", counted, await favorites());
-      localStorage.removeItem("auth");
       history.pushState(null, "", "/app/");
 
-      // избранное ищется только в избранном: в результатах Gifbox его нет
+      // Избранное в picker не попадает в результаты Gifbox.
       view.querySelector(".arachnid-gifs-bar > :first-child").click();
       await check("«Назад» возвращает окно Gifbox", view.hidden && getComputedStyle(picker.stack).display !== "none");
       const masonry = picker.search("кот");
@@ -1410,26 +1600,38 @@
         { video: Boolean(video), autoplay: video?.autoplay, tiles: picker.stack.querySelectorAll(".arachnid-gifs-tile").length },
       );
 
-      // меню избранного: «Убрать из избранного» — последний пункт
+      // Контекстное меню удаляет избранное на сервере, а не только из окна.
       picker.input.value = "";
       picker.categories();
       await frame();
-      category.click();
-      await waitFor(() => tileOf(two[0].id), 3000, 50);
-      const [menuX, menuY] = center(tileOf(two[0].id));
-      tileOf(two[0].id).dispatchEvent(
+      nativeCategory.click();
+      await waitFor(() => tileByUrl(`${gif}?pes`), 3000, 50);
+      const [menuX, menuY] = center(tileByUrl(`${gif}?pes`));
+      tileByUrl(`${gif}?pes`).dispatchEvent(
         new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: menuX, clientY: menuY }),
       );
       const favoritesMenu = document.querySelector(".arachnid-gifs-menu");
       const items = favoritesMenu ? favoritesMenu.querySelectorAll(".arachnid-gifs-menu-item") : [];
-      await check("меню избранного: пять пунктов", items.length === 5, items.length);
+      await check("меню избранного: пять действий", items.length === 5, items.length);
       items[items.length - 1]?.click();
-      const left = await waitFor(async () => {
-        const list = await favorites();
-        return list.length === 1 ? list : null;
-      }, 3000);
-      const gone = await fetch(`${listing.base}${two[0].id}.webp`).then((response) => response.status);
-      await check("GIF убрана вместе с превью", left?.[0].id === cat.id && gone === 404, { left, gone });
+      const removed = await waitFor(async () => {
+        const state = await syncState();
+        return !state.data.gifs.some((item) => item.url === `${gif}?pes`) ? state : null;
+      }, 8000, 50);
+      await check(
+        "GIF удалена из account-sync, остальные ссылки и избранные эмодзи сохранены",
+        Boolean(removed) &&
+          removed.data.gifs.length === 3 &&
+          removed.data.gifs.some((item) => item.url === page) &&
+          removed.data.gifs.some((item) => item.url === legacyUrl) &&
+          JSON.stringify(removed.data.emojis) === emojisAfterImport &&
+          (await legacyFavorites()).length === 0,
+        removed && { urls: removed.data.gifs.map((item) => item.url), emojis: removed.data.emojis, legacy: (await legacyFavorites()).length },
+      );
+
+      // До общих проверок интерфейса возвращаем тестовую страницу в исходное состояние.
+      localStorage.removeItem("auth");
+      history.pushState(null, "", "/app/");
 
       // раздел «Плагины» в настройках, как их строит for-web
       // (UserSettings.tsx, Sidebar.tsx): группы с заголовками — «Настройки
@@ -2495,35 +2697,10 @@ ${sidebarGroup("", [
         qolInputs.map((input) => [input.dataset.arachnidSetting, input.checked, input.disabled]),
       );
 
-      // превью избранных GIF: выбор и очистка папки (превью сделаны в шаге с
-      // избранным, там же выбрано «Хранить на компьютере»)
-      const previewsSelect = qolInput("gif_previews");
-      const clearPreviews = previewsSelect?.closest(".arachnid-column")?.nextElementSibling?.querySelector(".arachnid-button");
-      const usageBefore = await invoke("favorite_gifs_previews");
-      await waitFor(() => clearPreviews && !clearPreviews.disabled, 3000, 50);
-      const statusBefore = clearPreviews?.nextElementSibling?.textContent;
-      clearPreviews?.click();
-      // ответ очистки: папка пуста — кнопка недоступна, подпись другая (превью
-      // делаются заново сразу, поэтому пустую папку саму не поймать)
-      const cleared = await waitFor(
-        () => (clearPreviews.disabled && clearPreviews.nextElementSibling.textContent !== statusBefore ? true : null),
-        3000,
-        50,
-      );
-      // хранятся на компьютере — пропавшие превью делаются заново
-      const remade = await waitFor(async () => {
-        const usage = await invoke("favorite_gifs_previews");
-        const list = (await invoke("favorite_gifs_list")).favorites;
-        return usage.files > 0 && list.length > 0 && list.every((item) => item.preview > 0) ? list.length : null;
-      }, 15000);
       await check(
-        "превью избранных GIF: «Очистить папку превью» удаляет их, затем они делаются заново",
-        Boolean(previewsSelect) &&
-          previewsSelect.querySelector(".arachnid-select-value")?.textContent !== "" &&
-          usageBefore.files > 0 &&
-          Boolean(cleared) &&
-          remade > 0,
-        { usageBefore, cleared, remade },
+        "локальный список GIF-превью больше не управляется отдельной настройкой",
+        !qolInput("gif_previews"),
+        qolInputs.map((input) => input.dataset.arachnidSetting),
       );
 
       // надёжная загрузка истории: повисший запрос и ответ 429 for-web не
@@ -2913,9 +3090,9 @@ ${sidebarGroup("", [
       );
       qolInput("favorite_gifs")?.click();
       qolInput("gifs_open_favorites")?.click();
-      const tileBack = await waitFor(() => picker.grid.querySelector(":scope > .arachnid-gifs-category"), 3000, 50);
+      const tileBack = await waitFor(() => nativeCategory.isConnected, 3000, 50);
       await check(
-        "включённое избранное возвращается в открытое окно, не переключая его",
+        "включённое избранное сохраняет штатную плитку и не переключает открытое окно",
         tileBack && !picker.container.querySelector(".arachnid-gifs-view:not([hidden])"),
       );
       const savedQol = await pluginInfo("builtin:qol");
