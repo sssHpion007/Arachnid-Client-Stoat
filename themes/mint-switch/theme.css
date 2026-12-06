@@ -1034,7 +1034,7 @@ mdui-checkbox:focus-visible::part(control) {
   .settings_overlay .settings_cont > div > .title {
     position: sticky;
     z-index: 3;
-    inset-block-start: 8px;
+    inset-block-start: 0;
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
@@ -1067,7 +1067,7 @@ mdui-checkbox:focus-visible::part(control) {
   .settings_overlay .arachnid-page-header {
     position: sticky;
     z-index: 3;
-    inset-block-start: 8px;
+    inset-block-start: 0;
     box-sizing: border-box;
     min-height: 56px;
     padding-block: 8px;
@@ -1211,7 +1211,7 @@ mdui-checkbox:focus-visible::part(control) {
   .settings_overlay .settings_cont > div > .title {
     position: sticky;
     z-index: 3;
-    inset-block-start: 8px;
+    inset-block-start: 0;
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
@@ -1228,7 +1228,7 @@ mdui-checkbox:focus-visible::part(control) {
   .settings_overlay .arachnid-page-header {
     position: sticky;
     z-index: 3;
-    inset-block-start: 8px;
+    inset-block-start: 0;
     min-height: 56px;
     padding-block: 8px;
     flex-wrap: nowrap;
