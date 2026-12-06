@@ -1445,8 +1445,9 @@
         `<div class="e2e-group">${title ? `<span class="e2e-group-title">${title}</span>` : ""}<div class="e2e-list">${links.join("")}</div></div>`;
       const svgIcon = '<svg viewBox="0 0 24 24"><path d="M0 0"/></svg>';
       const settingsPage = document.createElement("div");
+      settingsPage.className = "settings_overlay";
       settingsPage.innerHTML = `<div class="settings_sidebar"><div><div class="content"><div class="e2e-column">
-<div class="e2e-prepend">${sidebarLink("arrow_back", "Back")}<div></div></div>
+<div class="e2e-prepend">${sidebarLink("arrow_back", "Back")}<a class="button e2e-account-card" aria-selected="false" style="display:flex;align-items:center"><svg viewBox="0 0 32 32" width="36" height="36"><circle cx="16" cy="16" r="16"/></svg><div><span>Sample User</span><span>My Account</span></div></a><div></div></div>
 ${sidebarGroup("User Settings", [sidebarLink(svgIcon, "Profile"), sidebarLink(svgIcon, "Sessions")])}
 ${sidebarGroup("Stoat", [sidebarLink(svgIcon, "My Bots"), sidebarLink(svgIcon, "Feedback")])}
 ${sidebarGroup("Client Settings", [
@@ -1464,7 +1465,16 @@ ${sidebarGroup("", [
   sidebarLink("logout", "Log Out"),
 ])}
 <div class="e2e-append"><span>Stoat for Desktop 1.3.0</span></div>
-</div></div></div></div><div><div class="settings_cont"><div></div></div></div>`;
+</div></div></div></div><div class="e2e-settings-content"><div class="settings_cont"><div></div></div><div class="e2e-action-rail"><div class="close"><button type="button"><span class="material-symbols-outlined">close</span></button></div><div></div></div></div>`;
+      settingsPage.style.cssText = "display:flex;flex-direction:row;margin-inline:auto;";
+      settingsPage.querySelector(".settings_sidebar").style.cssText = "flex:0 0 240px;min-width:0;";
+      settingsPage.querySelector(".settings_sidebar > div").style.cssText = "height:100%;overflow:auto;";
+      settingsPage.querySelector(".e2e-column").style.cssText = "display:flex;flex-direction:column;gap:16px;min-width:0;";
+      settingsPage.querySelector(".e2e-prepend").style.cssText = "display:flex;flex-direction:column;gap:8px;";
+      settingsPage.querySelector(".e2e-settings-content").style.cssText = "display:flex;flex:1 1 auto;min-width:0;overflow:auto;";
+      settingsPage.querySelector(".settings_cont").style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;min-width:0;";
+      settingsPage.querySelector(".settings_cont > div").style.cssText = "display:flex;flex:1 1 auto;flex-direction:column;gap:12px;min-width:0;";
+      settingsPage.querySelector(".e2e-action-rail").style.cssText = "position:sticky;top:0;display:flex;flex:0 0 56px;flex-direction:column;min-width:56px;";
       document.body.append(settingsPage);
 
       // группы боковой панели: «Мои боты» — у пользователя, «Обратная
@@ -1524,6 +1534,7 @@ ${sidebarGroup("", [
       // заголовка, пока открыта эта страница
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
+      pageTitle.className = "title";
       pageTitle.style.cssText = "font-size:22px";
       pageTitle.innerHTML = "<div><span>Appearance</span></div>";
       const appearancePage = document.createElement("div");
@@ -1548,6 +1559,45 @@ ${sidebarGroup("", [
         50,
       );
       const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:mint-switch"]'), 3000, 50);
+      const accountCard = settingsPage.querySelector(".e2e-account-card");
+      const settingsClose = settingsPage.querySelector(".close > button");
+      const accountBox = accountCard?.getBoundingClientRect();
+      const headerTitleBox = pageTitle.getBoundingClientRect();
+      const appearanceActionsBox = appearanceActions?.getBoundingClientRect();
+      const closeBox = settingsClose?.getBoundingClientRect();
+      const accountStyle = accountCard ? getComputedStyle(accountCard) : null;
+      const headerTitleStyle = getComputedStyle(pageTitle);
+      const closeStyle = settingsClose ? getComputedStyle(settingsClose) : null;
+      const headerBandStyle = getComputedStyle(settingsPage, "::before");
+      const actionCloseGap = appearanceActionsBox && closeBox ? Math.round(closeBox.left - appearanceActionsBox.right) : null;
+      const headerLayout = {
+        bandHeight: headerBandStyle.height,
+        accountMinHeight: accountStyle?.minHeight,
+        accountRadius: accountStyle?.borderTopLeftRadius,
+        accountToTitleCenter: accountBox && headerTitleBox ? Math.round(Math.abs(accountBox.top + accountBox.height / 2 - (headerTitleBox.top + headerTitleBox.height / 2))) : null,
+        titlePosition: headerTitleStyle.position,
+        titleHeight: Math.round(headerTitleBox.height),
+        actionCloseGap,
+        actionCloseCenter: appearanceActionsBox && closeBox ? Math.round(Math.abs(appearanceActionsBox.top + appearanceActionsBox.height / 2 - (closeBox.top + closeBox.height / 2))) : null,
+        closeSize: closeStyle ? [closeStyle.width, closeStyle.height] : null,
+        closeRadius: closeStyle?.borderTopLeftRadius,
+      };
+      await check(
+        "mint-switch: аккаунт, заголовок, действия и крестик собраны в одной шапке",
+        headerLayout.bandHeight === "72px" &&
+          headerLayout.accountMinHeight === "56px" &&
+          headerLayout.accountRadius === "16px" &&
+          headerLayout.accountToTitleCenter <= 8 &&
+          headerLayout.titlePosition === "sticky" &&
+          headerLayout.titleHeight >= 56 &&
+          headerLayout.actionCloseGap >= 0 &&
+          headerLayout.actionCloseGap <= 32 &&
+          headerLayout.actionCloseCenter <= 8 &&
+          headerLayout.closeSize?.[0] === "40px" &&
+          headerLayout.closeSize?.[1] === "40px" &&
+          Number.parseFloat(headerLayout.closeRadius) >= 20,
+        headerLayout,
+      );
       // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
       // the seam radius) and the inline plugin page, not only the legacy dialog.
       const settingsThemeProbe = document.createElement("div");
@@ -1722,6 +1772,10 @@ ${sidebarGroup("", [
       // кнопки заголовка: «Каталог», затем папка — у правого края
       const headerButtons = [...(pluginsHeader?.querySelectorAll(".arachnid-button") ?? [])];
       const headerButton = headerButtons.at(-1)?.getBoundingClientRect();
+      const pluginActionsBox = pluginsHeader?.querySelector(".arachnid-buttons")?.getBoundingClientRect();
+      const pluginCloseBox = settingsClose?.getBoundingClientRect();
+      const pluginActionCloseGap = pluginActionsBox && pluginCloseBox ? Math.round(pluginCloseBox.left - pluginActionsBox.right) : null;
+      const pluginHeaderPosition = pluginsHeader ? getComputedStyle(pluginsHeader).position : null;
       const pluginButtonMetrics = headerButtons.map(buttonMetrics);
       const settingsText = window.__arachnidI18n.text("settings");
       const pluginButtonsMatchTheme =
@@ -1738,6 +1792,8 @@ ${sidebarGroup("", [
       const qolFooter = qolRow?.querySelector(".arachnid-item-footer")?.textContent ?? "";
       const pluginsLayout = {
         header: Boolean(pluginsHeader && headerTitle && headerButton),
+        stickyHeader: pluginHeaderPosition === "sticky",
+        actionCloseGap: pluginActionCloseGap,
         sameRow: headerTitle && headerButton ? Math.abs(headerTitle.top + headerTitle.height / 2 - (headerButton.top + headerButton.height / 2)) < 2 : null,
         right: headerButton ? Math.round(pluginsHeader.getBoundingClientRect().right - headerButton.right) : null,
         catalogButton:
@@ -1758,6 +1814,9 @@ ${sidebarGroup("", [
       await check(
         "раздел «Плагины»: папка напротив заголовка, автор — _sssHpion007",
         pluginsLayout.header &&
+          pluginsLayout.stickyHeader &&
+          pluginsLayout.actionCloseGap >= 0 &&
+          pluginsLayout.actionCloseGap <= 32 &&
           pluginsLayout.sameRow &&
           pluginsLayout.right === 0 &&
           pluginsLayout.catalogButton &&

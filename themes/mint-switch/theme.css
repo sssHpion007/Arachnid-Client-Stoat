@@ -970,34 +970,156 @@ mdui-checkbox:focus-visible::part(control) {
     overflow: hidden !important;
   }
 
-  /* Let the main pane use available width while reserving only a compact action rail. */
+  /* A single pinned band joins the account card, current page title, tools and close control. */
+  .settings_overlay::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 72px;
+    pointer-events: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  /* Keep the existing account card in the left header slot and leave the navigation links intact. */
+  .settings_overlay .settings_sidebar > div > .content {
+    padding-block-start: 8px !important;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child {
+    position: sticky;
+    z-index: 4;
+    inset-block-start: 8px;
+    padding-block-end: 4px;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]) {
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    min-height: 56px;
+    margin-inline: 8px;
+    padding: 8px 10px !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    border-radius: 16px !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]):hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--md-sys-color-surface-container-high)) !important;
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"])[aria-selected="true"] {
+    border-color: color-mix(in srgb, var(--md-sys-color-primary) 35%, transparent) !important;
+    background: var(--md-sys-color-primary-container) !important;
+    color: var(--md-sys-color-on-primary-container) !important;
+    fill: var(--md-sys-color-on-primary-container) !important;
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"])[data-arachnid-muted] {
+    border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  /* Leave the native page title above the scrollable content as a sticky header. */
+  .settings_overlay .settings_cont > div > .title {
+    position: sticky;
+    z-index: 3;
+    inset-block-start: 8px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  /* Inline plugin/hotkey pages provide their own title row instead of the native breadcrumb. */
+  .settings_overlay .arachnid-page-header {
+    position: sticky;
+    z-index: 3;
+    inset-block-start: 8px;
+    box-sizing: border-box;
+    min-height: 56px;
+    padding-block: 8px;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  /* Let the main pane use available width while reserving a compact rail for the close control. */
   .settings_overlay > .settings_sidebar + div > .settings_cont {
     box-sizing: border-box;
     flex: 1 1 auto !important;
     min-width: 0 !important;
     max-width: 840px !important;
+    padding-block-start: 8px !important;
     padding-inline-end: 0 !important;
   }
 
   .settings_overlay > .settings_sidebar + div > div:has(> .close) {
     box-sizing: border-box;
-    flex: 0 0 auto !important;
-    width: auto !important;
-    min-width: 40px !important;
-    max-width: none !important;
-    padding: 16px 0 var(--gap-xl) !important;
+    flex: 0 0 56px !important;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    padding: 8px 0 var(--gap-xl) !important;
     align-self: stretch !important;
     align-items: center !important;
-    justify-content: flex-end !important;
+    justify-content: space-between !important;
   }
 
-  /* Put the existing close button in the window's top-right corner. */
+  /* The close action shares the header row and uses Arachnid's own round icon-button treatment. */
   .settings_overlay > .settings_sidebar + div > div:has(> .close) > .close {
     position: absolute !important;
     inset-block-start: 16px;
     inset-inline-end: 8px;
-    z-index: 3;
+    z-index: 4;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
     margin: 0 !important;
+  }
+
+  .settings_overlay .close > button {
+    box-sizing: border-box;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: var(--borderRadius-full, 9999px) !important;
+    display: grid !important;
+    place-items: center;
+    background: transparent !important;
+    color: var(--md-sys-color-on-surface) !important;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+
+  .settings_overlay .close > button:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 8%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:active:not(:disabled) {
+    background: color-mix(in srgb, currentColor 12%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+
+  .settings_overlay .close > button .material-symbols-outlined {
+    font-size: 22px;
+    line-height: 1;
   }
 
   .settings_overlay .close::after {
@@ -1038,6 +1160,7 @@ mdui-checkbox:focus-visible::part(control) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .settings_overlay .close > button,
   mdui-checkbox::part(checked-icon),
   .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg)::before,
   .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button,
