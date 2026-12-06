@@ -1845,6 +1845,98 @@ ${sidebarGroup("", [
         headerScrollPane.scrollTop = 0;
       }
 
+      // VoiceInputOptions renders several CategoryButton.Select components as
+      // siblings in one CategoryButton.Group. Exercise that exact nesting and
+      // make sure opening a lower selector does not compress an earlier trigger.
+      const voiceGroup = document.createElement("div");
+      voiceGroup.style.cssText = "display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;overflow:hidden;border-radius:24px;";
+      const voiceSelects = [];
+      for (const label of ["Select audio input", "Select audio output", "Select video input"]) {
+        const dropdown = document.createElement("div");
+        const summary = document.createElement("summary");
+        const trigger = document.createElement("a");
+        trigger.className = "button";
+        trigger.style.cssText = "box-sizing:border-box;display:flex;align-items:center;gap:16px;width:100%;min-width:0;height:64px;padding:13px;";
+        const icon = document.createElement("div");
+        icon.style.cssText = "width:36px;height:36px;flex:0 0 36px;";
+        const content = document.createElement("div");
+        content.textContent = label;
+        content.style.cssText = "min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+        const action = document.createElement("div");
+        action.style.cssText = "width:24px;height:24px;flex:0 0 24px;";
+        trigger.append(icon, content, action);
+        summary.append(trigger);
+        const optionsPane = document.createElement("div");
+        optionsPane.style.cssText = "display:flex;flex-direction:column;gap:6px;height:0;overflow-y:auto;overflow-x:hidden;";
+        let selectedOption;
+        for (let index = 0; index < 8; index++) {
+          const option = document.createElement("a");
+          option.className = "button";
+          option.style.cssText = "box-sizing:border-box;display:flex;align-items:center;gap:16px;width:100%;min-width:0;min-height:60px;flex:0 0 auto;padding:13px;";
+          const optionTitle = document.createElement("div");
+          optionTitle.textContent = `${label} option ${index + 1}`;
+          optionTitle.style.cssText = "min-width:0;flex:1 1 auto;";
+          const radioAction = document.createElement("div");
+          radioAction.style.cssText = "width:24px;height:24px;flex:0 0 24px;";
+          const radio = document.createElement("mdui-radio");
+          if (index === 5) {
+            selectedOption = option;
+            radio.setAttribute("checked", "");
+            option.setAttribute("aria-checked", "true");
+          }
+          radioAction.append(radio);
+          option.append(optionTitle, radioAction);
+          optionsPane.append(option);
+        }
+        dropdown.append(summary, optionsPane);
+        voiceGroup.append(dropdown);
+        dropdown.addEventListener("click", (event) => {
+          if (!summary.contains(event.target)) return;
+          const opening = !dropdown.classList.contains("open");
+          if (opening && optionsPane.scrollHeight > 340) selectedOption.scrollIntoView();
+          dropdown.classList.toggle("open", opening);
+        });
+        voiceSelects.push({ label, dropdown, trigger });
+      }
+      settingsColumn.append(voiceGroup);
+      const voiceTriggerMetrics = () => voiceSelects.map(({ label, trigger }) => {
+        const rect = trigger.getBoundingClientRect();
+        const style = getComputedStyle(trigger);
+        return {
+          label,
+          width: rect.width,
+          height: rect.height,
+          flex: style.flex,
+          minWidth: style.minWidth,
+          groupWidth: voiceGroup.getBoundingClientRect().width,
+        };
+      });
+      await frame();
+      const voiceBaseline = voiceTriggerMetrics();
+      for (const [index, voiceSelect] of voiceSelects.entries()) {
+        voiceSelect.trigger.click();
+        await frame();
+        await frame();
+        const afterOpen = voiceTriggerMetrics();
+        const changed = afterOpen.map((metric, metricIndex) => ({
+          label: metric.label,
+          before: voiceBaseline[metricIndex].width,
+          after: metric.width,
+          delta: Math.round((metric.width - voiceBaseline[metricIndex].width) * 100) / 100,
+        }));
+        const openCount = voiceSelects.filter(({ dropdown }) => dropdown.classList.contains("open")).length;
+        await check(
+          `mint-switch: открытие голосового селектора ${index + 1} не сужает кнопки соседних шторок`,
+          changed.every((metric) => Math.abs(metric.delta) <= 1) && openCount === 1,
+          { label: voiceSelect.label, changed, baseline: voiceBaseline, afterOpen, openCount },
+          { measured: true },
+        );
+      }
+      voiceSelects.at(-1)?.trigger.click();
+      await frame();
+      voiceGroup.remove();
+      headerScrollPane.scrollTop = 0;
+
       // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
       // the seam radius) and the inline plugin page, not only the legacy dialog.
       const settingsThemeProbe = document.createElement("div");
