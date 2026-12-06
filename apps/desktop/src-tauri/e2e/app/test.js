@@ -1553,7 +1553,9 @@ ${sidebarGroup("", [
       // заголовка, пока открыта эта страница
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
-      pageTitle.className = "title";
+      // for-web's Text consumes the "title" prop as a typography variant;
+      // its emitted span uses a generated CSS class, not class="title".
+      pageTitle.className = "e2e-generated-text-typography";
       pageTitle.style.cssText = "font-size:22px";
       pageTitle.innerHTML = '<div class="e2e-breadcrumbs" style="display:flex;align-items:center;gap:8px"><div class="e2e-breadcrumb-link" style="cursor:pointer">Settings</div><div class="e2e-breadcrumb-current">Appearance</div></div>';
       const appearancePage = document.createElement("div");
@@ -1604,7 +1606,7 @@ ${sidebarGroup("", [
       );
       const headerClose = await waitFor(() => settingsHeader?.querySelector(".arachnid-settings-header-close .close > button"), 3000, 50);
       const accountSource = settingsPage.querySelector('.settings_sidebar a.button[data-arachnid-header-source="account"]');
-      const titleSource = settingsPage.querySelector('.settings_cont > div > .title[data-arachnid-header-source="title"]');
+      const titleSource = settingsPage.querySelector('.settings_cont > div > span[data-arachnid-header-source="title"]');
       const closeSource = settingsPage.querySelector('.e2e-action-rail .close[data-arachnid-header-source="close"] > button');
       const headerMain = settingsHeader.querySelector(".arachnid-settings-header-main");
       const headerTitleLink = appearanceHeaderTitle.querySelector(".e2e-breadcrumb-link");
@@ -1847,9 +1849,56 @@ ${sidebarGroup("", [
           appearanceControls.themeReordersCheckboxes,
         appearanceControls,
       );
+      // for-web uses the same generated-class Text heading for every ordinary
+      // settings route (except account). Cycle through those headings so this
+      // WebView2 probe would fail if it depended on a literal `.title` class.
+      const ordinarySettingsHeadings = [
+        "Profile",
+        "Sessions",
+        "My Bots",
+        "Feedback",
+        "Voice & Video",
+        "Appearance",
+        "Language",
+        "Advanced",
+        "Desktop",
+        "Sample Bot",
+        "Notifications",
+      ];
+      for (const label of ordinarySettingsHeadings) {
+        pageTitle.querySelector(".e2e-breadcrumb-current").textContent = label;
+        const mirroredTitle = await waitFor(
+          async () => {
+            const current = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+            if (!current?.textContent.trim().endsWith(label)) return null;
+            await frame();
+            const next = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+            return current === next && next?.textContent.trim().endsWith(label) ? current : null;
+          },
+          3000,
+          25,
+        );
+        const headingState = {
+          label,
+          generatedTextClass: pageTitle.classList.contains("e2e-generated-text-typography") && !pageTitle.classList.contains("title"),
+          mirroredText: mirroredTitle?.textContent.trim(),
+          inSharedHeader: mirroredTitle?.parentElement === headerMain,
+          sourceHidden: titleSource?.getAttribute("aria-hidden") === "true" &&
+            getComputedStyle(titleSource).display === "none",
+          cloneVisible: mirroredTitle ? getComputedStyle(mirroredTitle).display !== "none" : false,
+        };
+        await check(
+          `обычный раздел «${label}»: заголовок Text без класса title отображается в общей шапке`,
+          headingState.generatedTextClass &&
+            headingState.mirroredText?.endsWith(label) &&
+            headingState.inSharedHeader &&
+            headingState.sourceHidden &&
+            headingState.cloneVisible,
+          headingState,
+        );
+      }
       // переход на другую страницу: for-web сразу меняет заголовок, страница
       // уходит после анимации
-      pageTitle.querySelector(".e2e-breadcrumb-current").textContent = "Notifications";
       appearanceHeader.leftOnNavigate = await waitFor(() => !appearanceActions.isConnected, 3000, 50);
       appearanceHeader.titleOnNavigate = await waitFor(
         () => settingsHeader.querySelector(".arachnid-settings-header-title")?.textContent.includes("Notifications"),

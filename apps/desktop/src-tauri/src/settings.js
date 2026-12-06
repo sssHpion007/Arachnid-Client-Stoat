@@ -3194,7 +3194,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const closeClone = settingsHeaderMirror(record, "close", closeSource, makeCloseHeaderMirror);
     setHeaderChildren(record.close, closeClone ? [closeClone] : []);
 
-    const titleSource = content.querySelector(".settings_cont > div > .title");
+    const accountSelected = accountSource?.getAttribute("aria-selected") === "true";
+    const settingsColumn = content.querySelector(".settings_cont")?.firstElementChild;
+    const titleCandidate = settingsColumn?.firstElementChild;
+    // for-web's Text consumes `class="title"` as a typography variant and
+    // emits a generated CSS class, not a stable `.title` DOM class. In
+    // SettingsContent the Breadcrumbs Text is the first span in the column;
+    // the account page omits it and uses the account-card fallback below.
+    const titleSource = !accountSelected && titleCandidate?.localName === "span" ? titleCandidate : null;
     const titleClone = settingsHeaderMirror(record, "title", titleSource, makeSettingsTitleMirror);
     const pluginHeaderSource =
       page?.sidebar === sidebar && page.panel.isConnected
@@ -3207,7 +3214,6 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       return;
     }
 
-    const accountSelected = accountSource?.getAttribute("aria-selected") === "true";
     if (!titleClone && accountSelected) {
       if (!record.fallbackTitle) {
         record.fallbackTitle = h("span", {
