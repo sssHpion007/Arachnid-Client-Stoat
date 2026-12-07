@@ -1736,8 +1736,8 @@ ${sidebarGroup("", [
       );
       // «Внешний вид», как его строит for-web: заголовок страницы (Text с
       // Breadcrumbs) — первый в колонке, за ним блок страницы с приветствием и
-      // «Colours». Каталог тем, «Папка тем» и «QuickCSS» — справа напротив
-      // заголовка, пока открыта эта страница
+      // «Colours». Каталог тем, «Папка тем» и «QuickCSS» — под заголовком,
+      // в начале содержимого, пока открыта эта страница
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
       // for-web's Text consumes the "title" prop as a typography variant;
@@ -1929,11 +1929,12 @@ ${sidebarGroup("", [
           return current === next && next?.isConnected ? next : null;
         }, 3000, 25);
       const appearanceHeaderTitle = await waitForStableHeaderTitle();
-      const appearanceActionsInHeader = await waitFor(
-        () => settingsHeader?.querySelector(".arachnid-settings-header-tools [data-arachnid-appearance=actions]"),
+      const appearanceActionsInContent = await waitFor(
+        () => settingsColumn.querySelector(":scope > [data-arachnid-appearance=actions]"),
         3000,
         50,
       );
+      const appearanceActionsInHeader = settingsHeader.querySelector("[data-arachnid-appearance=actions]");
       const headerClose = await waitFor(() => settingsHeader?.querySelector(".arachnid-settings-header-close .close > button"), 3000, 50);
 
       // Measure the actual .settings_overlay box in the desktop WebView, not
@@ -1987,8 +1988,8 @@ ${sidebarGroup("", [
 
       const accountBox = headerAccountCard.getBoundingClientRect();
       const appearanceTitleBox = appearanceHeaderTitle.getBoundingClientRect();
-      const appearanceActionsBox = appearanceActionsInHeader.getBoundingClientRect();
-      const headerCloseBox = headerClose.getBoundingClientRect();
+      const appearanceActionsBox = appearanceActionsInContent.getBoundingClientRect();
+      const appearanceColumnBox = settingsColumn.getBoundingClientRect();
       const accountStyle = getComputedStyle(headerAccountCard);
       const titleStyle = getComputedStyle(appearanceHeaderTitle);
       const closeStyle = getComputedStyle(headerClose);
@@ -2015,9 +2016,12 @@ ${sidebarGroup("", [
         titleIsInHeader: appearanceHeaderTitle.parentElement === headerMain && titleSource?.getAttribute("aria-hidden") === "true" &&
           getComputedStyle(titleSource).display === "none",
         titleHeight: Math.round(appearanceTitleBox.height),
-        actionsInHeader: appearanceActionsInHeader.parentElement === settingsHeader.querySelector(".arachnid-settings-header-tools"),
-        actionCloseGap: Math.round(headerCloseBox.left - appearanceActionsBox.right),
-        actionCloseCenter: Math.round(Math.abs(appearanceActionsBox.top + appearanceActionsBox.height / 2 - (headerCloseBox.top + headerCloseBox.height / 2))),
+        actionsInContent: appearanceActionsInContent.parentElement === settingsColumn &&
+          appearanceActionsInContent.previousElementSibling === titleSource,
+        actionsAbsentFromHeader: !appearanceActionsInHeader,
+        actionsCenterOffset: Math.round(Math.abs(
+          appearanceActionsBox.left + appearanceActionsBox.width / 2 - (appearanceColumnBox.left + appearanceColumnBox.width / 2),
+        )),
         closeSize: [closeStyle.width, closeStyle.height],
         closeRadius: closeStyle.borderTopLeftRadius,
         nativeAccountClick: accountForwarded,
@@ -2025,7 +2029,7 @@ ${sidebarGroup("", [
         nativeCloseClick: closeForwarded,
       };
       await check(
-        "mint-switch: зеркала карточки аккаунта, заголовка, действий и крестика собраны в отдельную шапку",
+        "mint-switch: зеркала аккаунта и заголовка в шапке, кнопки внешнего вида — под заголовком в содержимом",
         appearanceHeaderLayout.bandHeight === 72 &&
           appearanceHeaderLayout.headerDisplay === "grid" &&
           appearanceHeaderLayout.accountMinHeight === "56px" &&
@@ -2041,10 +2045,9 @@ ${sidebarGroup("", [
           ["0px", "normal"].includes(appearanceHeaderLayout.titleFont.letterSpacing) &&
           appearanceHeaderLayout.titleIsInHeader &&
           appearanceHeaderLayout.titleHeight >= 56 &&
-          appearanceHeaderLayout.actionsInHeader &&
-          appearanceHeaderLayout.actionCloseGap >= 0 &&
-          appearanceHeaderLayout.actionCloseGap <= 24 &&
-          appearanceHeaderLayout.actionCloseCenter <= 8 &&
+          appearanceHeaderLayout.actionsInContent &&
+          appearanceHeaderLayout.actionsAbsentFromHeader &&
+          appearanceHeaderLayout.actionsCenterOffset <= 1 &&
           appearanceHeaderLayout.closeSize[0] === "40px" &&
           appearanceHeaderLayout.closeSize[1] === "40px" &&
           Number.parseFloat(appearanceHeaderLayout.closeRadius) >= 20 &&
@@ -2649,14 +2652,11 @@ ${sidebarGroup("", [
         themeReordersCheckboxes: hasCheckboxOrder(themeCss),
       };
       // The mirrored title is rebuilt when for-web mutates its source. Always
-      // measure the currently connected header node, never the first clone kept
-      // by the earlier probe.
+      // measure the currently connected title and the action row below it.
       const liveAppearanceHeaderTitle = await waitForStableHeaderTitle();
-      const liveAppearanceActions = settingsHeader.querySelector(
-        ".arachnid-settings-header-tools > [data-arachnid-appearance=actions]",
-      );
-      const titleBox = liveAppearanceHeaderTitle?.getBoundingClientRect();
+      const liveAppearanceActions = settingsColumn.querySelector(':scope > [data-arachnid-appearance="actions"]');
       const actionsBox = liveAppearanceActions?.getBoundingClientRect();
+      const actionColumnBox = settingsColumn.getBoundingClientRect();
       const buttonMetrics = (button) => {
         const rect = button.getBoundingClientRect();
         const style = getComputedStyle(button);
@@ -2668,23 +2668,66 @@ ${sidebarGroup("", [
           borderRadius: style.borderRadius,
         };
       };
+      const measureCenteredActionRows = async (actions, host, width = 248) => {
+        const probe = document.createElement("div");
+        probe.style.cssText = `box-sizing:border-box;position:absolute;inset:0 auto auto 0;width:${width}px;min-width:0;visibility:hidden;pointer-events:none;`;
+        const clone = actions.cloneNode(true);
+        probe.append(clone);
+        host.append(probe);
+        await frame();
+        const probeBox = probe.getBoundingClientRect();
+        const buttons = [...clone.querySelectorAll(".arachnid-button")];
+        const rows = new Map();
+        for (const button of buttons) {
+          const rect = button.getBoundingClientRect();
+          const key = Math.round(rect.top);
+          if (!rows.has(key)) rows.set(key, []);
+          rows.get(key).push(rect);
+        }
+        const rowMetrics = [...rows.entries()].map(([top, rects]) => {
+          const left = Math.min(...rects.map((rect) => rect.left));
+          const right = Math.max(...rects.map((rect) => rect.right));
+          return {
+            top,
+            left: Math.round(left),
+            right: Math.round(right),
+            centerOffset: Math.round(Math.abs((left + right) / 2 - (probeBox.left + probeBox.width / 2))),
+            fits: left >= probeBox.left - 1 && right <= probeBox.right + 1,
+          };
+        });
+        const result = {
+          width: Math.round(probeBox.width),
+          buttonCount: buttons.length,
+          rowCount: rowMetrics.length,
+          rows: rowMetrics,
+          maxCenterOffset: Math.max(0, ...rowMetrics.map((row) => row.centerOffset)),
+          allButtonsFit: rowMetrics.every((row) => row.fits),
+          scrollWidth: clone.scrollWidth,
+          clientWidth: clone.clientWidth,
+        };
+        probe.remove();
+        return result;
+      };
+      const compactAppearanceActions = await measureCenteredActionRows(appearanceActions, appearanceRoot);
       const themeActionMetrics = [...(appearanceActions?.querySelectorAll(".arachnid-button") ?? [])]
         .slice(0, 2)
         .map(buttonMetrics);
       const appearanceHeader = {
         labels: [...(liveAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
         accessibleLabels: [...(liveAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.getAttribute("aria-label")),
-        right: actionsBox ? Math.round(headerMain.getBoundingClientRect().right - actionsBox.right) : null,
         titleConnected: Boolean(liveAppearanceHeaderTitle?.isConnected),
         titleWasRebuilt: liveAppearanceHeaderTitle !== appearanceHeaderTitle,
         actionsConnected: Boolean(liveAppearanceActions?.isConnected),
-        titleCenter: titleBox ? Math.round(titleBox.top + titleBox.height / 2) : null,
-        actionsCenter: actionsBox ? Math.round(actionsBox.top + actionsBox.height / 2) : null,
-        sameRow: titleBox && actionsBox
-          ? Math.abs(titleBox.top + titleBox.height / 2 - (actionsBox.top + actionsBox.height / 2)) < 2
-          : false,
+        actionsFollowTitle: liveAppearanceActions?.parentElement === settingsColumn &&
+          liveAppearanceActions.previousElementSibling === pageTitle,
+        actionsInHeader: Boolean(liveAppearanceActions?.closest(".arachnid-settings-header")),
+        actionsBelowHeader: Boolean(actionsBox && actionsBox.top >= settingsHeader.getBoundingClientRect().bottom),
+        actionsCenterOffset: actionsBox
+          ? Math.round(Math.abs(actionsBox.left + actionsBox.width / 2 - (actionColumnBox.left + actionColumnBox.width / 2)))
+          : null,
         inPage: appearancePage.querySelectorAll(".arachnid-button").length,
         picker: Boolean(appearancePage.querySelector('[data-arachnid-appearance="picker"] .arachnid-collapse')),
+        compactActionLayout: compactAppearanceActions,
         actionMetrics: themeActionMetrics,
       };
       await check(
@@ -2756,14 +2799,21 @@ ${sidebarGroup("", [
       appearancePage.remove();
       pageTitle.remove();
       await check(
-        "«Внешний вид»: каталог тем, папка тем и QuickCSS напротив заголовка",
+        "«Внешний вид»: каталог тем, папка тем и QuickCSS под заголовком, по центру",
         ["Каталог,Папка,QuickCSS", "Catalog,Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
           ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.accessibleLabels.join()) &&
-          appearanceHeader.right >= 0 &&
-          appearanceHeader.right <= 10 &&
           appearanceHeader.titleConnected &&
           appearanceHeader.actionsConnected &&
-          appearanceHeader.sameRow &&
+          appearanceHeader.actionsFollowTitle &&
+          !appearanceHeader.actionsInHeader &&
+          appearanceHeader.actionsBelowHeader &&
+          appearanceHeader.actionsCenterOffset <= 1 &&
+          appearanceHeader.compactActionLayout.width === 248 &&
+          appearanceHeader.compactActionLayout.buttonCount === 3 &&
+          appearanceHeader.compactActionLayout.rowCount >= 2 &&
+          appearanceHeader.compactActionLayout.maxCenterOffset <= 1 &&
+          appearanceHeader.compactActionLayout.allButtonsFit &&
+          appearanceHeader.compactActionLayout.scrollWidth <= appearanceHeader.compactActionLayout.clientWidth &&
           appearanceHeader.inPage === 0 &&
           appearanceHeader.picker &&
           appearanceHeader.leftOnNavigate &&
@@ -2872,17 +2922,27 @@ ${sidebarGroup("", [
         qolRow && !/\b(null|undefined)\b/.test(panelText),
         panelText.slice(0, 400),
       );
-      // папка плагинов — напротив заголовка, автор клиента и QoL — _sssHpion007
+      // Кнопки плагинов — в начале содержимого под заголовком, автор клиента
+      // и QoL — _sssHpion007.
       const pluginsHeader = await waitFor(
         () => settingsPage.querySelector(".arachnid-settings-header-main > .arachnid-page-header"),
         3000,
         50,
       );
+      const pluginPanel = settingsPage.querySelector("[data-arachnid-panel]");
+      const pluginHeaderSource = pluginPanel?.querySelector(":scope > .arachnid-page-header");
+      const pluginActions = await waitFor(
+        () => pluginPanel?.querySelector(":scope > [data-arachnid-plugin-actions]"),
+        3000,
+        50,
+      );
       const headerTitle = pluginsHeader?.querySelector(".arachnid-title")?.getBoundingClientRect();
-      // кнопки заголовка: «Каталог», затем папка — у правого края
       const headerButtons = [...(pluginsHeader?.querySelectorAll(".arachnid-button") ?? [])];
-      const headerButton = headerButtons.at(-1)?.getBoundingClientRect();
-      const pluginButtonMetrics = headerButtons.map(buttonMetrics);
+      const pluginButtons = [...(pluginActions?.querySelectorAll(".arachnid-button") ?? [])];
+      const pluginButtonMetrics = pluginButtons.map(buttonMetrics);
+      const pluginActionsBox = pluginActions?.getBoundingClientRect();
+      const pluginPanelBox = pluginPanel?.getBoundingClientRect();
+      const compactPluginActions = await measureCenteredActionRows(pluginActions, pluginPanel);
       const settingsText = window.__arachnidI18n.text("settings");
       const pluginButtonsMatchTheme =
         pluginButtonMetrics.length === 2 &&
@@ -2896,35 +2956,51 @@ ${sidebarGroup("", [
         );
       // автор, версия и папка — в нижней строке плашки, отдельно от описания
       const qolFooter = qolRow?.querySelector(".arachnid-item-footer")?.textContent ?? "";
+      const pluginCard = pluginPanel?.querySelector(":scope > .arachnid-card");
       const pluginsLayout = {
-        header: Boolean(pluginsHeader && headerTitle && headerButton),
-        sameRow: headerTitle && headerButton ? Math.abs(headerTitle.top + headerTitle.height / 2 - (headerButton.top + headerButton.height / 2)) < 2 : null,
-        right: headerButton ? Math.round(pluginsHeader.getBoundingClientRect().right - headerButton.right) : null,
+        header: Boolean(pluginsHeader && headerTitle),
+        headerHasNoButtons: headerButtons.length === 0,
+        actionsFollowHeader: pluginActions?.parentElement === pluginPanel && pluginActions.previousElementSibling === pluginHeaderSource,
+        actionsBeforeContent: pluginActions?.nextElementSibling === pluginCard,
+        actionsInHeader: Boolean(pluginActions?.closest(".arachnid-settings-header")),
+        actionsCenterOffset: pluginActionsBox && pluginPanelBox
+          ? Math.round(Math.abs(pluginActionsBox.left + pluginActionsBox.width / 2 - (pluginPanelBox.left + pluginPanelBox.width / 2)))
+          : null,
         catalogButton:
-          headerButtons.length === 2 &&
-          headerButtons[0].textContent.includes("download") &&
-          headerButtons[0].lastElementChild.textContent === settingsText.pluginCatalogButton,
-        folderButton: headerButtons[1]?.lastElementChild.textContent === settingsText.pluginsFolderButton,
+          pluginButtons.length === 2 &&
+          pluginButtons[0].textContent.includes("download") &&
+          pluginButtons[0].lastElementChild.textContent === settingsText.pluginCatalogButton,
+        folderButton: pluginButtons[1]?.lastElementChild.textContent === settingsText.pluginsFolderButton,
         accessibleLabels:
-          headerButtons[0]?.getAttribute("aria-label") === settingsText.catalog &&
-          headerButtons[1]?.getAttribute("aria-label") === settingsText.openPlugins,
+          pluginButtons[0]?.getAttribute("aria-label") === settingsText.catalog &&
+          pluginButtons[1]?.getAttribute("aria-label") === settingsText.openPlugins,
         buttonMetrics: pluginButtonMetrics,
         themeButtonMetrics: themeActionMetrics,
         buttonsMatchTheme: pluginButtonsMatchTheme,
-        bottomButtons: settingsPage.querySelectorAll("[data-arachnid-panel] > .arachnid-buttons").length,
-        cardAuthor: settingsPage.querySelector("[data-arachnid-panel] .arachnid-card")?.textContent.includes("_sssHpion007"),
+        compactActionLayout: compactPluginActions,
+        actionRows: settingsPage.querySelectorAll("[data-arachnid-panel] > [data-arachnid-plugin-actions]").length,
+        cardAuthor: pluginCard?.textContent.includes("_sssHpion007"),
         qolAuthor: qolFooter.includes("_sssHpion007"),
       };
       await check(
-        "раздел «Плагины»: папка напротив заголовка, автор — _sssHpion007",
+        "раздел «Плагины»: каталог и папка под заголовком, по центру; автор — _sssHpion007",
         pluginsLayout.header &&
-          pluginsLayout.sameRow &&
-          pluginsLayout.right === 0 &&
+          pluginsLayout.headerHasNoButtons &&
+          pluginsLayout.actionsFollowHeader &&
+          pluginsLayout.actionsBeforeContent &&
+          !pluginsLayout.actionsInHeader &&
+          pluginsLayout.actionsCenterOffset <= 1 &&
           pluginsLayout.catalogButton &&
           pluginsLayout.folderButton &&
           pluginsLayout.accessibleLabels &&
           pluginsLayout.buttonsMatchTheme &&
-          pluginsLayout.bottomButtons === 0 &&
+          pluginsLayout.compactActionLayout.width === 248 &&
+          pluginsLayout.compactActionLayout.buttonCount === 2 &&
+          pluginsLayout.compactActionLayout.rowCount >= 1 &&
+          pluginsLayout.compactActionLayout.maxCenterOffset <= 1 &&
+          pluginsLayout.compactActionLayout.allButtonsFit &&
+          pluginsLayout.compactActionLayout.scrollWidth <= pluginsLayout.compactActionLayout.clientWidth &&
+          pluginsLayout.actionRows === 1 &&
           pluginsLayout.cardAuthor &&
           pluginsLayout.qolAuthor,
         pluginsLayout,
@@ -3885,8 +3961,8 @@ ${sidebarGroup("", [
 
         // У установленного плагина повторная установка должна быть подписана,
         // а не оставаться одним значком скачивания.
-        const pluginHeader = settingsPage.querySelector("[data-arachnid-panel] > .arachnid-page-header");
-        pluginHeader?.querySelector(".arachnid-button")?.click();
+        const pluginCatalogButton = settingsPage.querySelector("[data-arachnid-plugin-actions] > .arachnid-button");
+        pluginCatalogButton?.click();
         const installedTile = await waitFor(
           () =>
             [...document.querySelectorAll("[data-arachnid-catalog-plugin]")].find(

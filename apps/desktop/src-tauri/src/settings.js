@@ -127,9 +127,6 @@
 .arachnid-page, .arachnid-column { display: flex; flex-direction: column; gap: var(--gap-md, 12px); }
 .arachnid-page { gap: var(--gap-lg, 16px); padding-bottom: 80px; color: var(--md-sys-color-on-surface); }
 .arachnid-title { line-height: 1.75rem; font-size: 1.375rem; font-weight: 550; }
-/* заголовок страницы for-web с кнопками справа («Внешний вид») */
-[data-arachnid-title-row] { display: flex !important; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-[data-arachnid-title-row] > .arachnid-buttons { line-height: normal; }
 .arachnid-page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .arachnid-subtitle { line-height: 1.25rem; font-size: 0.875rem; letter-spacing: 0.00625rem; font-weight: 550; }
 .arachnid-label { line-height: 1rem; font-size: 0.75rem; letter-spacing: 0.03125rem; font-weight: 500; color: var(--md-sys-color-on-surface-variant); }
@@ -245,6 +242,7 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-collapse-list mdui-radio { pointer-events: none; }
 .arachnid-radio { width: 20px; height: 20px; margin: 10px; accent-color: currentColor; pointer-events: none; }
 .arachnid-buttons { display: flex; flex-wrap: wrap; gap: var(--gap-sm, 8px); }
+.arachnid-page-actions { box-sizing: border-box; width: 100%; justify-content: center; }
 .arachnid-button {
   height: 40px; padding: 0 24px; border: none; flex-shrink: 0;
   display: inline-flex; align-items: center; gap: 8px;
@@ -1225,12 +1223,12 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     setChildren(
       page.panel,
-      // заголовок, напротив него — папка плагинов
+      h("div", { class: "arachnid-page-header" }, h("span", { class: "arachnid-title" }, text.plugins)),
       h(
         "div",
-        { class: "arachnid-page-header" },
-        h("span", { class: "arachnid-title" }, text.plugins),
-        h("div", { class: "arachnid-buttons" }, catalogButton, folderButton),
+        { class: "arachnid-buttons arachnid-page-actions", dataset: { arachnidPluginActions: "" } },
+        catalogButton,
+        folderButton,
       ),
       h(
         "div",
@@ -1854,51 +1852,34 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   /** Обработанная страница: { root, picker, colours, block, title, label, actions } */
   let appearance = null;
 
-  /** Текст заголовка страницы for-web (без своих кнопок) */
-  const titleText = (title, actions) =>
-    [...title.childNodes]
-      .filter((node) => node !== actions)
-      .map((node) => node.textContent)
-      .join("")
-      .trim();
+  /** Текст заголовка страницы for-web (Breadcrumbs в первой строке колонки). */
+  const titleText = (title) => title.textContent.trim();
 
   /**
-   * Кнопки «Каталог», «Папка» и «QuickCSS» — справа напротив заголовка
-   * «Внешний вид», как короткие подписи в разделе «Плагины»; полные подписи
-   * остаются в title и aria-label. Заголовок — первый элемент колонки (Text с
-   * Breadcrumbs): он один на все страницы настроек, поэтому
-   * кнопки стоят в нём, только пока открыт «Внешний вид» и заголовок тот
-   * же — for-web меняет его сразу при переходе, а страница уходит после
-   * анимации.
+   * Кнопки «Каталог», «Папка» и «QuickCSS» стоят под заголовком, в начале
+   * содержимого «Внешнего вида». Заголовок общий для всех страниц настроек:
+   * for-web меняет его сразу при переходе, а старую страницу убирает после
+   * анимации, поэтому скрываем строку действий, пока заголовок не совпадает.
    */
   function syncAppearanceActions() {
     const current = appearance;
     if (!current?.title) return;
     const overlay = current.title.closest(".settings_overlay");
-    const settingsHeader = overlay && settingsHeaderRecords.get(overlay);
     const ownPageOpen =
       page?.panel?.isConnected && page.sidebar.closest(".settings_overlay") === overlay;
     const shown =
       !ownPageOpen &&
       current.root.isConnected &&
       current.title.isConnected &&
-      titleText(current.title, current.actions) === current.label;
+      titleText(current.title) === current.label;
     if (!shown) return hideAppearanceActions(current);
-    if (current.title.getAttribute("data-arachnid-title-row") !== "") {
-      current.title.setAttribute("data-arachnid-title-row", "");
-    }
-    if (settingsHeader?.header.isConnected && settingsHeaderEnabled(overlay)) {
-      if (current.actions.parentElement !== settingsHeader.tools) settingsHeader.tools.replaceChildren(current.actions);
-      if (settingsHeader.tools.parentElement !== settingsHeader.main) settingsHeader.main.append(settingsHeader.tools);
-    } else if (current.actions.parentElement !== current.title) {
-      current.title.append(current.actions);
+    if (current.actions.parentElement !== current.title.parentElement || current.actions.previousElementSibling !== current.title) {
+      current.title.after(current.actions);
     }
   }
 
   function hideAppearanceActions(current) {
-    if (!current.title) return;
     current.actions.remove();
-    current.title.removeAttribute("data-arachnid-title-row");
   }
 
   /** Найти «Внешний вид» в колонке страницы настроек */
@@ -1957,9 +1938,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     if (colours && coloursTitle === "Colours") colours.after(block);
     else welcome.after(block);
 
-    const actions = h("div", { class: "arachnid-buttons", dataset: { arachnidAppearance: "actions" } }, appearanceButtons());
-    // заголовок страницы — span перед блоком страницы; если его нет
-    // (разметка for-web изменилась), кнопки остаются над выбором темы
+    const actions = h(
+      "div",
+      { class: "arachnid-buttons arachnid-page-actions", dataset: { arachnidAppearance: "actions" } },
+      appearanceButtons(),
+    );
+    // Заголовок страницы — span перед блоком страницы; строка действий
+    // ставится сразу под ним. Если заголовка нет (разметка for-web изменилась),
+    // она остаётся в начале содержимого, перед выбором темы.
     const title = column.firstElementChild;
     const titled = title?.localName === "span" && !title.contains(root);
     if (!titled) picker.before(actions);
@@ -1970,7 +1956,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       colours: coloursTitle === "Colours" ? colours : null,
       block,
       title: titled ? title : null,
-      label: titled ? titleText(title, actions) : "",
+      label: titled ? titleText(title) : "",
       actions,
     };
     syncAppearanceActions();
@@ -3028,10 +3014,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const header = h("div", { class: "arachnid-settings-header", dataset: { arachnidSettingsHeader: "" } });
     const account = h("div", { class: "arachnid-settings-header-account" });
     const main = h("div", { class: "arachnid-settings-header-main" });
-    const tools = h("div", { class: "arachnid-settings-header-tools" });
     const close = h("div", { class: "arachnid-settings-header-close" });
     header.append(account, main, close);
-    const record = { overlay, header, account, main, tools, close, mirrors: {}, fallbackTitle: null };
+    const record = { overlay, header, account, main, close, mirrors: {}, fallbackTitle: null };
     overlay.insertBefore(header, overlay.firstChild);
     settingsHeaderRecords.set(overlay, record);
     activeSettingsHeaderRecords.add(record);
@@ -3253,9 +3238,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       record.fallbackTitle.textContent = accountSectionTitle(accountSource);
     }
     const activeTitle = titleClone ?? (accountSelected ? record.fallbackTitle : null);
-    const children = activeTitle ? [activeTitle] : [];
-    if (record.tools.childNodes.length) children.push(record.tools);
-    setHeaderChildren(record.main, children);
+    setHeaderChildren(record.main, activeTitle ? [activeTitle] : []);
   }
 
   let settingsPageObserver = null;

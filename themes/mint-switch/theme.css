@@ -28,6 +28,13 @@
   overflow-wrap: anywhere;
 }
 
+.settings_overlay .arachnid-page-actions {
+  box-sizing: border-box;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 @keyframes arachnid-mint-settings-page-forward {
   from { opacity: 0; translate: 28px 0; }
   to { opacity: 1; translate: 0 0; }
@@ -1058,21 +1065,6 @@ mdui-checkbox:focus-visible::part(control) {
     text-overflow: ellipsis;
   }
 
-  .arachnid-settings-header-tools {
-    box-sizing: border-box;
-    min-width: 0;
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    margin-inline-start: auto;
-  }
-
-  .arachnid-settings-header-tools > .arachnid-buttons {
-    flex-wrap: nowrap;
-    justify-content: flex-end;
-    margin-inline-start: auto;
-  }
-
   .arachnid-settings-header-main > .arachnid-page-header {
     box-sizing: border-box;
     width: 100%;
@@ -1092,11 +1084,6 @@ mdui-checkbox:focus-visible::part(control) {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-  }
-
-  .arachnid-settings-header-main > .arachnid-page-header > .arachnid-buttons {
-    flex-wrap: nowrap;
-    margin-inline-start: auto;
   }
 
   /* Keep the source controls in the application-owned DOM; visible mirrors in
@@ -1423,11 +1410,6 @@ mdui-checkbox:focus-visible::part(control) {
     background: var(--md-sys-color-surface-container-highest);
   }
 
-  .settings_overlay .arachnid-page-header > .arachnid-buttons {
-    flex-wrap: nowrap;
-    margin-inline-start: auto;
-  }
-
   .settings_overlay > .settings_sidebar + div > div:has(> .close) > .close {
     position: absolute !important;
     inset-block-start: 16px;
@@ -1474,10 +1456,7 @@ mdui-checkbox:focus-visible::part(control) {
 }
 
 @media (max-width: 840px) {
-  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button,
-  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button,
-  .settings_overlay .arachnid-page-header > .arachnid-button,
-  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button {
+  .settings_overlay .arachnid-page-header > .arachnid-button {
     box-sizing: border-box;
     width: 40px;
     min-width: 40px;
@@ -1485,19 +1464,13 @@ mdui-checkbox:focus-visible::part(control) {
     justify-content: center;
   }
 
-  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
-  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
-  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label,
-  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button > .arachnid-button-label {
+  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label {
     display: none;
   }
 }
 
 @media (min-width: 841px) and (max-width: 1100px) {
-  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button,
-  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button,
-  .settings_overlay .arachnid-page-header > .arachnid-button,
-  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button {
+  .settings_overlay .arachnid-page-header > .arachnid-button {
     box-sizing: border-box;
     width: 40px;
     min-width: 40px;
@@ -1505,10 +1478,7 @@ mdui-checkbox:focus-visible::part(control) {
     justify-content: center;
   }
 
-  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
-  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
-  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label,
-  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button > .arachnid-button-label {
+  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label {
     display: none;
   }
 }
