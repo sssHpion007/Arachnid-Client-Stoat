@@ -132,8 +132,11 @@
   box-sizing: border-box; width: 100%; min-width: 0;
   display: flex !important; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
 }
-[data-arachnid-title-row] > :first-child { flex: 1 1 auto; min-width: 0; }
-[data-arachnid-title-row] > .arachnid-buttons { flex: 0 0 auto; margin-inline-start: auto; line-height: normal; }
+[data-arachnid-title-row] > :first-child { flex: 1 1 0; min-width: 0; }
+[data-arachnid-title-row] > .arachnid-buttons {
+  flex: 0 0 auto; margin-inline-start: auto; line-height: normal;
+}
+[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button { padding-inline: 16px; }
 .arachnid-page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .arachnid-subtitle { line-height: 1.25rem; font-size: 0.875rem; letter-spacing: 0.00625rem; font-weight: 550; }
 .arachnid-label { line-height: 1rem; font-size: 0.75rem; letter-spacing: 0.03125rem; font-weight: 500; color: var(--md-sys-color-on-surface-variant); }
