@@ -1804,13 +1804,13 @@ ${sidebarGroup("", [
         { measured: true },
       );
 
-      // Exercise the compact media query in a narrow same-origin WebView. The
-      // close rail should overlay only the top strip, not reserve width beside
-      // the settings scroller for the full height of the sheet.
+      // Measure the full mobile panel at the reported 272x1038 viewport. The
+      // baseline deliberately leaves ActionRail in flow; the theme must remove
+      // that 56px strip so the scroller reaches the panel edge.
       const compactFrame = document.createElement("iframe");
       compactFrame.setAttribute("aria-hidden", "true");
       compactFrame.tabIndex = -1;
-      compactFrame.style.cssText = "position:fixed;left:-10000px;top:0;width:320px;height:480px;border:0;";
+      compactFrame.style.cssText = "position:fixed;left:-10000px;top:0;width:272px;height:1038px;border:0;";
       document.body.append(compactFrame);
       const compactDocument = await waitFor(() => {
         const current = compactFrame.contentDocument;
@@ -1820,29 +1820,28 @@ ${sidebarGroup("", [
       compactDocument.body.style.cssText = "width:100%;height:100%;margin:0;";
       const compactThemeStyle = compactDocument.createElement("style");
       compactThemeStyle.textContent = installedThemeCss;
-      compactDocument.head.append(compactThemeStyle);
       const compactOverlay = compactDocument.createElement("div");
       compactOverlay.className = "settings_overlay";
       compactOverlay.style.cssText = "box-sizing:border-box;position:relative;display:flex;width:100%;height:100%;overflow:hidden;";
       const compactSidebar = compactDocument.createElement("div");
       compactSidebar.className = "settings_sidebar";
-      compactSidebar.style.cssText = "box-sizing:border-box;flex:0 0 64px;width:64px;";
+      compactSidebar.style.cssText = "box-sizing:border-box;position:absolute;inset:0 auto 0 0;display:flex;flex:1 0 218px;width:100%;padding-inline-start:12px;";
       const compactContent = compactDocument.createElement("div");
-      compactContent.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;min-width:0;height:100%;";
+      compactContent.style.cssText = "box-sizing:border-box;position:relative;display:flex;flex:1 1 800px;min-width:0;height:100%;overflow:hidden;";
       const compactScroller = compactDocument.createElement("div");
       compactScroller.className = "settings_cont";
-      compactScroller.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;min-width:0;height:100%;overflow:auto;";
+      compactScroller.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;width:100%;max-width:740px;min-width:0;height:100%;padding:12px;overflow:auto;";
       const compactColumn = compactDocument.createElement("div");
       compactColumn.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;";
       const compactTitle = compactDocument.createElement("div");
       compactTitle.className = "title";
       const compactBody = compactDocument.createElement("div");
-      compactBody.style.cssText = "height:900px;flex:0 0 auto;";
+      compactBody.style.cssText = "height:1600px;flex:0 0 auto;";
       compactColumn.append(compactTitle, compactBody);
       compactScroller.append(compactColumn);
       const compactRail = compactDocument.createElement("div");
       compactRail.className = "e2e-action-rail";
-      compactRail.style.cssText = "box-sizing:border-box;position:relative;display:flex;flex:0 0 56px;width:56px;height:100%;";
+      compactRail.style.cssText = "box-sizing:border-box;position:sticky;top:0;display:flex;flex:0 0 56px;min-width:56px;width:56px;height:100%;padding:80px 8px 16px;";
       const compactClose = compactDocument.createElement("div");
       compactClose.className = "close";
       const compactCloseButton = compactDocument.createElement("button");
@@ -1853,8 +1852,17 @@ ${sidebarGroup("", [
       compactContent.append(compactScroller, compactRail);
       compactOverlay.append(compactSidebar, compactContent);
       compactDocument.body.append(compactOverlay);
+
+      const compactBaselineScrollerRect = compactScroller.getBoundingClientRect();
+      const compactBaselineContentRect = compactContent.getBoundingClientRect();
+      const compactBaselinePanelRect = compactOverlay.getBoundingClientRect();
+      const compactBaselineGap = Math.round(compactBaselineContentRect.right - compactBaselineScrollerRect.right);
+      compactDocument.head.append(compactThemeStyle);
+      await frame();
+      await frame();
       const compactScrollerRect = compactScroller.getBoundingClientRect();
       const compactContentRect = compactContent.getBoundingClientRect();
+      const compactPanelRect = compactOverlay.getBoundingClientRect();
       const compactRailRect = compactRail.getBoundingClientRect();
       const compactCloseRect = compactCloseButton.getBoundingClientRect();
       const compactCloseHit = compactDocument.elementFromPoint(
@@ -1862,12 +1870,18 @@ ${sidebarGroup("", [
         compactCloseRect.top + compactCloseRect.height / 2,
       );
       const compactMetrics = {
-        viewportWidth: compactFrame.contentWindow.innerWidth,
+        viewportSize: [compactFrame.contentWindow.innerWidth, compactFrame.contentWindow.innerHeight],
         compactMediaActive: compactFrame.contentWindow.matchMedia("(max-width: 840px)").matches,
+        panelSize: [Math.round(compactPanelRect.width), Math.round(compactPanelRect.height)],
+        baselinePanelSize: [Math.round(compactBaselinePanelRect.width), Math.round(compactBaselinePanelRect.height)],
         scrollerWidth: Math.round(compactScrollerRect.width),
         scrollerRight: Math.round(compactScrollerRect.right),
         contentRight: Math.round(compactContentRect.right),
-        scrollerEndsAtContentEdge: Math.abs(compactScrollerRect.right - compactContentRect.right) <= 1,
+        panelRight: Math.round(compactPanelRect.right),
+        emptyStripBefore: compactBaselineGap,
+        emptyStripAfter: Math.round(compactContentRect.right - compactScrollerRect.right),
+        stripReduction: compactBaselineGap - Math.round(compactContentRect.right - compactScrollerRect.right),
+        scrollerEndsAtPanelEdge: Math.abs(compactScrollerRect.right - compactPanelRect.right) <= 1,
         railPosition: compactFrame.contentWindow.getComputedStyle(compactRail).position,
         railSize: [Math.round(compactRailRect.width), Math.round(compactRailRect.height)],
         scrollerPaddingEnd: compactFrame.contentWindow.getComputedStyle(compactScroller).paddingInlineEnd,
@@ -1876,10 +1890,18 @@ ${sidebarGroup("", [
       };
       compactFrame.remove();
       await check(
-        "mint-switch: в компактных настройках нет пустого рельса после скроллера",
-        compactMetrics.compactMediaActive &&
-          compactMetrics.scrollerEndsAtContentEdge &&
+        "mint-switch: при 272×1038 окно заканчивается у скроллбара, без правого рельса",
+        compactMetrics.viewportSize[0] === 272 &&
+          compactMetrics.viewportSize[1] === 1038 &&
+          compactMetrics.compactMediaActive &&
+          compactMetrics.panelSize[0] === 272 &&
+          compactMetrics.panelSize[1] === 1038 &&
+          compactMetrics.emptyStripBefore >= 55 &&
+          compactMetrics.stripReduction >= 54 &&
+          compactMetrics.emptyStripAfter <= 1 &&
+          compactMetrics.scrollerEndsAtPanelEdge &&
           compactMetrics.railPosition === "absolute" &&
+          compactMetrics.railSize[0] === 56 &&
           compactMetrics.railSize[1] === 72 &&
           compactMetrics.scrollerPaddingEnd === "8px" &&
           compactMetrics.titlePaddingEnd === "56px" &&
@@ -1915,9 +1937,8 @@ ${sidebarGroup("", [
       const headerClose = await waitFor(() => settingsHeader?.querySelector(".arachnid-settings-header-close .close > button"), 3000, 50);
 
       // Measure the actual .settings_overlay box in the desktop WebView, not
-      // just its scroller. The old 1060px cap left the modal itself too wide;
-      // the 56px ActionRail is now overlaid when its close button is mirrored
-      // into the header, so it no longer leaves a blank strip beside the pane.
+      // just its scroller. Removing the empty 56px ActionRail allowance narrows
+      // the surface, and its right edge must now coincide with the scroller.
       const settingsWindowBox = settingsPage.getBoundingClientRect();
       const settingsContentBox = headerContent.getBoundingClientRect();
       const settingsScrollerBox = headerScrollPane.getBoundingClientRect();
@@ -1929,6 +1950,7 @@ ${sidebarGroup("", [
         expectedWidth: Math.round(Math.min(900, settingsWindowViewportWidth - 48)),
         previousWidth: Math.round(Math.min(1060, settingsWindowViewportWidth - 48)),
         scrollerToContentGap: Math.round(settingsContentBox.right - settingsScrollerBox.right),
+        scrollerToWindowGap: Math.round(settingsWindowBox.right - settingsScrollerBox.right),
         actionRailPosition: getComputedStyle(headerActionRail).position,
         actionRailWidth: Math.round(headerActionRail.getBoundingClientRect().width),
         closeIsMirrored: headerClose.closest(".close")?.dataset.arachnidHeaderMirror === "close",
@@ -1940,6 +1962,7 @@ ${sidebarGroup("", [
           settingsWindowMetrics.actualWidth === settingsWindowMetrics.expectedWidth &&
           settingsWindowMetrics.actualWidth < settingsWindowMetrics.previousWidth &&
           Math.abs(settingsWindowMetrics.scrollerToContentGap) <= 1 &&
+          Math.abs(settingsWindowMetrics.scrollerToWindowGap) <= 1 &&
           settingsWindowMetrics.actionRailPosition === "absolute" &&
           settingsWindowMetrics.actionRailWidth === 56 &&
           settingsWindowMetrics.closeIsMirrored,

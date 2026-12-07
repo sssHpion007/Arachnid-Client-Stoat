@@ -960,7 +960,7 @@ mdui-checkbox:focus-visible::part(control) {
     z-index: 1;
     animation: arachnid-mint-settings-window-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
     box-sizing: border-box;
-    /* This is the settings surface itself, not merely a narrower scroll pane. */
+    /* Keep the surface compact; ActionRail overlays the pane instead of reserving a blank strip. */
     width: min(900px, calc(100vw - 48px)) !important;
     max-width: calc(100vw - 48px) !important;
     height: min(820px, calc(100dvh - 48px)) !important;
