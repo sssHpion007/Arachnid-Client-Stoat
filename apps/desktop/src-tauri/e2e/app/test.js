@@ -2679,19 +2679,25 @@ ${sidebarGroup("", [
       document.body.append(settingsThemeProbe);
       await frame();
       const probeControl = describedCheckbox.control ?? describedCheckbox.checkbox.shadowRoot?.querySelector('[part~="control"]');
+      const probeTitle = describedCheckbox.control
+        ? describedCheckbox.checkbox
+        : describedCheckbox.checkbox.shadowRoot?.querySelector('[part~="label"]');
       const probeStyle = getComputedStyle(probePane);
       const hintStyle = getComputedStyle(probeHint);
       const settingRowStyle = getComputedStyle(probeSettingRow);
       const plainRowStyle = getComputedStyle(probePlainRow);
       const settingRowRect = probeSettingRow.getBoundingClientRect();
       const checkboxRect = probeControl?.getBoundingClientRect();
+      const titleRect = probeTitle?.getBoundingClientRect();
       const settingsThemeLayout = {
         seamTopLeft: probeStyle.borderTopLeftRadius,
         seamBottomLeft: probeStyle.borderBottomLeftRadius,
         hintPaddingEnd: hintStyle.paddingInlineEnd,
         settingCardRadius: settingRowStyle.borderTopLeftRadius,
         settingCardPadding: settingRowStyle.padding,
+        settingCardMinHeight: settingRowStyle.minHeight,
         settingCardBackground: settingRowStyle.backgroundColor,
+        titleTopOffset: titleRect ? roundMetric(titleRect.top - settingRowRect.top) : null,
         checkboxPosition: probeControl ? getComputedStyle(probeControl).position : null,
         checkboxCenterDelta: checkboxRect
           ? roundMetric(
@@ -2708,13 +2714,16 @@ ${sidebarGroup("", [
       motionProbe.cancel();
       settingsThemeProbe.remove();
       await check(
-        "mint-switch: описание настроек — в карточке, переключатель центрирован по карточке",
+        "mint-switch: текст карточки начинается сверху, переключатель остаётся по центру",
         settingsThemeLayout.seamTopLeft === "0px" &&
           settingsThemeLayout.seamBottomLeft === "0px" &&
           settingsThemeLayout.hintPaddingEnd === "56px" &&
           settingsThemeLayout.settingCardRadius === "14px" &&
           settingsThemeLayout.settingCardPadding === "13px" &&
+          settingsThemeLayout.settingCardMinHeight === "86px" &&
           settingsThemeLayout.settingCardBackground !== "rgba(0, 0, 0, 0)" &&
+          settingsThemeLayout.titleTopOffset >= 12 &&
+          settingsThemeLayout.titleTopOffset <= 14 &&
           settingsThemeLayout.checkboxPosition === "absolute" &&
           settingsThemeLayout.checkboxCenterDelta <= 1 &&
           settingsThemeLayout.plainRowPadding === "0px" &&
@@ -3273,30 +3282,40 @@ ${sidebarGroup("", [
         const mduiCheckbox = row.querySelector(":scope > mdui-checkbox");
         const control =
           nativeCheckbox ?? mduiCheckbox?.shadowRoot?.querySelector('[part~="control"]') ?? null;
+        const title =
+          nativeCheckbox?.closest(".arachnid-checkbox-row") ??
+          mduiCheckbox?.shadowRoot?.querySelector('[part~="label"]') ??
+          null;
         const card = row.getBoundingClientRect();
         const toggle = control?.getBoundingClientRect();
+        const titleBox = title?.getBoundingClientRect();
         const style = getComputedStyle(row);
         return {
           radius: style.borderTopLeftRadius,
           padding: style.padding,
+          minHeight: style.minHeight,
           background: style.backgroundColor,
           containerToken: style.getPropertyValue("--md-sys-color-secondary-container").trim(),
           checkboxKind: nativeCheckbox ? "native" : mduiCheckbox ? "mdui" : null,
           position: control ? getComputedStyle(control).position : null,
+          titleTopOffset: titleBox ? roundMetric(titleBox.top - card.top) : null,
           centerDelta: toggle
             ? roundMetric(Math.abs(toggle.top + toggle.height / 2 - (card.top + card.height / 2)))
             : null,
         };
       });
       await check(
-        "«Quality of Life»: настройки с описанием — карточки, переключатели по вертикальному центру",
+        "«Quality of Life»: текст вверху каждой карточки, переключатель по центру всего пункта",
         qolCardMetrics.length === 10 &&
           qolCardMetrics.every(
             (metric) =>
               metric.radius === "14px" &&
               metric.padding === "13px" &&
+              metric.minHeight === "86px" &&
               metric.background !== "rgba(0, 0, 0, 0)" &&
               metric.position === "absolute" &&
+              metric.titleTopOffset >= 12 &&
+              metric.titleTopOffset <= 14 &&
               metric.centerDelta <= 1,
           ),
         { cardCount: qolCardMetrics.length, rows: qolCardMetrics },

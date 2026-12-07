@@ -614,6 +614,7 @@ mdui-checkbox:focus-visible::part(control) {
   box-sizing: border-box;
   position: relative;
   min-width: 0;
+  min-height: 86px;
   padding: 13px !important;
   gap: 4px !important;
   border-radius: 14px !important;
@@ -631,6 +632,7 @@ mdui-checkbox:focus-visible::part(control) {
   align-items: flex-start !important;
   justify-content: flex-start !important;
   gap: 0 !important;
+  line-height: 1.35;
 }
 
 .settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row > .arachnid-checkbox,
@@ -661,7 +663,9 @@ mdui-checkbox:focus-visible::part(control) {
   flex: 1 1 0;
   min-width: 0;
   width: auto;
+  padding-block: 0 !important;
   color: var(--md-sys-color-on-secondary-container);
+  line-height: 1.35;
 }
 
 .settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(control),
