@@ -1234,6 +1234,10 @@
         5000,
         50,
       );
+      // The picker MutationObserver installs its capture handler in the next
+      // animation frame; wait for enhancement before the first category click.
+      const pickerEnhanced = await waitFor(() => picker.input.dataset.arachnidGifs !== undefined, 3000, 25);
+      if (!pickerEnhanced) throw new Error("GIF picker was not enhanced before category click");
       await check(
         "плагин использует штатную категорию Stoat «Favourites», не добавляя вторую плитку",
         nativeCategory && !picker.grid.querySelector(".arachnid-gifs-category"),
