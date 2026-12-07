@@ -2028,9 +2028,10 @@ ${sidebarGroup("", [
         headerScrollPane.scrollTop = 0;
       }
 
-      // VoiceInputOptions renders several CategoryButton.Select components as
-      // siblings in one CategoryButton.Group. Exercise that exact nesting and
-      // make sure opening a lower selector does not compress an earlier trigger.
+      // VoiceInputOptions renders three CategoryButton.Select siblings inside
+      // a CategoryButton.Group with overflow:hidden. Opening a long selector
+      // calls scrollIntoView before .open is set; verify audio output cannot
+      // scroll or clip the microphone selector above it.
       const voiceGroup = document.createElement("div");
       voiceGroup.style.cssText = "display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;overflow:hidden;border-radius:24px;";
       const voiceSelects = [];
@@ -2051,6 +2052,7 @@ ${sidebarGroup("", [
         summary.append(trigger);
         const optionsPane = document.createElement("div");
         optionsPane.style.cssText = "display:flex;flex-direction:column;gap:6px;height:0;overflow-y:auto;overflow-x:hidden;";
+        const selectedIndex = label === "Select audio output" ? 0 : 5;
         let selectedOption;
         for (let index = 0; index < 8; index++) {
           const option = document.createElement("a");
@@ -2062,7 +2064,7 @@ ${sidebarGroup("", [
           const radioAction = document.createElement("div");
           radioAction.style.cssText = "width:24px;height:24px;flex:0 0 24px;";
           const radio = document.createElement("mdui-radio");
-          if (index === 5) {
+          if (index === selectedIndex) {
             selectedOption = option;
             radio.setAttribute("checked", "");
             option.setAttribute("aria-checked", "true");
@@ -2087,6 +2089,7 @@ ${sidebarGroup("", [
         const style = getComputedStyle(trigger);
         return {
           label,
+          top: rect.top,
           width: rect.width,
           height: rect.height,
           flex: style.flex,
@@ -2096,12 +2099,16 @@ ${sidebarGroup("", [
       });
       const voiceScrollMetrics = () => {
         const metrics = (node) => ({
+          top: node.getBoundingClientRect().top,
+          height: node.getBoundingClientRect().height,
           width: node.getBoundingClientRect().width,
           clientWidth: node.clientWidth,
           offsetWidth: node.offsetWidth,
           scrollWidth: node.scrollWidth,
           clientHeight: node.clientHeight,
           scrollHeight: node.scrollHeight,
+          scrollTop: node.scrollTop,
+          scrollLeft: node.scrollLeft,
         });
         return {
           settingsPane: {
@@ -2110,6 +2117,11 @@ ${sidebarGroup("", [
           },
           contentPane: metrics(headerContent),
           settingsColumn: metrics(settingsColumn),
+          voiceGroup: {
+            ...metrics(voiceGroup),
+            overflowX: getComputedStyle(voiceGroup).overflowX,
+            overflowY: getComputedStyle(voiceGroup).overflowY,
+          },
           document: {
             clientWidth: document.documentElement.clientWidth,
             scrollWidth: document.documentElement.scrollWidth,
@@ -2120,6 +2132,64 @@ ${sidebarGroup("", [
       await frame();
       const voiceBaseline = voiceTriggerMetrics();
       const voiceScrollBaseline = voiceScrollMetrics();
+
+      const microphoneBeforeOutput = voiceSelects[0].trigger.getBoundingClientRect();
+      const groupBeforeOutput = voiceGroup.getBoundingClientRect();
+      const scrollBeforeOutput = voiceScrollMetrics();
+      const audioOutput = voiceSelects[1];
+      audioOutput.trigger.click();
+      await frame();
+      await frame();
+      await sleep(220);
+      const outputOpened = audioOutput.dropdown.classList.contains("open");
+      audioOutput.trigger.click();
+      await sleep(220);
+      await frame();
+      const microphoneAfterOutput = voiceSelects[0].trigger.getBoundingClientRect();
+      const groupAfterOutput = voiceGroup.getBoundingClientRect();
+      const scrollAfterOutput = voiceScrollMetrics();
+      const outputToggleState = {
+        outputOpened,
+        outputClosed: !audioOutput.dropdown.classList.contains("open"),
+        micTopBefore: microphoneBeforeOutput.top,
+        micTopAfter: microphoneAfterOutput.top,
+        micHeightBefore: microphoneBeforeOutput.height,
+        micHeightAfter: microphoneAfterOutput.height,
+        micInsideGroup:
+          microphoneAfterOutput.top >= groupAfterOutput.top - 1 &&
+          microphoneAfterOutput.bottom <= groupAfterOutput.bottom + 1,
+        groupTopBefore: groupBeforeOutput.top,
+        groupTopAfter: groupAfterOutput.top,
+        groupHeightBefore: groupBeforeOutput.height,
+        groupHeightAfter: groupAfterOutput.height,
+        groupScrollBefore: scrollBeforeOutput.voiceGroup.scrollTop,
+        groupScrollAfter: scrollAfterOutput.voiceGroup.scrollTop,
+        groupOverflow: [scrollAfterOutput.voiceGroup.overflowX, scrollAfterOutput.voiceGroup.overflowY],
+        settingsScrollBefore: scrollBeforeOutput.settingsPane.scrollTop,
+        settingsScrollAfter: scrollAfterOutput.settingsPane.scrollTop,
+        contentScrollBefore: scrollBeforeOutput.contentPane.scrollTop,
+        contentScrollAfter: scrollAfterOutput.contentPane.scrollTop,
+        windowScrollBefore: scrollBeforeOutput.document.scrollY,
+        windowScrollAfter: scrollAfterOutput.document.scrollY,
+      };
+      await check(
+        "mint-switch: открытие и закрытие аудиовыхода не обрезает шторку аудиовхода",
+        outputToggleState.outputOpened &&
+          outputToggleState.outputClosed &&
+          Math.abs(outputToggleState.micTopAfter - outputToggleState.micTopBefore) <= 1 &&
+          Math.abs(outputToggleState.micHeightAfter - outputToggleState.micHeightBefore) <= 1 &&
+          outputToggleState.micInsideGroup &&
+          Math.abs(outputToggleState.groupTopAfter - outputToggleState.groupTopBefore) <= 1 &&
+          Math.abs(outputToggleState.groupHeightAfter - outputToggleState.groupHeightBefore) <= 1 &&
+          outputToggleState.groupScrollAfter === outputToggleState.groupScrollBefore &&
+          outputToggleState.groupOverflow.every((value) => value === "visible") &&
+          outputToggleState.settingsScrollAfter === outputToggleState.settingsScrollBefore &&
+          outputToggleState.contentScrollAfter === outputToggleState.contentScrollBefore &&
+          outputToggleState.windowScrollAfter === outputToggleState.windowScrollBefore,
+        outputToggleState,
+        { measured: true },
+      );
+
       for (const [index, voiceSelect] of voiceSelects.entries()) {
         voiceSelect.trigger.click();
         await frame();

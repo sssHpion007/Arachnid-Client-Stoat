@@ -701,15 +701,18 @@ mdui-checkbox:focus-visible::part(control) {
   background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
 }
 
-/* for-web CategoryButton.Select: language, date/time, and other category menus. */
+/* for-web CategoryButton.Select groups (for example audio/video devices). The
+   native Group is overflow:hidden, but Select calls scrollIntoView on its
+   selected option before adding .open. Keep the group visible from that first
+   click too: otherwise a long audio-output list can scroll and clip the mic row. */
 .settings_cont div:has(> div > summary + div) {
   border-radius: 14px !important;
+  overflow: visible !important;
 }
 
 .settings_cont div:has(> div.open > summary + div) {
   position: relative !important;
   z-index: 10001;
-  overflow: visible !important;
 }
 
 .settings_cont div.open:has(> summary + div) {
