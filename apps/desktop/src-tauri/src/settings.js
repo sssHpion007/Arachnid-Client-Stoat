@@ -127,6 +127,9 @@
 .arachnid-page, .arachnid-column { display: flex; flex-direction: column; gap: var(--gap-md, 12px); }
 .arachnid-page { gap: var(--gap-lg, 16px); padding-bottom: 80px; color: var(--md-sys-color-on-surface); }
 .arachnid-title { line-height: 1.75rem; font-size: 1.375rem; font-weight: 550; }
+/* Штатный клиент держит действия напротив заголовка; тема может вынести их ниже. */
+[data-arachnid-title-row] { display: flex !important; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+[data-arachnid-title-row] > .arachnid-buttons { line-height: normal; }
 .arachnid-page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .arachnid-subtitle { line-height: 1.25rem; font-size: 0.875rem; letter-spacing: 0.00625rem; font-weight: 550; }
 .arachnid-label { line-height: 1rem; font-size: 0.75rem; letter-spacing: 0.03125rem; font-weight: 500; color: var(--md-sys-color-on-surface-variant); }
@@ -1018,6 +1021,33 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return Boolean(overlay && getComputedStyle(overlay).getPropertyValue(SETTINGS_PAGE_MOTION_MARKER).trim() === "enabled");
   }
 
+  const SETTINGS_ACTION_LAYOUT_MARKER = "--arachnid-mint-settings-action-layout";
+
+  function usesThemeSettingsActionLayout(element) {
+    const overlay = element?.closest(".settings_overlay");
+    return Boolean(
+      overlay &&
+        getComputedStyle(overlay).getPropertyValue(SETTINGS_ACTION_LAYOUT_MARKER).trim() === "below",
+    );
+  }
+
+  function syncPluginActions(panel = page?.panel) {
+    if (!panel?.isConnected) return;
+    const header = panel.querySelector(":scope > .arachnid-page-header");
+    const actions =
+      panel.querySelector(":scope > [data-arachnid-plugin-actions]") ??
+      header?.querySelector(":scope > [data-arachnid-plugin-actions]");
+    if (!header || !actions) return;
+
+    const belowHeading = usesThemeSettingsActionLayout(panel);
+    actions.classList.toggle("arachnid-page-actions", belowHeading);
+    if (belowHeading) {
+      if (actions.parentElement !== panel || actions.previousElementSibling !== header) header.after(actions);
+    } else if (actions.parentElement !== header || header.lastElementChild !== actions) {
+      header.append(actions);
+    }
+  }
+
   function animateSettingsPage(element, direction = "forward") {
     settingsPageMotionCleanups.get(element)?.();
     element.removeAttribute("data-arachnid-view-enter");
@@ -1221,15 +1251,17 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     folderButton.title = text.openPlugins;
     folderButton.setAttribute("aria-label", text.openPlugins);
 
+    const header = h("div", { class: "arachnid-page-header" }, h("span", { class: "arachnid-title" }, text.plugins));
+    const pageActions = h(
+      "div",
+      { class: "arachnid-buttons", dataset: { arachnidPluginActions: "" } },
+      catalogButton,
+      folderButton,
+    );
     setChildren(
       page.panel,
-      h("div", { class: "arachnid-page-header" }, h("span", { class: "arachnid-title" }, text.plugins)),
-      h(
-        "div",
-        { class: "arachnid-buttons arachnid-page-actions", dataset: { arachnidPluginActions: "" } },
-        catalogButton,
-        folderButton,
-      ),
+      header,
+      pageActions,
       h(
         "div",
         { class: "arachnid-card" },
@@ -1263,6 +1295,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           )
         : null,
     );
+    syncPluginActions(page.panel);
   }
 
   // ─────────────────────────── раздел «Горячие клавиши» ───────────────────────────
@@ -1852,14 +1885,19 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   /** Обработанная страница: { root, picker, colours, block, title, label, actions } */
   let appearance = null;
 
-  /** Текст заголовка страницы for-web (Breadcrumbs в первой строке колонки). */
-  const titleText = (title) => title.textContent.trim();
+  /** Текст заголовка for-web без вставленной в него строки действий. */
+  const titleText = (title, actions) =>
+    [...title.childNodes]
+      .filter((node) => node !== actions)
+      .map((node) => node.textContent)
+      .join("")
+      .trim();
 
   /**
-   * Кнопки «Каталог», «Папка» и «QuickCSS» стоят под заголовком, в начале
-   * содержимого «Внешнего вида». Заголовок общий для всех страниц настроек:
+   * В клиенте кнопки стоят напротив заголовка «Внешний вид»; Mint Switch
+   * переносит их под заголовок. Текущий заголовок общий для всех страниц:
    * for-web меняет его сразу при переходе, а старую страницу убирает после
-   * анимации, поэтому скрываем строку действий, пока заголовок не совпадает.
+   * анимации, поэтому показываем кнопки только пока он совпадает.
    */
   function syncAppearanceActions() {
     const current = appearance;
@@ -1871,15 +1909,28 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       !ownPageOpen &&
       current.root.isConnected &&
       current.title.isConnected &&
-      titleText(current.title) === current.label;
+      titleText(current.title, current.actions) === current.label;
     if (!shown) return hideAppearanceActions(current);
-    if (current.actions.parentElement !== current.title.parentElement || current.actions.previousElementSibling !== current.title) {
-      current.title.after(current.actions);
+
+    const belowHeading = usesThemeSettingsActionLayout(current.root);
+    current.actions.classList.toggle("arachnid-page-actions", belowHeading);
+    if (belowHeading) {
+      current.title.removeAttribute("data-arachnid-title-row");
+      if (current.actions.parentElement !== current.title.parentElement || current.actions.previousElementSibling !== current.title) {
+        current.title.after(current.actions);
+      }
+    } else {
+      current.title.setAttribute("data-arachnid-title-row", "");
+      if (current.actions.parentElement !== current.title || current.title.lastElementChild !== current.actions) {
+        current.title.append(current.actions);
+      }
     }
   }
 
   function hideAppearanceActions(current) {
     current.actions.remove();
+    current.actions.classList.remove("arachnid-page-actions");
+    current.title?.removeAttribute("data-arachnid-title-row");
   }
 
   /** Найти «Внешний вид» в колонке страницы настроек */
@@ -1938,14 +1989,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     if (colours && coloursTitle === "Colours") colours.after(block);
     else welcome.after(block);
 
-    const actions = h(
-      "div",
-      { class: "arachnid-buttons arachnid-page-actions", dataset: { arachnidAppearance: "actions" } },
-      appearanceButtons(),
-    );
-    // Заголовок страницы — span перед блоком страницы; строка действий
-    // ставится сразу под ним. Если заголовка нет (разметка for-web изменилась),
-    // она остаётся в начале содержимого, перед выбором темы.
+    const actions = h("div", { class: "arachnid-buttons", dataset: { arachnidAppearance: "actions" } }, appearanceButtons());
+    // В штатной разметке действия будут внутри строки заголовка; если заголовка
+    // нет (for-web изменился), они останутся в начале содержимого, перед выбором темы.
     const title = column.firstElementChild;
     const titled = title?.localName === "span" && !title.contains(root);
     if (!titled) picker.before(actions);
@@ -1956,7 +2002,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       colours: coloursTitle === "Colours" ? colours : null,
       block,
       title: titled ? title : null,
-      label: titled ? titleText(title) : "",
+      label: titled ? titleText(title, actions) : "",
       actions,
     };
     syncAppearanceActions();
@@ -3290,6 +3336,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         activeContent = content;
         enhanceAppearance(content);
       }
+      if (page?.panel?.isConnected && page.sidebar === sidebar) syncPluginActions(page.panel);
       if (overlay) syncSettingsHeader(overlay, sidebar, content);
     }
     observeSettingsPageContent(activeContent);

@@ -131,6 +131,38 @@
       await sleep(interval);
     }
   }
+  async function measureInlineHeadingActions(sourceElement, headingSelector, actionsSelector) {
+    const probe = document.createElement("div");
+    probe.style.cssText =
+      "box-sizing:border-box;position:fixed;left:-10000px;top:0;width:700px;visibility:hidden;pointer-events:none;";
+    const clone = sourceElement.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    probe.append(clone);
+    document.body.append(probe);
+    await frame();
+    const heading = clone.matches(headingSelector) ? clone : clone.querySelector(headingSelector);
+    const actions = clone.matches(actionsSelector) ? clone : clone.querySelector(actionsSelector);
+    const headingBox = heading?.getBoundingClientRect();
+    const actionsBox = actions?.getBoundingClientRect();
+    const headerBox = clone.getBoundingClientRect();
+    const buttons = [...(actions?.querySelectorAll(".arachnid-button") ?? [])];
+    const buttonRows = new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
+    const metrics = {
+      display: getComputedStyle(clone).display,
+      actionsInHeading: actions?.parentElement === clone,
+      headingAndActionsCentered: Boolean(
+        headingBox && actionsBox &&
+          Math.abs(headingBox.top + headingBox.height / 2 - (actionsBox.top + actionsBox.height / 2)) <= 1,
+      ),
+      actionsAfterHeading: Boolean(headingBox && actionsBox && actionsBox.left >= headingBox.right),
+      actionsRightAligned: Boolean(actionsBox && Math.abs(headerBox.right - actionsBox.right) <= 1),
+      buttonCount: buttons.length,
+      buttonRows: buttonRows.size,
+    };
+    probe.remove();
+    return metrics;
+  }
   const settings = () => localforage.getItem("settings");
 
   /**
@@ -1690,6 +1722,11 @@ ${sidebarGroup("", [
       headerMainColumn.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;gap:12px;min-width:0;";
       headerActionRail.style.cssText = "box-sizing:border-box;position:sticky;top:0;display:flex;flex:0 0 56px;flex-direction:column;min-width:56px;height:100%;padding:80px 8px 16px;";
       document.body.append(settingsPage);
+      const triggerSettingsScan = () => {
+        const marker = document.createComment("settings action-layout probe");
+        settingsPage.append(marker);
+        marker.remove();
+      };
 
       // группы боковой панели: «Мои боты» — у пользователя, «Обратная
       // связь» — между «Исходным кодом» и «Расширенными», «Stoat» скрыта, у
@@ -1744,8 +1781,8 @@ ${sidebarGroup("", [
       );
       // «Внешний вид», как его строит for-web: заголовок страницы (Text с
       // Breadcrumbs) — первый в колонке, за ним блок страницы с приветствием и
-      // «Colours». Каталог тем, «Папка тем» и «QuickCSS» — под заголовком,
-      // в начале содержимого, пока открыта эта страница
+      // «Colours». В штатном клиенте действия стоят в строке заголовка, а
+      // Mint Switch переносит их под него в начало содержимого.
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
       // for-web's Text consumes the "title" prop as a typography variant;
@@ -2064,6 +2101,56 @@ ${sidebarGroup("", [
           appearanceHeaderLayout.nativeCloseClick,
         appearanceHeaderLayout,
         { measured: true },
+      );
+
+      // Simulate the stock client, where the Mint Switch layout marker is
+      // absent, without replacing the live settings header or app stylesheet.
+      settingsPage.style.setProperty("--arachnid-mint-settings-action-layout", "inline");
+      triggerSettingsScan();
+      const clientAppearanceActions = await waitFor(() => {
+        const actions = pageTitle.querySelector(':scope > [data-arachnid-appearance="actions"]');
+        return actions && pageTitle.hasAttribute("data-arachnid-title-row") ? actions : null;
+      }, 3000, 50);
+      const clientAppearanceInlineMetrics = clientAppearanceActions
+        ? await measureInlineHeadingActions(pageTitle, ".e2e-breadcrumbs", '[data-arachnid-appearance="actions"]')
+        : null;
+      const clientAppearanceLayout = {
+        actionsInTitle: clientAppearanceActions?.parentElement === pageTitle,
+        themeOnlyRowClassRemoved: !clientAppearanceActions?.classList.contains("arachnid-page-actions"),
+        titleRowMarker: pageTitle.hasAttribute("data-arachnid-title-row"),
+        labels: [...(clientAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
+        inline: clientAppearanceInlineMetrics,
+      };
+      await check(
+        "клиент: каталог тем, папка и QuickCSS стоят напротив заголовка «Внешний вид»",
+        clientAppearanceLayout.actionsInTitle &&
+          clientAppearanceLayout.themeOnlyRowClassRemoved &&
+          clientAppearanceLayout.titleRowMarker &&
+          ["Каталог,Папка,QuickCSS", "Catalog,Folder,QuickCSS"].includes(clientAppearanceLayout.labels.join()) &&
+          clientAppearanceInlineMetrics?.display === "flex" &&
+          clientAppearanceInlineMetrics.actionsInHeading &&
+          clientAppearanceInlineMetrics.headingAndActionsCentered &&
+          clientAppearanceInlineMetrics.actionsAfterHeading &&
+          clientAppearanceInlineMetrics.actionsRightAligned &&
+          clientAppearanceInlineMetrics.buttonCount === 3 &&
+          clientAppearanceInlineMetrics.buttonRows === 1,
+        clientAppearanceLayout,
+        { measured: true },
+      );
+      settingsPage.style.removeProperty("--arachnid-mint-settings-action-layout");
+      triggerSettingsScan();
+      const themeAppearanceRestored = await waitFor(
+        () =>
+          appearanceActions.parentElement === settingsColumn &&
+          appearanceActions.previousElementSibling === pageTitle &&
+          appearanceActions.classList.contains("arachnid-page-actions"),
+        3000,
+        50,
+      );
+      await check(
+        "mint-switch: после проверки штатной раскладки кнопки остаются под заголовком",
+        Boolean(themeAppearanceRestored),
+        { restored: Boolean(themeAppearanceRestored) },
       );
 
       const filler = document.createElement("div");
@@ -2891,7 +2978,7 @@ ${sidebarGroup("", [
       appearancePage.remove();
       pageTitle.remove();
       await check(
-        "«Внешний вид»: каталог тем, папка тем и QuickCSS под заголовком, по центру",
+        "mint-switch: каталог тем, папка тем и QuickCSS под заголовком, по центру",
         ["Каталог,Папка,QuickCSS", "Catalog,Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
           ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.accessibleLabels.join()) &&
           appearanceHeader.titleConnected &&
@@ -3014,8 +3101,8 @@ ${sidebarGroup("", [
         qolRow && !/\b(null|undefined)\b/.test(panelText),
         panelText.slice(0, 400),
       );
-      // Кнопки плагинов — в начале содержимого под заголовком, автор клиента
-      // и QoL — _sssHpion007.
+      // В Mint Switch кнопки плагинов — в начале содержимого под заголовком;
+      // автор клиента и QoL — _sssHpion007.
       const pluginsHeader = await waitFor(
         () => settingsPage.querySelector(".arachnid-settings-header-main > .arachnid-page-header"),
         3000,
@@ -3075,7 +3162,7 @@ ${sidebarGroup("", [
         qolAuthor: qolFooter.includes("_sssHpion007"),
       };
       await check(
-        "раздел «Плагины»: каталог и папка под заголовком, по центру; автор — _sssHpion007",
+        "mint-switch: каталог и папка плагинов под заголовком, по центру; автор — _sssHpion007",
         pluginsLayout.header &&
           pluginsLayout.headerHasNoButtons &&
           pluginsLayout.actionsFollowHeader &&
@@ -3097,6 +3184,52 @@ ${sidebarGroup("", [
           pluginsLayout.qolAuthor,
         pluginsLayout,
         { measured: true },
+      );
+
+      // The unthemed client keeps the plugin catalog and folder buttons in the
+      // same heading row; Mint Switch uses the centered row verified above.
+      settingsPage.style.setProperty("--arachnid-mint-settings-action-layout", "inline");
+      triggerSettingsScan();
+      const clientPluginActions = await waitFor(() => {
+        const actions = pluginHeaderSource?.querySelector(':scope > [data-arachnid-plugin-actions]');
+        return actions && !actions.classList.contains("arachnid-page-actions") ? actions : null;
+      }, 3000, 50);
+      const clientPluginInlineMetrics = clientPluginActions
+        ? await measureInlineHeadingActions(pluginHeaderSource, ".arachnid-title", '[data-arachnid-plugin-actions]')
+        : null;
+      const clientPluginLayout = {
+        actionsInHeading: clientPluginActions?.parentElement === pluginHeaderSource,
+        themeOnlyRowClassRemoved: !clientPluginActions?.classList.contains("arachnid-page-actions"),
+        inline: clientPluginInlineMetrics,
+      };
+      await check(
+        "клиент: каталог плагинов и папка стоят напротив заголовка «Плагины»",
+        clientPluginLayout.actionsInHeading &&
+          clientPluginLayout.themeOnlyRowClassRemoved &&
+          clientPluginInlineMetrics?.display === "flex" &&
+          clientPluginInlineMetrics.actionsInHeading &&
+          clientPluginInlineMetrics.headingAndActionsCentered &&
+          clientPluginInlineMetrics.actionsAfterHeading &&
+          clientPluginInlineMetrics.actionsRightAligned &&
+          clientPluginInlineMetrics.buttonCount === 2 &&
+          clientPluginInlineMetrics.buttonRows === 1,
+        clientPluginLayout,
+        { measured: true },
+      );
+      settingsPage.style.removeProperty("--arachnid-mint-settings-action-layout");
+      triggerSettingsScan();
+      const themePluginRestored = await waitFor(
+        () =>
+          pluginActions.parentElement === pluginPanel &&
+          pluginActions.previousElementSibling === pluginHeaderSource &&
+          pluginActions.classList.contains("arachnid-page-actions"),
+        3000,
+        50,
+      );
+      await check(
+        "mint-switch: каталог плагинов после штатной раскладки остаётся под заголовком",
+        Boolean(themePluginRestored),
+        { restored: Boolean(themePluginRestored) },
       );
 
       // The shared-header checks above use the desktop layout fixture. Restore

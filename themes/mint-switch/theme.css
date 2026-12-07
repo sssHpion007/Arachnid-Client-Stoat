@@ -7,11 +7,12 @@
   --arachnid-mint-gap-card: 12px;
 }
 
-/* Settings-page transitions are opt-in to this theme; JS only marks the active
-   content pane, never the sidebar. The short offset mirrors ArachnidMP. */
+/* Settings-page transitions and action placement are opt-in to this theme;
+   the client keeps catalog buttons beside section titles by default. */
 .settings_overlay {
   --arachnid-settings-page-transitions: enabled;
   --arachnid-mint-settings-dropdown-scroll: preserve;
+  --arachnid-mint-settings-action-layout: below;
 }
 
 .settings_overlay > .settings_sidebar + div,
