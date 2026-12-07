@@ -1913,6 +1913,40 @@ ${sidebarGroup("", [
         50,
       );
       const headerClose = await waitFor(() => settingsHeader?.querySelector(".arachnid-settings-header-close .close > button"), 3000, 50);
+
+      // Measure the actual .settings_overlay box in the desktop WebView, not
+      // just its scroller. The old 1060px cap left the modal itself too wide;
+      // the 56px ActionRail is now overlaid when its close button is mirrored
+      // into the header, so it no longer leaves a blank strip beside the pane.
+      const settingsWindowBox = settingsPage.getBoundingClientRect();
+      const settingsContentBox = headerContent.getBoundingClientRect();
+      const settingsScrollerBox = headerScrollPane.getBoundingClientRect();
+      const settingsWindowViewportWidth = window.innerWidth;
+      const settingsWindowMetrics = {
+        desktopMode: window.matchMedia("(min-width: 841px) and (min-height: 601px)").matches,
+        viewportWidth: settingsWindowViewportWidth,
+        actualWidth: Math.round(settingsWindowBox.width),
+        expectedWidth: Math.round(Math.min(900, settingsWindowViewportWidth - 48)),
+        previousWidth: Math.round(Math.min(1060, settingsWindowViewportWidth - 48)),
+        scrollerToContentGap: Math.round(settingsContentBox.right - settingsScrollerBox.right),
+        actionRailPosition: getComputedStyle(headerActionRail).position,
+        actionRailWidth: Math.round(headerActionRail.getBoundingClientRect().width),
+        closeIsMirrored: headerClose.closest(".close")?.dataset.arachnidHeaderMirror === "close",
+      };
+      await check(
+        "mint-switch: само окно настроек стало уже, пустой рельс не отнимает ширину скроллера",
+        settingsWindowMetrics.desktopMode &&
+          settingsWindowMetrics.viewportWidth > 948 &&
+          settingsWindowMetrics.actualWidth === settingsWindowMetrics.expectedWidth &&
+          settingsWindowMetrics.actualWidth < settingsWindowMetrics.previousWidth &&
+          Math.abs(settingsWindowMetrics.scrollerToContentGap) <= 1 &&
+          settingsWindowMetrics.actionRailPosition === "absolute" &&
+          settingsWindowMetrics.actionRailWidth === 56 &&
+          settingsWindowMetrics.closeIsMirrored,
+        settingsWindowMetrics,
+        { measured: true },
+      );
+
       const accountSource = settingsPage.querySelector('.settings_sidebar a.button[data-arachnid-header-source="account"]');
       const titleSource = settingsPage.querySelector('.settings_cont > div > span[data-arachnid-header-source="title"]');
       const closeSource = settingsPage.querySelector('.e2e-action-rail .close[data-arachnid-header-source="close"] > button');

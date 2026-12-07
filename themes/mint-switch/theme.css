@@ -960,7 +960,8 @@ mdui-checkbox:focus-visible::part(control) {
     z-index: 1;
     animation: arachnid-mint-settings-window-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
     box-sizing: border-box;
-    width: min(1060px, calc(100vw - 48px)) !important;
+    /* This is the settings surface itself, not merely a narrower scroll pane. */
+    width: min(900px, calc(100vw - 48px)) !important;
     max-width: calc(100vw - 48px) !important;
     height: min(820px, calc(100dvh - 48px)) !important;
     max-height: calc(100dvh - 48px) !important;
@@ -1191,6 +1192,7 @@ mdui-checkbox:focus-visible::part(control) {
      enter this scroll tree, and the sidebar scrolls independently. */
   .settings_overlay > .settings_sidebar + div {
     box-sizing: border-box;
+    position: relative !important;
     grid-column: 2 / 4;
     grid-row: 2;
     width: 100% !important;
@@ -1231,10 +1233,12 @@ mdui-checkbox:focus-visible::part(control) {
     background: var(--md-sys-color-outline-variant);
   }
 
-  .settings_overlay > .settings_sidebar + div > div:has(> .close) {
+  .settings_overlay:has(> .arachnid-settings-header .close[data-arachnid-header-mirror="close"]) > .settings_sidebar + div > div:has(> .close) {
     box-sizing: border-box;
-    position: relative !important;
-    top: auto !important;
+    position: absolute !important;
+    inset-block: 0 !important;
+    inset-inline-end: 0 !important;
+    z-index: 2;
     flex: 0 0 56px !important;
     width: 56px !important;
     min-width: 56px !important;
@@ -1245,6 +1249,13 @@ mdui-checkbox:focus-visible::part(control) {
     align-self: stretch !important;
     align-items: center !important;
     justify-content: flex-end !important;
+    pointer-events: none;
+  }
+
+  /* Keep page actions interactive while the empty rail lets the settings
+     scroller use the whole right edge of the window. */
+  .settings_overlay:has(> .arachnid-settings-header .close[data-arachnid-header-mirror="close"]) > .settings_sidebar + div > div:has(> .close) > :not(.close) {
+    pointer-events: auto;
   }
 
   .arachnid-settings-header-close {
