@@ -2093,7 +2093,7 @@ ${sidebarGroup("", [
       document.head.append(nativeVoiceStyle);
 
       const previousPagePosition = { left: settingsPage.style.left, top: settingsPage.style.top, zIndex: settingsPage.style.zIndex };
-      const previousVoiceTitle = pageTitle.querySelector(".e2e-breadcrumb-current")?.textContent ?? "Appearance";
+      const previousAppearanceDisplay = appearancePage.style.display;
       const voicePage = document.createElement("div");
       voicePage.className = "e2e-forweb-column";
       voicePage.style.cssText = "gap:16px;min-width:0;padding-bottom:80px;";
@@ -2197,13 +2197,14 @@ ${sidebarGroup("", [
       voiceSettings.append(voiceRest);
       voicePage.append(voiceSettings);
 
-      // Put the real settings fixture on-screen and make it the active page so
-      // elementFromPoint and the actual scroll/clip ancestors are observable.
+      // Keep the appearance fixture connected while the voice fixture occupies
+      // its slot. Replacing it would make settings.js tear down the live theme
+      // actions that the appearance/header checks below still exercise.
       settingsPage.style.left = "24px";
       settingsPage.style.top = "24px";
       settingsPage.style.zIndex = "50000";
-      pageTitle.querySelector(".e2e-breadcrumb-current").textContent = "Voice";
-      settingsColumn.replaceChild(voicePage, appearancePage);
+      appearancePage.style.display = "none";
+      settingsColumn.insertBefore(voicePage, appearancePage);
       headerScrollPane.scrollTop = 0;
       await sleep(260); // let the production page transition and title mirror settle
       await frame();
@@ -2379,6 +2380,9 @@ ${sidebarGroup("", [
         await settleVoiceSelect();
         const afterSiblingClose = measureVoiceSelect(target);
         const afterScroll = voiceScrollMetrics();
+        // An earlier selector's downward-opening menu may legitimately cover
+        // the trigger of a later selector; later menus cannot cover above.
+        const siblingMenuMayCoverTarget = siblingIndex < targetIndex;
         const pairState = {
           target: target.label,
           sibling: sibling.label,
@@ -2399,9 +2403,9 @@ ${sidebarGroup("", [
           stableAfterSiblingClose: sameTriggerGeometry(before, afterSiblingClose),
           visibleBefore: passesVoiceVisibility(before),
           visibleWhileTargetOpen: passesVoiceVisibility(targetOpen),
-          siblingMenuMayCoverTarget: targetIndex !== 0,
+          siblingMenuMayCoverTarget,
           visibleWhileSiblingOpen:
-            passesVoiceGeometry(siblingOpen) && (targetIndex !== 0 || siblingOpen.clipping.unobscured),
+            passesVoiceGeometry(siblingOpen) && (siblingMenuMayCoverTarget || siblingOpen.clipping.unobscured),
           visibleAfterSiblingClose: passesVoiceVisibility(afterSiblingClose),
           pageScrollStayedPut:
             before.scroll.settingsPane === targetOpen.scroll.settingsPane &&
@@ -2437,8 +2441,8 @@ ${sidebarGroup("", [
         { voiceDomMatchesForWeb, voiceScrollBaseline, pairs: voicePairResults.map(({ target, sibling }) => [target, sibling]) },
       );
 
-      settingsColumn.replaceChild(appearancePage, voicePage);
-      pageTitle.querySelector(".e2e-breadcrumb-current").textContent = previousVoiceTitle;
+      voicePage.remove();
+      appearancePage.style.display = previousAppearanceDisplay;
       settingsPage.style.left = previousPagePosition.left;
       settingsPage.style.top = previousPagePosition.top;
       settingsPage.style.zIndex = previousPagePosition.zIndex;
