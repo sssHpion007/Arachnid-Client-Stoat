@@ -2635,29 +2635,82 @@ ${sidebarGroup("", [
         { duration: 1000, fill: "both" },
       );
       const probePluginSettings = document.createElement("div");
+      probePluginSettings.className = "arachnid-column";
       probePluginSettings.dataset.arachnidPluginSettings = "builtin:qol";
+      const makeProbeCheckbox = (label) => {
+        if (customElements.get("mdui-checkbox")) {
+          const checkbox = document.createElement("mdui-checkbox");
+          checkbox.textContent = label;
+          return { checkbox, control: null };
+        }
+        const row = document.createElement("label");
+        row.className = "arachnid-checkbox-row";
+        row.append(document.createTextNode(label));
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "arachnid-checkbox";
+        row.append(checkbox);
+        return { checkbox: row, control: checkbox };
+      };
+      const probeSettingRow = document.createElement("div");
+      probeSettingRow.className = "arachnid-column";
+      probeSettingRow.style.gap = "0";
+      const describedCheckbox = makeProbeCheckbox("Example setting");
       const probeHint = document.createElement("span");
-      probeHint.className = "arachnid-setting-hint";
-      probePluginSettings.append(probeHint);
+      probeHint.className = "arachnid-label arachnid-setting-hint";
+      probeHint.textContent = "A short description for this setting.";
+      probeSettingRow.append(describedCheckbox.checkbox, probeHint);
+      const probePlainRow = document.createElement("div");
+      probePlainRow.className = "arachnid-column";
+      probePlainRow.append(makeProbeCheckbox("Setting without a description").checkbox);
+      probePluginSettings.append(probeSettingRow, probePlainRow);
       probePluginPage.append(probePluginSettings);
       probePane.append(probeInner, probePluginPage);
       settingsThemeProbe.append(probeSidebar, probePane);
       document.body.append(settingsThemeProbe);
+      await frame();
+      const probeControl = describedCheckbox.control ?? describedCheckbox.checkbox.shadowRoot?.querySelector('[part~="control"]');
       const probeStyle = getComputedStyle(probePane);
       const hintStyle = getComputedStyle(probeHint);
+      const settingRowStyle = getComputedStyle(probeSettingRow);
+      const plainRowStyle = getComputedStyle(probePlainRow);
+      const settingRowRect = probeSettingRow.getBoundingClientRect();
+      const checkboxRect = probeControl?.getBoundingClientRect();
       const settingsThemeLayout = {
         seamTopLeft: probeStyle.borderTopLeftRadius,
         seamBottomLeft: probeStyle.borderBottomLeftRadius,
         hintPaddingEnd: hintStyle.paddingInlineEnd,
+        settingCardRadius: settingRowStyle.borderTopLeftRadius,
+        settingCardPadding: settingRowStyle.padding,
+        settingCardBackground: settingRowStyle.backgroundColor,
+        checkboxPosition: probeControl ? getComputedStyle(probeControl).position : null,
+        checkboxCenterDelta: checkboxRect
+          ? roundMetric(
+              Math.abs(
+                checkboxRect.top + checkboxRect.height / 2 - (settingRowRect.top + settingRowRect.height / 2),
+              ),
+            )
+          : null,
+        plainRowPadding: plainRowStyle.padding,
+        plainRowRadius: plainRowStyle.borderTopLeftRadius,
+        plainRowBackground: plainRowStyle.backgroundColor,
         motionTransform: getComputedStyle(probePluginPage).transform,
       };
       motionProbe.cancel();
       settingsThemeProbe.remove();
       await check(
-        "mint-switch: прямой стык панелей, описание не под переключателем, старый сдвиг отключён",
+        "mint-switch: описание настроек — в карточке, переключатель центрирован по карточке",
         settingsThemeLayout.seamTopLeft === "0px" &&
           settingsThemeLayout.seamBottomLeft === "0px" &&
           settingsThemeLayout.hintPaddingEnd === "56px" &&
+          settingsThemeLayout.settingCardRadius === "14px" &&
+          settingsThemeLayout.settingCardPadding === "13px" &&
+          settingsThemeLayout.settingCardBackground !== "rgba(0, 0, 0, 0)" &&
+          settingsThemeLayout.checkboxPosition === "absolute" &&
+          settingsThemeLayout.checkboxCenterDelta <= 1 &&
+          settingsThemeLayout.plainRowPadding === "0px" &&
+          settingsThemeLayout.plainRowRadius === "0px" &&
+          settingsThemeLayout.plainRowBackground === "rgba(0, 0, 0, 0)" &&
           settingsThemeLayout.motionTransform === "none",
         settingsThemeLayout,
       );
@@ -3204,6 +3257,39 @@ ${sidebarGroup("", [
           !qolInput("gifs_open_favorites").disabled &&
           qolDialog.querySelectorAll(".arachnid-setting-hint").length === 10,
         qolInputs.map((input) => [input.dataset.arachnidSetting, input.checked, input.disabled]),
+      );
+      const qolDescribedRows = [...qolDialog.querySelectorAll(".arachnid-column:has(> .arachnid-setting-hint)")];
+      const qolCardMetrics = qolDescribedRows.map((row) => {
+        const nativeCheckbox = row.querySelector(":scope > .arachnid-checkbox-row > .arachnid-checkbox");
+        const mduiCheckbox = row.querySelector(":scope > mdui-checkbox");
+        const control =
+          nativeCheckbox ?? mduiCheckbox?.shadowRoot?.querySelector('[part~="control"]') ?? null;
+        const card = row.getBoundingClientRect();
+        const toggle = control?.getBoundingClientRect();
+        const style = getComputedStyle(row);
+        return {
+          radius: style.borderTopLeftRadius,
+          padding: style.padding,
+          background: style.backgroundColor,
+          checkboxKind: nativeCheckbox ? "native" : mduiCheckbox ? "mdui" : null,
+          position: control ? getComputedStyle(control).position : null,
+          centerDelta: toggle
+            ? roundMetric(Math.abs(toggle.top + toggle.height / 2 - (card.top + card.height / 2)))
+            : null,
+        };
+      });
+      await check(
+        "«Quality of Life»: настройки с описанием — карточки, переключатели по вертикальному центру",
+        qolCardMetrics.length === 10 &&
+          qolCardMetrics.every(
+            (metric) =>
+              metric.radius === "14px" &&
+              metric.padding === "13px" &&
+              metric.background !== "rgba(0, 0, 0, 0)" &&
+              metric.position === "absolute" &&
+              metric.centerDelta <= 1,
+          ),
+        qolCardMetrics,
       );
 
       await check(

@@ -597,13 +597,88 @@ mdui-checkbox:focus-visible::part(control) {
   border-radius: 14px !important;
 }
 
-/* Reserve room beneath checkbox labels for the right-aligned switch in both
-   the legacy plugin dialog and the mint-switch inline settings subpage. */
-.arachnid-scrim[data-arachnid-plugin-settings="builtin:qol"] .arachnid-setting-hint,
+/* Keep hint text clear of the switch in both the legacy dialog and inline plugin page. */
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-setting-hint,
 .settings_overlay .arachnid-page [data-arachnid-plugin-settings] .arachnid-setting-hint {
   box-sizing: border-box;
   width: 100%;
   margin-top: 4px !important;
+  padding-inline-end: 56px;
+}
+
+/* A described checkbox is a card, like a plugin row. Position its control
+   against the whole card so the hint contributes to the vertical centering. */
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint),
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint),
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) {
+  box-sizing: border-box;
+  position: relative;
+  min-width: 0;
+  padding: 13px !important;
+  gap: 4px !important;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-secondary-container) !important;
+  color: var(--md-sys-color-on-secondary-container) !important;
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row,
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row,
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0 !important;
+  padding-inline-end: 56px;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row > .arachnid-checkbox,
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row > .arachnid-checkbox,
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row > .arachnid-checkbox {
+  position: absolute !important;
+  inset-block-start: 50%;
+  inset-inline-end: 13px;
+  z-index: 1;
+  margin: 0 !important;
+  transform: translateY(-50%);
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox,
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox,
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox {
+  box-sizing: border-box;
+  position: static !important;
+  width: 100%;
+  min-width: 0;
+  padding-inline-end: 56px;
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(label),
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(label),
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(label) {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(control),
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(control),
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(control) {
+  position: absolute !important;
+  inset-block-start: 50%;
+  inset-inline-end: 13px;
+  z-index: 1;
+  margin: 0 !important;
+  transform: translateY(-50%);
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-setting-hint,
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-setting-hint,
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-setting-hint {
+  margin-top: 0 !important;
   padding-inline-end: 56px;
 }
 
