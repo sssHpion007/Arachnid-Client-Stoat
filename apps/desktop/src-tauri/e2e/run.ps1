@@ -172,7 +172,31 @@ $summary = foreach ($check in $ordered) {
   "$mark [шаг $($check.step)] $($check.name)$details"
 }
 if ($failed.Count -gt 0) {
-  Annotate "error" "e2e: не прошло $($failed.Count) из $($checks.Count)" $summary
+  foreach ($check in $failed) {
+    $detail = $check.details
+    if ($null -ne $detail -and $null -ne $detail.target) {
+      $states = @($detail.before, $detail.targetOpen, $detail.siblingOpen, $detail.afterSiblingClose)
+      $compact = [ordered]@{
+        target = $detail.target
+        sibling = $detail.sibling
+        opened = @($detail.targetOpenedFirst, $detail.siblingOpened, $detail.siblingClosed)
+        stable = @($detail.stableAfterOpen, $detail.stableAfterSiblingOpen, $detail.stableAfterSiblingClose)
+        visible = @($detail.visibleBefore, $detail.visibleWhileTargetOpen, $detail.visibleWhileSiblingOpen, $detail.visibleAfterSiblingClose)
+        trigger = @($states | ForEach-Object { if ($_) { @{ top = $_.trigger.top; height = $_.trigger.height; radius = $_.trigger.borderRadius } } else { $null } })
+        clipping = @($states | ForEach-Object { if ($_) { @{ fullyInside = $_.clipping.fullyInsideClips; unobscured = $_.clipping.unobscured; clippedPixels = $_.clipping.clippedPixels; blockers = $_.clipping.blockingSamples } } else { $null } })
+        groupZIndex = @($states | ForEach-Object { if ($_) { $_.group.zIndex } else { $null } })
+        scroll = @($detail.scrollBefore, $detail.scrollWhileSiblingOpen, $detail.scrollAfter)
+      }
+      $failureDetails = $compact | ConvertTo-Json -Compress -Depth 8
+    } elseif ($null -ne $detail) {
+      $failureDetails = $detail | ConvertTo-Json -Compress -Depth 8
+      if ($failureDetails.Length -gt 3000) { $failureDetails = $failureDetails.Substring(0, 3000) }
+    } else {
+      $failureDetails = "подробностей нет"
+    }
+    Annotate "error" "e2e: $($check.name)" @($failureDetails)
+  }
+  Annotate "error" "e2e: не прошло $($failed.Count) из $($checks.Count)" @("См. отдельные аннотации с метриками; полный результат и theme-provenance.json лежат в e2e-logs.")
   Write-Error "не прошло проверок: $($failed.Count) из $($checks.Count)"
 }
 Annotate "notice" "e2e: все проверки прошли ($($checks.Count))" $summary

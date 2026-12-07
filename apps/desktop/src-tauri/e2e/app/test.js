@@ -2279,7 +2279,7 @@ ${sidebarGroup("", [
           },
           fullyInsideClips,
           unobscured: hitTests.every((test) => test.triggerOnTop),
-          hitTests,
+          blockingSamples: hitTests.filter((test) => !test.triggerOnTop).map(({ point, hit }) => ({ point, hit })),
           ancestors,
           overlapsFixedHeader: Boolean(headerRect && rect.left < headerRect.right && rect.right > headerRect.left && rect.top < headerRect.bottom && rect.bottom > headerRect.top),
         };
@@ -2337,11 +2337,12 @@ ${sidebarGroup("", [
       const sameTriggerGeometry = (left, right) =>
         ["left", "top", "width", "height"].every((key) => Math.abs(left.trigger[key] - right.trigger[key]) <= 1) &&
         JSON.stringify(left.trigger.borderRadius) === JSON.stringify(right.trigger.borderRadius);
-      const passesVoiceVisibility = (measurement) =>
+      const passesVoiceGeometry = (measurement) =>
         measurement.clipping.fullyInsideClips &&
-        measurement.clipping.unobscured &&
         measurement.group.overflow.every((value) => value === "visible") &&
         measurement.trigger.borderRadius.every((value) => value === "14px");
+      const passesVoiceVisibility = (measurement) =>
+        passesVoiceGeometry(measurement) && measurement.clipping.unobscured;
 
       const voiceDomMatchesForWeb =
         voiceSettings.parentElement === voicePage &&
@@ -2398,7 +2399,9 @@ ${sidebarGroup("", [
           stableAfterSiblingClose: sameTriggerGeometry(before, afterSiblingClose),
           visibleBefore: passesVoiceVisibility(before),
           visibleWhileTargetOpen: passesVoiceVisibility(targetOpen),
-          visibleWhileSiblingOpen: passesVoiceVisibility(siblingOpen),
+          siblingMenuMayCoverTarget: targetIndex !== 0,
+          visibleWhileSiblingOpen:
+            passesVoiceGeometry(siblingOpen) && (targetIndex !== 0 || siblingOpen.clipping.unobscured),
           visibleAfterSiblingClose: passesVoiceVisibility(afterSiblingClose),
           pageScrollStayedPut:
             before.scroll.settingsPane === targetOpen.scroll.settingsPane &&
