@@ -414,8 +414,14 @@ mod tests {
     #[test]
     fn only_http_links_are_accepted_and_urls_are_limited() {
         assert!(matches!(parse_url("not a link"), Err(GifError::NotUrl)));
-        assert!(matches!(parse_url("file:///C:/secret.gif"), Err(GifError::NotHttp)));
-        assert!(matches!(parse_url("ftp://example.com/a.gif"), Err(GifError::NotHttp)));
+        assert!(matches!(
+            parse_url("file:///C:/secret.gif"),
+            Err(GifError::NotHttp)
+        ));
+        assert!(matches!(
+            parse_url("ftp://example.com/a.gif"),
+            Err(GifError::NotHttp)
+        ));
         let too_long = "x".repeat(MAX_URL + 1);
         assert!(matches!(parse_url(&too_long), Err(GifError::LongUrl)));
     }

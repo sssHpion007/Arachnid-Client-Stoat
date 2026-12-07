@@ -265,29 +265,6 @@ fn checkbox(name: &str, label: &str, default: bool) -> usercss::Setting {
     }
 }
 
-/// Выбор встроенного плагина: варианты — (имя, подпись), первый — по умолчанию.
-fn choice(name: &str, label: &str, options: &[(&str, &str)]) -> usercss::Setting {
-    usercss::Setting {
-        name: name.to_owned(),
-        label: label.to_owned(),
-        kind: usercss::Kind::Select,
-        default: options.first().map_or("", |(name, _)| *name).to_owned(),
-        options: options
-            .iter()
-            .map(|(name, label)| usercss::SelectOption {
-                name: (*name).to_owned(),
-                label: (*label).to_owned(),
-                value: (*name).to_owned(),
-            })
-            .collect(),
-        min: None,
-        max: None,
-        step: None,
-        unit: None,
-        hint: None,
-    }
-}
-
 /// Настройки «Quality of Life»: каждая часть включается отдельно
 /// (`emoji.js`, `gifs.js`, `hotkeys.js`, `history.js`, `player.js`,
 /// `formatting.js`). Подписи
