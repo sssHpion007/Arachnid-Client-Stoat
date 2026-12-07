@@ -3961,7 +3961,11 @@ ${sidebarGroup("", [
 
         // У установленного плагина повторная установка должна быть подписана,
         // а не оставаться одним значком скачивания.
-        const pluginCatalogButton = settingsPage.querySelector("[data-arachnid-plugin-actions] > .arachnid-button");
+        const pluginCatalogButton = await waitFor(
+          () => settingsPage.querySelector("[data-arachnid-plugin-actions] > .arachnid-button"),
+          3000,
+          50,
+        );
         pluginCatalogButton?.click();
         const installedTile = await waitFor(
           () =>

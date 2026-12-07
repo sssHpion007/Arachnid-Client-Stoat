@@ -150,11 +150,12 @@ mdui-checkbox:focus-visible::part(control) {
  * Restyle for-web's existing Light / Dark / System buttons as one segmented
  * control. The row is identified structurally (title span + exactly three
  * native buttons), so this works in every UI language and adds no client UI.
+ * Exclude `.arachnid-page-actions`, which can also contain three buttons.
  * for-web's Button component exposes its groupActive state through Panda's
  * generated class tokens rather than aria-pressed. These three tokens are the
  * current filled/active Button recipe from its hash-enabled Panda build.
  */
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div {
   position: relative !important;
   isolation: isolate;
   box-sizing: border-box;
@@ -174,7 +175,7 @@ mdui-checkbox:focus-visible::part(control) {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div::before {
   content: "";
   position: absolute;
   z-index: 0;
@@ -188,7 +189,7 @@ mdui-checkbox:focus-visible::part(control) {
 }
 
 /* for-web renders these in Light, Dark, System order; place them Dark/System/Light. */
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button {
   position: relative !important;
   z-index: 1;
   box-sizing: border-box;
@@ -216,12 +217,12 @@ mdui-checkbox:focus-visible::part(control) {
 }
 
 /* Original order: Light, Dark, System. Visual order: Dark, System, Light. */
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(1) { grid-column: 3; }
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(2) { grid-column: 1; }
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(3) { grid-column: 2; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(1) { grid-column: 3; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(2) { grid-column: 1; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(3) { grid-column: 2; }
 
 /* Decorative Material Symbols for the existing translated button labels. */
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button::before {
   display: inline-block;
   flex: 0 0 auto;
   font-family: "Material Symbols Outlined";
@@ -232,40 +233,40 @@ mdui-checkbox:focus-visible::part(control) {
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(1)::before { content: "light_mode"; }
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(2)::before { content: "dark_mode"; }
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(3)::before { content: "computer"; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(1)::before { content: "light_mode"; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(2)::before { content: "dark_mode"; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(3)::before { content: "computer"; }
 
 /* Active-state sentinel for for-web Button(groupActive); aria-pressed is a forward-compatible fallback. */
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
   color: var(--md-sys-color-on-primary) !important;
 }
 
 /* Move the shared highlight with the selected native button. */
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
   transform: translateX(200%);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
   transform: translateX(0);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
   transform: translateX(100%);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:hover {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:hover {
   background: transparent !important;
   box-shadow: none !important;
   filter: none !important;
   color: var(--md-sys-color-on-surface) !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
   color: var(--md-sys-color-on-primary) !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:focus-visible {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:focus-visible {
   outline: 2px solid var(--md-sys-color-primary) !important;
   outline-offset: -2px;
 }
@@ -370,28 +371,28 @@ mdui-checkbox:focus-visible::part(control) {
 }
 
 /* Material You contrast and palette: two vertical segmented controls side by side. */
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
   gap: var(--gap-md, 12px) !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > * {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > * {
   min-width: 0;
   grid-column: 1 / -1 !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) {
   grid-column: 1 !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child {
   grid-column: 2 !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2),
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2),
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child {
   position: relative !important;
   isolation: isolate;
   box-sizing: border-box;
@@ -408,8 +409,8 @@ mdui-checkbox:focus-visible::part(control) {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2)::before,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2)::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child::before {
   content: "";
   position: absolute;
   z-index: 0;
@@ -422,8 +423,8 @@ mdui-checkbox:focus-visible::part(control) {
   transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button {
   position: relative !important;
   z-index: 1;
   box-sizing: border-box;
@@ -450,52 +451,52 @@ mdui-checkbox:focus-visible::part(control) {
   transition: color 180ms ease !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
   transform: translateY(0);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
   transform: translateY(100%);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
   transform: translateY(200%);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
   transform: translateY(300%);
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]),
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]),
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
   color: var(--md-sys-color-on-primary) !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:hover,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:hover {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:hover,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:hover {
   background: transparent !important;
   box-shadow: none !important;
   filter: none !important;
   color: var(--md-sys-color-on-surface) !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
   color: var(--md-sys-color-on-primary) !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:focus-visible,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:focus-visible {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:focus-visible,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:focus-visible {
   outline: 2px solid var(--md-sys-color-primary) !important;
   outline-offset: -2px;
 }
 
 /* Keep Stoat's inline accent colors untouched; restyle only the Material You picker row. */
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) {
   position: relative;
   display: flex !important;
   flex-wrap: wrap !important;
@@ -504,7 +505,7 @@ mdui-checkbox:focus-visible::part(control) {
   gap: 12px !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button {
   order: 0;
   box-sizing: border-box;
   width: 40px !important;
@@ -523,7 +524,7 @@ mdui-checkbox:focus-visible::part(control) {
   transition: none !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child {
   order: 0;
   box-sizing: border-box;
   width: 40px !important;
@@ -537,19 +538,19 @@ mdui-checkbox:focus-visible::part(control) {
   border-radius: 14px !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
   box-shadow:
     0 0 0 2px var(--md-sys-color-surface),
     0 0 0 4px var(--md-sys-color-on-surface) !important;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child:focus-visible,
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:focus-visible {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child:focus-visible,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:focus-visible {
   outline: 2px solid var(--md-sys-color-primary) !important;
   outline-offset: 3px;
 }
 
-.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"])::after {
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"])::after {
   content: "";
   position: absolute;
   z-index: 2;
@@ -1484,14 +1485,14 @@ mdui-checkbox:focus-visible::part(control) {
 }
 
 @media (max-width: 520px) {
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button {
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button {
     gap: 4px;
     padding-inline: 4px !important;
     font-size: 12px;
   }
 
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button {
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button {
     padding-inline: 4px !important;
     font-size: 12px;
   }
@@ -1516,12 +1517,12 @@ mdui-checkbox:focus-visible::part(control) {
   mdui-checkbox::part(checked-icon),
   .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg)::before,
   .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button,
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div::before,
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button,
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2)::before,
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child::before,
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
-  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div::before,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2)::before,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child::before,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button,
   .settings_cont div:has(> summary + div) > summary + div {
     transition: none !important;
   }
