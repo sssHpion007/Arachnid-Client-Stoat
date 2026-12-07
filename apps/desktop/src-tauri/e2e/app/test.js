@@ -1767,6 +1767,42 @@ ${sidebarGroup("", [
         50,
       );
       const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:mint-switch"]'), 3000, 50);
+      const [installedThemeCss, themeProvenance, activeStyles] = await Promise.all([
+        fetch("/e2e/mint-switch.css", { cache: "no-store" }).then((response) => {
+          if (!response.ok) throw new Error(`Не удалось прочитать установленный theme.css: ${response.status}`);
+          return response.text();
+        }),
+        fetch("/e2e/theme-provenance.json", { cache: "no-store" }).then((response) => {
+          if (!response.ok) throw new Error(`Не удалось прочитать происхождение темы: ${response.status}`);
+          return response.json();
+        }),
+        invoke("extensions_styles"),
+      ]);
+      const activeThemeCss = activeStyles.find((style) => style.id === "theme:mint-switch")?.css;
+      const themeCssProvenance = {
+        artifactTheme: themeProvenance.artifactTheme,
+        installedTheme: themeProvenance.installedTheme,
+        dataDirectory: themeProvenance.dataDirectory,
+        logDirectory: themeProvenance.logDirectory,
+        artifactLogDirectory: themeProvenance.artifactLogDirectory,
+        artifactCssSha256: themeProvenance.artifactCssSha256,
+        installedCssSha256: themeProvenance.installedCssSha256,
+        artifactThemeTreeSha256: themeProvenance.artifactThemeTreeSha256,
+        installedThemeTreeSha256: themeProvenance.installedThemeTreeSha256,
+        artifactAndInstalledHashesMatch:
+          themeProvenance.artifactCssSha256 === themeProvenance.installedCssSha256 &&
+          themeProvenance.artifactThemeTreeSha256 === themeProvenance.installedThemeTreeSha256,
+        installedCssEqualsActiveStyles: installedThemeCss === activeThemeCss,
+        activeStylesEqualsInjectedTag: activeThemeCss === themeStyle?.textContent,
+      };
+      await check(
+        "mint-switch: WebView2 применяет тот же CSS, что упакован в Windows-артефакт",
+        themeCssProvenance.artifactAndInstalledHashesMatch &&
+          themeCssProvenance.installedCssEqualsActiveStyles &&
+          themeCssProvenance.activeStylesEqualsInjectedTag,
+        themeCssProvenance,
+        { measured: true },
+      );
       // The fixture follows for-web's SettingsSidebar + SettingsContent +
       // ActionRail structure. It runs the production settings.js and theme in
       // WebView2, but is not the live for-web page; do not treat it as visual
@@ -1947,7 +1983,7 @@ ${sidebarGroup("", [
       // for-web CategoryButton.Select calls scrollIntoView() on the active row
       // of a long menu. With the theme's out-of-flow panel, opening a language
       // or audio-output menu must not move the settings pane itself.
-      for (const label of ["Select your language", "Select audio output"]) {
+      for (const label of ["Select your language"]) {
         const dropdown = document.createElement("div");
         dropdown.style.cssText = "margin-block-start:900px;flex:0 0 auto;";
         const triggerRow = document.createElement("summary");
@@ -2032,216 +2068,381 @@ ${sidebarGroup("", [
         headerScrollPane.scrollTop = 0;
       }
 
-      // VoiceInputOptions renders three CategoryButton.Select siblings inside
-      // a CategoryButton.Group with overflow:hidden. Opening a long selector
-      // calls scrollIntoView before .open is set; verify audio output cannot
-      // scroll or clip the microphone selector above it.
+      // Recreate the production tree from VoiceSettings -> VoiceInputOptions ->
+      // Column -> CategoryButton.Group -> three CategoryButton.Select controls.
+      // The only base component CSS below is transcribed from for-web's
+      // CategoryButton/Column; the app's settings.js and the packaged theme run
+      // against it in this same WebView2 document.
+      const nativeVoiceStyle = document.createElement("style");
+      nativeVoiceStyle.dataset.arachnidE2eForWebVoice = "";
+      nativeVoiceStyle.textContent = `
+        .e2e-forweb-column { display:flex; flex-direction:column; flex-grow:initial; margin:0; align-items:initial; justify-content:initial; }
+        .e2e-category-group { display:flex; flex-direction:column; gap:var(--gap-xs, 6px); border-radius:var(--borderRadius-xl, 28px); overflow:hidden; }
+        .e2e-category-details > summary { transition:0.3s; list-style:none; }
+        .e2e-category-details > summary::marker, .e2e-category-details > summary::-webkit-details-marker { display:none; }
+        .e2e-category-details.open > summary { margin-bottom:var(--gap-xs, 6px); }
+        .e2e-category-trigger { position:relative; display:flex; align-items:center; flex-direction:row; gap:16px; padding:13px; border-radius:var(--borderRadius-md, 12px); user-select:none; cursor:pointer; color:var(--md-sys-color-on-surface, #222); }
+        .e2e-category-icon { width:36px; height:36px; flex:0 0 36px; display:flex; align-items:center; justify-content:center; }
+        .e2e-category-content { min-width:0; display:flex; flex:1 1 auto; flex-direction:column; gap:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:500; }
+        .e2e-category-description { font-size:12px; line-height:16px; }
+        .e2e-category-action { width:24px; height:24px; flex:0 0 24px; display:grid; place-items:center; }
+        .e2e-category-menu { display:flex; flex-direction:column; gap:var(--gap-xs, 6px); border-radius:var(--borderRadius-md, 12px); transition:0.3s; scrollbar-width:none; overflow-x:hidden; overflow-y:auto; will-change:transform; }
+        .e2e-category-option { position:relative; display:flex; align-items:center; gap:16px; width:100%; min-width:0; min-height:60px; flex:0 0 auto; padding:13px; border-radius:var(--borderRadius-md, 12px); }
+        .e2e-voice-rest { height:900px; flex:0 0 auto; }
+      `;
+      document.head.append(nativeVoiceStyle);
+
+      const previousPagePosition = { left: settingsPage.style.left, top: settingsPage.style.top, zIndex: settingsPage.style.zIndex };
+      const previousVoiceTitle = pageTitle.querySelector(".e2e-breadcrumb-current")?.textContent ?? "Appearance";
+      const voicePage = document.createElement("div");
+      voicePage.className = "e2e-forweb-column";
+      voicePage.style.cssText = "gap:16px;min-width:0;padding-bottom:80px;";
+      voicePage.dataset.arachnidViewEnter = "forward";
+      const voiceSettings = document.createElement("div");
+      voiceSettings.className = "e2e-forweb-column";
+      voiceSettings.style.gap = "16px"; // VoiceSettings: <Column gap="lg">
+      const inputOptions = document.createElement("div");
+      inputOptions.className = "e2e-forweb-column";
+      inputOptions.style.gap = "12px"; // VoiceInputOptions: <Column>
       const voiceGroup = document.createElement("div");
-      voiceGroup.style.cssText = "display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;overflow:hidden;border-radius:24px;";
+      voiceGroup.className = "e2e-category-group";
+      voiceGroup.style.width = "100%";
       const voiceSelects = [];
-      for (const label of ["Select audio input", "Select audio output", "Select video input"]) {
-        const dropdown = document.createElement("div");
+
+      for (const [kind, label, iconName] of [
+        ["audioinput", "Select audio input", "mic"],
+        ["audiooutput", "Select audio output", "speaker"],
+        ["videoinput", "Select video input", "camera_video"],
+      ]) {
+        const dropdown = document.createElement("div"); // CategoryButton.Select's Details
+        dropdown.className = "e2e-category-details";
         const summary = document.createElement("summary");
-        const trigger = document.createElement("a");
-        trigger.className = "button";
-        trigger.style.cssText = "box-sizing:border-box;display:flex;align-items:center;gap:16px;width:100%;min-width:0;height:64px;padding:13px;";
+        const trigger = document.createElement("a"); // CategoryButton's Base
+        trigger.className = "e2e-category-trigger";
+        trigger.setAttribute("role", "button");
+        trigger.setAttribute("aria-expanded", "false");
         const icon = document.createElement("div");
-        icon.style.cssText = "width:36px;height:36px;flex:0 0 36px;";
+        icon.className = "e2e-category-icon";
+        icon.textContent = iconName;
         const content = document.createElement("div");
-        content.textContent = label;
-        content.style.cssText = "min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+        content.className = "e2e-category-content";
+        const title = document.createElement("span");
+        title.textContent = label;
+        const description = document.createElement("span");
+        description.className = "e2e-category-description";
+        description.textContent = `${label} option 7`;
+        content.append(title, description);
         const action = document.createElement("div");
-        action.style.cssText = "width:24px;height:24px;flex:0 0 24px;";
+        action.className = "e2e-category-action";
+        action.textContent = "expand_more";
         trigger.append(icon, content, action);
         summary.append(trigger);
-        const optionsPane = document.createElement("div");
-        optionsPane.style.cssText = "display:flex;flex-direction:column;gap:6px;height:0;overflow-y:auto;overflow-x:hidden;";
-        const selectedIndex = label === "Select audio output" ? 0 : 5;
+
+        const optionsPane = document.createElement("div"); // scrollable InnerColumn
+        optionsPane.className = "e2e-category-menu";
+        optionsPane.style.height = "0px"; // updatedHeight() from CategoryButton.Select
+        const selectedIndex = 6; // A real device need not be the default/first row.
         let selectedOption;
         for (let index = 0; index < 8; index++) {
           const option = document.createElement("a");
-          option.className = "button";
-          option.style.cssText = "box-sizing:border-box;display:flex;align-items:center;gap:16px;width:100%;min-width:0;min-height:60px;flex:0 0 auto;padding:13px;";
+          option.className = "e2e-category-option";
+          const blankIcon = document.createElement("div");
+          blankIcon.className = "e2e-category-icon"; // icon="blank"
           const optionTitle = document.createElement("div");
+          optionTitle.className = "e2e-category-content";
           optionTitle.textContent = `${label} option ${index + 1}`;
-          optionTitle.style.cssText = "min-width:0;flex:1 1 auto;";
           const radioAction = document.createElement("div");
-          radioAction.style.cssText = "width:24px;height:24px;flex:0 0 24px;";
+          radioAction.className = "e2e-category-action";
           const radio = document.createElement("mdui-radio");
           if (index === selectedIndex) {
             selectedOption = option;
             radio.setAttribute("checked", "");
-            option.setAttribute("aria-checked", "true");
           }
           radioAction.append(radio);
-          option.append(optionTitle, radioAction);
+          option.append(blankIcon, optionTitle, radioAction);
           optionsPane.append(option);
         }
         dropdown.append(summary, optionsPane);
         voiceGroup.append(dropdown);
-        dropdown.addEventListener("click", (event) => {
-          if (!summary.contains(event.target)) return;
+
+        // Same handler order as CategoryButton.Select: scroll the selected
+        // child into view BEFORE adding .open, then update the inline height.
+        dropdown.addEventListener("click", () => {
           const opening = !dropdown.classList.contains("open");
-          if (opening && optionsPane.scrollHeight > 340) selectedOption.scrollIntoView();
+          if (opening && optionsPane && optionsPane.scrollHeight > 340) selectedOption.scrollIntoView();
           dropdown.classList.toggle("open", opening);
+          trigger.setAttribute("aria-expanded", String(opening));
+          optionsPane.style.height = `${opening ? Math.min(optionsPane.scrollHeight, 340) : 0}px`;
         });
-        voiceSelects.push({ label, dropdown, trigger });
+        voiceSelects.push({ kind, label, dropdown, trigger, optionsPane });
       }
-      settingsColumn.append(voiceGroup);
-      const voiceTriggerMetrics = () => voiceSelects.map(({ label, trigger }) => {
-        const rect = trigger.getBoundingClientRect();
-        const style = getComputedStyle(trigger);
-        return {
-          label,
-          top: rect.top,
-          width: rect.width,
-          height: rect.height,
-          flex: style.flex,
-          minWidth: style.minWidth,
-          groupWidth: voiceGroup.getBoundingClientRect().width,
-        };
+
+      const volumeSliders = document.createElement("div");
+      volumeSliders.className = "e2e-forweb-column";
+      volumeSliders.style.gap = "12px";
+      for (const label of ["Input Volume", "Output Volume"]) {
+        const row = document.createElement("label");
+        row.style.cssText = "display:flex;align-items:center;gap:12px;min-height:40px;";
+        row.append(document.createTextNode(label));
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.style.flex = "1 1 auto";
+        row.append(slider);
+        volumeSliders.append(row);
+      }
+      inputOptions.append(voiceGroup, volumeSliders);
+      voiceSettings.append(inputOptions);
+      const voiceRest = document.createElement("div");
+      voiceRest.className = "e2e-voice-rest"; // VoiceProcessing/Channels/ScreenShare follow this section.
+      voiceSettings.append(voiceRest);
+      voicePage.append(voiceSettings);
+
+      // Put the real settings fixture on-screen and make it the active page so
+      // elementFromPoint and the actual scroll/clip ancestors are observable.
+      settingsPage.style.left = "24px";
+      settingsPage.style.top = "24px";
+      settingsPage.style.zIndex = "50000";
+      pageTitle.querySelector(".e2e-breadcrumb-current").textContent = "Voice";
+      settingsColumn.replaceChild(voicePage, appearancePage);
+      headerScrollPane.scrollTop = 0;
+      await sleep(260); // let the production page transition and title mirror settle
+      await frame();
+      await frame();
+
+      const roundMetric = (value) => Math.round(value * 100) / 100;
+      const describeElement = (element) => {
+        if (!element) return null;
+        const classes = typeof element.className === "string" ? element.className.trim().replace(/\s+/g, ".") : "";
+        return `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ""}${classes ? `.${classes}` : ""}`;
+      };
+      const voiceScrollMetrics = () => ({
+        settingsPane: roundMetric(headerScrollPane.scrollTop),
+        contentPane: roundMetric(headerContent.scrollTop),
+        windowX: roundMetric(window.scrollX),
+        windowY: roundMetric(window.scrollY),
       });
-      const voiceScrollMetrics = () => {
-        const metrics = (node) => ({
-          top: node.getBoundingClientRect().top,
-          height: node.getBoundingClientRect().height,
-          width: node.getBoundingClientRect().width,
-          clientWidth: node.clientWidth,
-          offsetWidth: node.offsetWidth,
-          scrollWidth: node.scrollWidth,
-          clientHeight: node.clientHeight,
-          scrollHeight: node.scrollHeight,
-          scrollTop: node.scrollTop,
-          scrollLeft: node.scrollLeft,
+      const voiceClipMetrics = (trigger) => {
+        const rect = trigger.getBoundingClientRect();
+        const visible = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+        const ancestors = [];
+        for (let node = trigger.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          const clipX = ["hidden", "clip", "auto", "scroll"].includes(style.overflowX);
+          const clipY = ["hidden", "clip", "auto", "scroll"].includes(style.overflowY);
+          if (!clipX && !clipY) continue;
+          const box = node.getBoundingClientRect();
+          const clip = {
+            left: box.left + node.clientLeft,
+            top: box.top + node.clientTop,
+            right: box.left + node.clientLeft + node.clientWidth,
+            bottom: box.top + node.clientTop + node.clientHeight,
+          };
+          if (clipX) {
+            visible.left = Math.max(visible.left, clip.left);
+            visible.right = Math.min(visible.right, clip.right);
+          }
+          if (clipY) {
+            visible.top = Math.max(visible.top, clip.top);
+            visible.bottom = Math.min(visible.bottom, clip.bottom);
+          }
+          ancestors.push({
+            element: describeElement(node),
+            overflowX: style.overflowX,
+            overflowY: style.overflowY,
+            clip: Object.fromEntries(Object.entries(clip).map(([key, value]) => [key, roundMetric(value)])),
+          });
+        }
+        const insetX = Math.min(8, rect.width / 4);
+        const insetY = Math.min(6, rect.height / 4);
+        const points = [
+          [rect.left + rect.width / 2, rect.top + rect.height / 2],
+          [rect.left + insetX, rect.top + rect.height / 2],
+          [rect.right - insetX, rect.top + rect.height / 2],
+          [rect.left + rect.width / 2, rect.top + insetY],
+          [rect.left + rect.width / 2, rect.bottom - insetY],
+        ];
+        const hitTests = points.map(([x, y]) => {
+          const hit = document.elementFromPoint(x, y);
+          return { point: [roundMetric(x), roundMetric(y)], hit: describeElement(hit), triggerOnTop: Boolean(hit && trigger.contains(hit)) };
         });
+        const headerRect = settingsPage.querySelector(":scope > .arachnid-settings-header")?.getBoundingClientRect();
+        const fullyInsideClips =
+          rect.left >= visible.left - 1 && rect.right <= visible.right + 1 &&
+          rect.top >= visible.top - 1 && rect.bottom <= visible.bottom + 1;
         return {
-          settingsPane: {
-            ...metrics(headerScrollPane),
-            scrollbarGutter: getComputedStyle(headerScrollPane).scrollbarGutter,
+          visibleBounds: Object.fromEntries(Object.entries(visible).map(([key, value]) => [key, roundMetric(value)])),
+          clippedPixels: {
+            left: roundMetric(Math.max(0, visible.left - rect.left)),
+            top: roundMetric(Math.max(0, visible.top - rect.top)),
+            right: roundMetric(Math.max(0, rect.right - visible.right)),
+            bottom: roundMetric(Math.max(0, rect.bottom - visible.bottom)),
           },
-          contentPane: metrics(headerContent),
-          settingsColumn: metrics(settingsColumn),
-          voiceGroup: {
-            ...metrics(voiceGroup),
-            overflowX: getComputedStyle(voiceGroup).overflowX,
-            overflowY: getComputedStyle(voiceGroup).overflowY,
-          },
-          document: {
-            clientWidth: document.documentElement.clientWidth,
-            scrollWidth: document.documentElement.scrollWidth,
-            scrollY: window.scrollY,
-          },
+          fullyInsideClips,
+          unobscured: hitTests.every((test) => test.triggerOnTop),
+          hitTests,
+          ancestors,
+          overlapsFixedHeader: Boolean(headerRect && rect.left < headerRect.right && rect.right > headerRect.left && rect.top < headerRect.bottom && rect.bottom > headerRect.top),
         };
       };
-      await frame();
-      const voiceBaseline = voiceTriggerMetrics();
-      const voiceScrollBaseline = voiceScrollMetrics();
-
-      const microphoneBeforeOutput = voiceSelects[0].trigger.getBoundingClientRect();
-      const groupBeforeOutput = voiceGroup.getBoundingClientRect();
-      const scrollBeforeOutput = voiceScrollMetrics();
-      const audioOutput = voiceSelects[1];
-      audioOutput.trigger.click();
-      await frame();
-      await frame();
-      await sleep(220);
-      const outputOpened = audioOutput.dropdown.classList.contains("open");
-      audioOutput.trigger.click();
-      await sleep(220);
-      await frame();
-      const microphoneAfterOutput = voiceSelects[0].trigger.getBoundingClientRect();
-      const groupAfterOutput = voiceGroup.getBoundingClientRect();
-      const scrollAfterOutput = voiceScrollMetrics();
-      const outputToggleState = {
-        outputOpened,
-        outputClosed: !audioOutput.dropdown.classList.contains("open"),
-        micTopBefore: microphoneBeforeOutput.top,
-        micTopAfter: microphoneAfterOutput.top,
-        micHeightBefore: microphoneBeforeOutput.height,
-        micHeightAfter: microphoneAfterOutput.height,
-        micInsideGroup:
-          microphoneAfterOutput.top >= groupAfterOutput.top - 1 &&
-          microphoneAfterOutput.bottom <= groupAfterOutput.bottom + 1,
-        groupTopBefore: groupBeforeOutput.top,
-        groupTopAfter: groupAfterOutput.top,
-        groupHeightBefore: groupBeforeOutput.height,
-        groupHeightAfter: groupAfterOutput.height,
-        groupScrollBefore: scrollBeforeOutput.voiceGroup.scrollTop,
-        groupScrollAfter: scrollAfterOutput.voiceGroup.scrollTop,
-        groupOverflow: [scrollAfterOutput.voiceGroup.overflowX, scrollAfterOutput.voiceGroup.overflowY],
-        settingsScrollBefore: scrollBeforeOutput.settingsPane.scrollTop,
-        settingsScrollAfter: scrollAfterOutput.settingsPane.scrollTop,
-        contentScrollBefore: scrollBeforeOutput.contentPane.scrollTop,
-        contentScrollAfter: scrollAfterOutput.contentPane.scrollTop,
-        windowScrollBefore: scrollBeforeOutput.document.scrollY,
-        windowScrollAfter: scrollAfterOutput.document.scrollY,
-      };
-      await check(
-        "mint-switch: открытие и закрытие аудиовыхода не обрезает шторку аудиовхода",
-        outputToggleState.outputOpened &&
-          outputToggleState.outputClosed &&
-          Math.abs(outputToggleState.micTopAfter - outputToggleState.micTopBefore) <= 1 &&
-          Math.abs(outputToggleState.micHeightAfter - outputToggleState.micHeightBefore) <= 1 &&
-          outputToggleState.micInsideGroup &&
-          Math.abs(outputToggleState.groupTopAfter - outputToggleState.groupTopBefore) <= 1 &&
-          Math.abs(outputToggleState.groupHeightAfter - outputToggleState.groupHeightBefore) <= 1 &&
-          outputToggleState.groupScrollAfter === outputToggleState.groupScrollBefore &&
-          outputToggleState.groupOverflow.every((value) => value === "visible") &&
-          outputToggleState.settingsScrollAfter === outputToggleState.settingsScrollBefore &&
-          outputToggleState.contentScrollAfter === outputToggleState.contentScrollBefore &&
-          outputToggleState.windowScrollAfter === outputToggleState.windowScrollBefore,
-        outputToggleState,
-        { measured: true },
-      );
-
-      for (const [index, voiceSelect] of voiceSelects.entries()) {
-        voiceSelect.trigger.click();
-        await frame();
-        await frame();
-        const afterOpen = voiceTriggerMetrics();
-        const scrollAfterOpen = voiceScrollMetrics();
-        const changed = afterOpen.map((metric, metricIndex) => ({
-          label: metric.label,
-          before: voiceBaseline[metricIndex].width,
-          after: metric.width,
-          delta: Math.round((metric.width - voiceBaseline[metricIndex].width) * 100) / 100,
-        }));
-        const scrollOverflowGrew =
-          scrollAfterOpen.settingsPane.scrollHeight > voiceScrollBaseline.settingsPane.scrollHeight;
-        const paneWidthStayedStable =
-          scrollAfterOpen.settingsPane.clientWidth === voiceScrollBaseline.settingsPane.clientWidth;
-        const openCount = voiceSelects.filter(({ dropdown }) => dropdown.classList.contains("open")).length;
-        await check(
-          `mint-switch: открытие голосового селектора ${index + 1} не сужает кнопки соседних шторок`,
-          changed.every((metric) => Math.abs(metric.delta) <= 1) &&
-            scrollOverflowGrew &&
-            paneWidthStayedStable &&
-            voiceScrollBaseline.settingsPane.scrollbarGutter === "stable" &&
-            openCount === 1,
-          {
-            label: voiceSelect.label,
-            changed,
-            baseline: voiceBaseline,
-            afterOpen,
-            scrollBefore: voiceScrollBaseline,
-            scrollAfter: scrollAfterOpen,
-            openCount,
+      const measureVoiceSelect = (select) => {
+        const rect = select.trigger.getBoundingClientRect();
+        const style = getComputedStyle(select.trigger);
+        const groupStyle = getComputedStyle(voiceGroup);
+        const detailsStyle = getComputedStyle(select.dropdown);
+        const menuStyle = getComputedStyle(select.optionsPane);
+        const menuRect = select.optionsPane.getBoundingClientRect();
+        return {
+          label: select.label,
+          open: select.dropdown.classList.contains("open"),
+          trigger: {
+            left: roundMetric(rect.left),
+            top: roundMetric(rect.top),
+            right: roundMetric(rect.right),
+            bottom: roundMetric(rect.bottom),
+            width: roundMetric(rect.width),
+            height: roundMetric(rect.height),
+            borderRadius: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius],
+            overflow: [style.overflowX, style.overflowY],
+            flex: style.flex,
           },
+          clipping: voiceClipMetrics(select.trigger),
+          group: {
+            top: roundMetric(voiceGroup.getBoundingClientRect().top),
+            height: roundMetric(voiceGroup.getBoundingClientRect().height),
+            overflow: [groupStyle.overflowX, groupStyle.overflowY],
+            position: groupStyle.position,
+            zIndex: groupStyle.zIndex,
+          },
+          details: { position: detailsStyle.position, zIndex: detailsStyle.zIndex },
+          menu: {
+            top: roundMetric(menuRect.top),
+            height: roundMetric(menuRect.height),
+            maxHeight: menuStyle.maxHeight,
+            visibility: menuStyle.visibility,
+            opacity: menuStyle.opacity,
+            position: menuStyle.position,
+            overflow: [menuStyle.overflowX, menuStyle.overflowY],
+            scrollTop: select.optionsPane.scrollTop,
+            scrollHeight: select.optionsPane.scrollHeight,
+          },
+          scroll: voiceScrollMetrics(),
+        };
+      };
+      const settleVoiceSelect = async () => {
+        await frame();
+        await frame();
+        await sleep(220);
+        await frame();
+      };
+      const sameTriggerGeometry = (left, right) =>
+        ["left", "top", "width", "height"].every((key) => Math.abs(left.trigger[key] - right.trigger[key]) <= 1) &&
+        JSON.stringify(left.trigger.borderRadius) === JSON.stringify(right.trigger.borderRadius);
+      const passesVoiceVisibility = (measurement) =>
+        measurement.clipping.fullyInsideClips &&
+        measurement.clipping.unobscured &&
+        measurement.group.overflow.every((value) => value === "visible") &&
+        measurement.trigger.borderRadius.every((value) => value === "14px");
+
+      const voiceDomMatchesForWeb =
+        voiceSettings.parentElement === voicePage &&
+        inputOptions.parentElement === voiceSettings &&
+        voiceGroup.parentElement === inputOptions &&
+        voiceGroup.children.length === 3 &&
+        voiceSelects.every(({ dropdown, trigger, optionsPane }) =>
+          dropdown.parentElement === voiceGroup &&
+          dropdown.firstElementChild?.tagName === "SUMMARY" &&
+          dropdown.firstElementChild.firstElementChild === trigger &&
+          dropdown.lastElementChild === optionsPane &&
+          optionsPane.children.length === 8,
+        );
+      const voiceBaseline = voiceSelects.map(measureVoiceSelect);
+      const voiceScrollBaseline = voiceScrollMetrics();
+      const voicePairResults = [];
+
+      // Exercise every ordered pair; the first two cases reproduce the user's
+      // exact mic -> audio-output close cycle and the mic -> video-input cycle.
+      for (const [targetIndex, siblingIndex] of [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]]) {
+        const target = voiceSelects[targetIndex];
+        const sibling = voiceSelects[siblingIndex];
+        headerScrollPane.scrollTop = 0;
+        await frame();
+        const before = measureVoiceSelect(target);
+        target.trigger.click();
+        await settleVoiceSelect();
+        const targetOpen = measureVoiceSelect(target);
+        sibling.trigger.click();
+        await settleVoiceSelect();
+        const siblingOpen = measureVoiceSelect(target);
+        const siblingState = measureVoiceSelect(sibling);
+        sibling.trigger.click();
+        await settleVoiceSelect();
+        const afterSiblingClose = measureVoiceSelect(target);
+        const afterScroll = voiceScrollMetrics();
+        const pairState = {
+          target: target.label,
+          sibling: sibling.label,
+          selectedOptionIndex: 6,
+          targetOpenedFirst: targetOpen.open,
+          targetClosedWhenSiblingOpened: !siblingOpen.open,
+          siblingOpened: siblingState.open,
+          siblingClosed: !sibling.dropdown.classList.contains("open"),
+          before,
+          targetOpen,
+          siblingOpen: { ...siblingOpen, siblingPanel: siblingState.menu },
+          afterSiblingClose,
+          scrollBefore: before.scroll,
+          scrollWhileSiblingOpen: siblingOpen.scroll,
+          scrollAfter: afterScroll,
+          stableAfterOpen: sameTriggerGeometry(before, targetOpen),
+          stableAfterSiblingOpen: sameTriggerGeometry(before, siblingOpen),
+          stableAfterSiblingClose: sameTriggerGeometry(before, afterSiblingClose),
+          visibleBefore: passesVoiceVisibility(before),
+          visibleWhileTargetOpen: passesVoiceVisibility(targetOpen),
+          visibleWhileSiblingOpen: passesVoiceVisibility(siblingOpen),
+          visibleAfterSiblingClose: passesVoiceVisibility(afterSiblingClose),
+          pageScrollStayedPut:
+            before.scroll.settingsPane === targetOpen.scroll.settingsPane &&
+            before.scroll.settingsPane === siblingOpen.scroll.settingsPane &&
+            before.scroll.settingsPane === afterScroll.settingsPane &&
+            before.scroll.contentPane === afterScroll.contentPane &&
+            before.scroll.windowY === afterScroll.windowY,
+        };
+        voicePairResults.push(pairState);
+        await check(
+          `mint-switch: ${target.label} остаётся целой при цикле ${sibling.label} open/close`,
+          voiceDomMatchesForWeb &&
+            pairState.targetOpenedFirst &&
+            pairState.targetClosedWhenSiblingOpened &&
+            pairState.siblingOpened &&
+            pairState.siblingClosed &&
+            pairState.stableAfterOpen &&
+            pairState.stableAfterSiblingOpen &&
+            pairState.stableAfterSiblingClose &&
+            pairState.visibleBefore &&
+            pairState.visibleWhileTargetOpen &&
+            pairState.visibleWhileSiblingOpen &&
+            pairState.visibleAfterSiblingClose &&
+            pairState.pageScrollStayedPut,
+          { voiceDomMatchesForWeb, ...pairState },
           { measured: true },
         );
       }
-      voiceSelects.at(-1)?.trigger.click();
-      await frame();
-      await frame();
-      const voiceAfterClose = voiceTriggerMetrics();
       await check(
-        "mint-switch: закрытие нижней голосовой шторки не меняет ширину кнопок",
-        voiceAfterClose.every((metric, index) => Math.abs(metric.width - voiceBaseline[index].width) <= 1),
-        { baseline: voiceBaseline, afterClose: voiceAfterClose, scrollAfterClose: voiceScrollMetrics() },
-        { measured: true },
+        "mint-switch: разметка трёх аудио-/видеоселекторов совпадает со структурой for-web",
+        voiceDomMatchesForWeb && voicePairResults.length === 6 &&
+          voiceScrollBaseline.settingsPane === 0,
+        { voiceDomMatchesForWeb, voiceScrollBaseline, pairs: voicePairResults.map(({ target, sibling }) => [target, sibling]) },
       );
-      voiceGroup.remove();
+
+      settingsColumn.replaceChild(appearancePage, voicePage);
+      pageTitle.querySelector(".e2e-breadcrumb-current").textContent = previousVoiceTitle;
+      settingsPage.style.left = previousPagePosition.left;
+      settingsPage.style.top = previousPagePosition.top;
+      settingsPage.style.zIndex = previousPagePosition.zIndex;
       headerScrollPane.scrollTop = 0;
+      nativeVoiceStyle.remove();
+      await frame();
+      await frame();
 
       // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
       // the seam radius) and the inline plugin page, not only the legacy dialog.

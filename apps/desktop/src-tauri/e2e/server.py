@@ -26,6 +26,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PORT = 8765
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE
+THEME_CSS = Path(sys.argv[2]) if len(sys.argv) > 2 else None
 
 FILES = {
     "/app/": (HERE / "app" / "index.html", "text/html; charset=utf-8"),
@@ -134,6 +135,19 @@ class Handler(BaseHTTPRequestHandler):
                 ).encode("utf-8"),
                 "application/json",
             )
+            return
+        if path == "/e2e/mint-switch.css":
+            if THEME_CSS is None or not THEME_CSS.is_file():
+                self.send_error(404)
+                return
+            self.reply(THEME_CSS.read_bytes(), "text/css; charset=utf-8")
+            return
+        if path == "/e2e/theme-provenance.json":
+            provenance = OUT / "theme-provenance.json"
+            if not provenance.is_file():
+                self.send_error(404)
+                return
+            self.reply(provenance.read_bytes(), "application/json; charset=utf-8")
             return
         history = HISTORY_PATH.fullmatch(path)
         if history:

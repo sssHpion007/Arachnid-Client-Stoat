@@ -15,6 +15,9 @@ $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $work = Join-Path ([System.IO.Path]::GetTempPath()) "arachnid-e2e"
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+$logs = Join-Path $here "logs"
+if (Test-Path $logs) { Remove-Item -Recurse -Force $logs }
+New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $data = Join-Path $work "data"
 $out = Join-Path $work "out"
 New-Item -ItemType Directory -Force -Path $data, $out | Out-Null
@@ -28,22 +31,82 @@ app_url = "http://127.0.0.1:8765/app/"
 # плагин-папка для проверки API плагинов: выключен, пока его не включит test.js
 Copy-Item -Recurse -Path (Join-Path $here "plugins") -Destination (Join-Path $data "plugins")
 
-# CSS-тема для проверки, что перестановка флажков живёт только в теме,
-# а штатный выбор режима и акцентного цвета остаётся доступен с темой.
-$repo = (Resolve-Path (Join-Path $here "..\..\..\..")).Path
-$themes = Join-Path $data "themes"
-New-Item -ItemType Directory -Force -Path $themes | Out-Null
-Copy-Item -Recurse -Path (Join-Path $repo "themes\mint-switch") -Destination $themes
+# Windows-артефакт содержит portable EXE и именно ту папку темы, с которой
+# собран тестовый билд. Не подменяем её копией из исходников репозитория.
+$exePath = (Resolve-Path -LiteralPath $Exe).Path
+$artifactTheme = Join-Path (Split-Path -Parent $exePath) "themes\mint-switch"
+$artifactCss = Join-Path $artifactTheme "theme.css"
+if (-not (Test-Path -LiteralPath (Join-Path $artifactTheme "theme.toml")) -or
+    -not (Test-Path -LiteralPath $artifactCss)) {
+  throw "В артефакте рядом с ArachnidClient.exe отсутствует themes/mint-switch/theme.toml или theme.css"
+}
 
+$themes = Join-Path $data "themes"
+$installedTheme = Join-Path $themes "mint-switch"
+New-Item -ItemType Directory -Force -Path $themes | Out-Null
+Copy-Item -Recurse -Force -LiteralPath $artifactTheme -Destination $themes
+$installedCss = Join-Path $installedTheme "theme.css"
+
+function Get-ThemeTreeHash([string]$Path) {
+  $root = (Resolve-Path -LiteralPath $Path).Path.TrimEnd([System.IO.Path]::DirectorySeparatorChar)
+  $entries = @(
+    Get-ChildItem -LiteralPath $root -File -Recurse |
+      Sort-Object FullName |
+      ForEach-Object {
+        $relative = [System.IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/')
+        $fileHash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$relative`n$fileHash"
+      }
+  )
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes(($entries -join "`n"))
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  try { [Convert]::ToHexString($sha.ComputeHash($bytes)).ToLowerInvariant() }
+  finally { $sha.Dispose() }
+}
+
+$artifactCssHash = (Get-FileHash -LiteralPath $artifactCss -Algorithm SHA256).Hash.ToLowerInvariant()
+$installedCssHash = (Get-FileHash -LiteralPath $installedCss -Algorithm SHA256).Hash.ToLowerInvariant()
+$artifactThemeHash = Get-ThemeTreeHash $artifactTheme
+$installedThemeHash = Get-ThemeTreeHash $installedTheme
+
+$provenance = [ordered]@{
+  executable = $exePath
+  artifactTheme = $artifactTheme
+  installedTheme = $installedTheme
+  dataDirectory = $data
+  logDirectory = $out
+  artifactLogDirectory = $logs
+  artifactCssSha256 = $artifactCssHash
+  installedCssSha256 = $installedCssHash
+  artifactThemeTreeSha256 = $artifactThemeHash
+  installedThemeTreeSha256 = $installedThemeHash
+}
+$provenancePath = Join-Path $out "theme-provenance.json"
+$provenance | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 -Path $provenancePath
+Copy-Item -Force -LiteralPath $provenancePath -Destination $logs
+Write-Host "E2E data directory: $data"
+Write-Host "E2E logs directory: $out"
+Write-Host "Theme artifact directory: $artifactTheme"
+Write-Host "Theme installed directory: $installedTheme"
+Write-Host "mint-switch theme.css SHA-256 (artifact):  $artifactCssHash"
+Write-Host "mint-switch theme.css SHA-256 (installed): $installedCssHash"
+Write-Host "mint-switch theme tree SHA-256 (artifact):  $artifactThemeHash"
+Write-Host "mint-switch theme tree SHA-256 (installed): $installedThemeHash"
+if ($artifactCssHash -ne $installedCssHash -or $artifactThemeHash -ne $installedThemeHash) {
+  throw "Хеши темы не совпадают: CSS artifact=$artifactCssHash installed=$installedCssHash; tree artifact=$artifactThemeHash installed=$installedThemeHash; data=$data; logs=$out; uploaded logs=$logs"
+}
+
+$serverScript = Join-Path $here "server.py"
+$serverArguments = @($serverScript, $out, $installedCss) | ForEach-Object { '"' + $_ + '"' }
 $server = Start-Process -PassThru -NoNewWindow -FilePath python `
-  -ArgumentList @((Join-Path $here "server.py"), $out) `
+  -ArgumentList $serverArguments `
   -RedirectStandardOutput (Join-Path $work "server.out.txt") `
   -RedirectStandardError (Join-Path $work "server.err.txt")
 Start-Sleep -Seconds 2
 
 $env:ARACHNID_CLIENT_DIR = $data
 $env:RUST_LOG = "info"
-$client = Start-Process -PassThru -FilePath (Resolve-Path $Exe)
+$client = Start-Process -PassThru -FilePath $exePath
 
 $result = Join-Path $out "result.json"
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
@@ -105,7 +168,7 @@ $ordered = @($failed) + @($checks | Where-Object { $_.ok -and $_.measured }) + @
 $summary = foreach ($check in $ordered) {
   $mark = if ($check.ok) { "OK  " } else { "FAIL" }
   # подробности — у проваленных проверок и у замеров
-  $details = if (($check.ok -and -not $check.measured) -or $null -eq $check.details) { "" } else { " — " + ($check.details | ConvertTo-Json -Compress -Depth 5) }
+  $details = if (($check.ok -and -not $check.measured) -or $null -eq $check.details) { "" } else { " — " + ($check.details | ConvertTo-Json -Compress -Depth 9) }
   "$mark [шаг $($check.step)] $($check.name)$details"
 }
 if ($failed.Count -gt 0) {
