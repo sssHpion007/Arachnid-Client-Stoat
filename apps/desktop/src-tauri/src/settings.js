@@ -132,7 +132,7 @@
   box-sizing: border-box; width: 100%; min-width: 0;
   display: flex !important; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
 }
-[data-arachnid-title-row] > :first-child { flex: 1 1 0; min-width: 0; }
+[data-arachnid-title-row] > :first-child { flex: 1 1 auto; min-width: 0; }
 [data-arachnid-title-row] > .arachnid-buttons {
   flex: 0 0 auto; margin-inline-start: auto; line-height: normal;
 }

@@ -148,21 +148,6 @@
     const headerBox = clone.getBoundingClientRect();
     const buttons = [...(actions?.querySelectorAll(".arachnid-button") ?? [])];
     const buttonRows = new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
-    const rect = (box) =>
-      box &&
-      Object.fromEntries(
-        ["left", "top", "right", "bottom", "width", "height"].map((key) => [key, Math.round(box[key] * 10) / 10]),
-      );
-    const childLayouts = [...clone.children].map((child) => {
-      const style = getComputedStyle(child);
-      return {
-        className: child.className,
-        rect: rect(child.getBoundingClientRect()),
-        flex: style.flex,
-        minWidth: style.minWidth,
-        width: style.width,
-      };
-    });
     const metrics = {
       display: getComputedStyle(clone).display,
       actionsInHeading: actions?.parentElement === clone,
@@ -174,16 +159,6 @@
       actionsRightAligned: Boolean(actionsBox && Math.abs(headerBox.right - actionsBox.right) <= 1),
       buttonCount: buttons.length,
       buttonRows: buttonRows.size,
-      header: rect(headerBox),
-      heading: rect(headingBox),
-      headingParent: rect(heading?.parentElement?.getBoundingClientRect()),
-      actions: rect(actionsBox),
-      children: childLayouts,
-      rowStyle: {
-        alignItems: getComputedStyle(clone).alignItems,
-        flexWrap: getComputedStyle(clone).flexWrap,
-        justifyContent: getComputedStyle(clone).justifyContent,
-      },
     };
     probe.remove();
     return metrics;
