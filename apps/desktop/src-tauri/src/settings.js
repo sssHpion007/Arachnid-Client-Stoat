@@ -1863,9 +1863,10 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       .trim();
 
   /**
-   * Кнопки «Папка тем» и «QuickCSS» — справа напротив заголовка «Внешний
-   * вид», как «Папка плагинов» в «Плагинах». Заголовок — первый элемент
-   * колонки (Text с Breadcrumbs): он один на все страницы настроек, поэтому
+   * Кнопки «Каталог», «Папка» и «QuickCSS» — справа напротив заголовка
+   * «Внешний вид», как короткие подписи в разделе «Плагины»; полные подписи
+   * остаются в title и aria-label. Заголовок — первый элемент колонки (Text с
+   * Breadcrumbs): он один на все страницы настроек, поэтому
    * кнопки стоят в нём, только пока открыт «Внешний вид» и заголовок тот
    * же — for-web меняет его сразу при переходе, а страница уходит после
    * анимации.
@@ -1912,20 +1913,26 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
   /** Те же кнопки, что «Папка плагинов» в разделе «Плагины» */
   const appearanceButtons = () => {
-    const labeledButton = (label, onClick, variant, iconName) => {
+    const labeledButton = (label, onClick, variant, iconName, accessibleLabel = label) => {
       const control = button(label, onClick, variant, iconName);
-      control.title = label;
-      control.setAttribute("aria-label", label);
+      control.title = accessibleLabel;
+      control.setAttribute("aria-label", accessibleLabel);
       return control;
     };
-    const catalog = labeledButton(text.themeCatalog, () => openCatalog("themes"), "filled", "download");
+    const catalog = labeledButton(
+      text.pluginCatalogButton,
+      () => openCatalog("themes"),
+      "filled",
+      "download",
+      text.themeCatalog,
+    );
     Object.assign(catalog, {
       onpointerenter: () => prefetchCatalog("themes"),
       onfocus: () => prefetchCatalog("themes"),
     });
     return [
       catalog,
-      labeledButton(text.openThemes, () => openFolder("themes"), undefined, "folder_open"),
+      labeledButton(text.pluginsFolderButton, () => openFolder("themes"), undefined, "folder_open", text.openThemes),
       labeledButton(text.quickCss, openQuickCss, undefined, "css"),
     ];
   };

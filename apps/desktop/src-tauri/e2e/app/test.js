@@ -1803,6 +1803,91 @@ ${sidebarGroup("", [
         themeCssProvenance,
         { measured: true },
       );
+
+      // Exercise the compact media query in a narrow same-origin WebView. The
+      // close rail should overlay only the top strip, not reserve width beside
+      // the settings scroller for the full height of the sheet.
+      const compactFrame = document.createElement("iframe");
+      compactFrame.setAttribute("aria-hidden", "true");
+      compactFrame.tabIndex = -1;
+      compactFrame.style.cssText = "position:fixed;left:-10000px;top:0;width:320px;height:480px;border:0;";
+      document.body.append(compactFrame);
+      const compactDocument = await waitFor(() => {
+        const current = compactFrame.contentDocument;
+        return current?.body ? current : null;
+      }, 3000, 25);
+      compactDocument.documentElement.style.cssText = "width:100%;height:100%;";
+      compactDocument.body.style.cssText = "width:100%;height:100%;margin:0;";
+      const compactThemeStyle = compactDocument.createElement("style");
+      compactThemeStyle.textContent = themeCss;
+      compactDocument.head.append(compactThemeStyle);
+      const compactOverlay = compactDocument.createElement("div");
+      compactOverlay.className = "settings_overlay";
+      compactOverlay.style.cssText = "box-sizing:border-box;position:relative;display:flex;width:100%;height:100%;overflow:hidden;";
+      const compactSidebar = compactDocument.createElement("div");
+      compactSidebar.className = "settings_sidebar";
+      compactSidebar.style.cssText = "box-sizing:border-box;flex:0 0 64px;width:64px;";
+      const compactContent = compactDocument.createElement("div");
+      compactContent.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;min-width:0;height:100%;";
+      const compactScroller = compactDocument.createElement("div");
+      compactScroller.className = "settings_cont";
+      compactScroller.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;min-width:0;height:100%;overflow:auto;";
+      const compactColumn = compactDocument.createElement("div");
+      compactColumn.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;";
+      const compactTitle = compactDocument.createElement("div");
+      compactTitle.className = "title";
+      const compactBody = compactDocument.createElement("div");
+      compactBody.style.cssText = "height:900px;flex:0 0 auto;";
+      compactColumn.append(compactTitle, compactBody);
+      compactScroller.append(compactColumn);
+      const compactRail = compactDocument.createElement("div");
+      compactRail.className = "e2e-action-rail";
+      compactRail.style.cssText = "box-sizing:border-box;position:relative;display:flex;flex:0 0 56px;width:56px;height:100%;";
+      const compactClose = compactDocument.createElement("div");
+      compactClose.className = "close";
+      const compactCloseButton = compactDocument.createElement("button");
+      compactCloseButton.type = "button";
+      compactCloseButton.textContent = "close";
+      compactClose.append(compactCloseButton);
+      compactRail.append(compactClose);
+      compactContent.append(compactScroller, compactRail);
+      compactOverlay.append(compactSidebar, compactContent);
+      compactDocument.body.append(compactOverlay);
+      const compactScrollerRect = compactScroller.getBoundingClientRect();
+      const compactContentRect = compactContent.getBoundingClientRect();
+      const compactRailRect = compactRail.getBoundingClientRect();
+      const compactCloseRect = compactCloseButton.getBoundingClientRect();
+      const compactCloseHit = compactDocument.elementFromPoint(
+        compactCloseRect.left + compactCloseRect.width / 2,
+        compactCloseRect.top + compactCloseRect.height / 2,
+      );
+      const compactMetrics = {
+        viewportWidth: compactFrame.contentWindow.innerWidth,
+        compactMediaActive: compactFrame.contentWindow.matchMedia("(max-width: 840px)").matches,
+        scrollerWidth: Math.round(compactScrollerRect.width),
+        scrollerRight: Math.round(compactScrollerRect.right),
+        contentRight: Math.round(compactContentRect.right),
+        scrollerEndsAtContentEdge: Math.abs(compactScrollerRect.right - compactContentRect.right) <= 1,
+        railPosition: compactFrame.contentWindow.getComputedStyle(compactRail).position,
+        railSize: [Math.round(compactRailRect.width), Math.round(compactRailRect.height)],
+        scrollerPaddingEnd: compactFrame.contentWindow.getComputedStyle(compactScroller).paddingInlineEnd,
+        titlePaddingEnd: compactFrame.contentWindow.getComputedStyle(compactTitle).paddingInlineEnd,
+        closeRemainsClickable: compactClose.contains(compactCloseHit),
+      };
+      compactFrame.remove();
+      await check(
+        "mint-switch: в компактных настройках нет пустого рельса после скроллера",
+        compactMetrics.compactMediaActive &&
+          compactMetrics.scrollerEndsAtContentEdge &&
+          compactMetrics.railPosition === "absolute" &&
+          compactMetrics.railSize[1] === 72 &&
+          compactMetrics.scrollerPaddingEnd === "8px" &&
+          compactMetrics.titlePaddingEnd === "56px" &&
+          compactMetrics.closeRemainsClickable,
+        compactMetrics,
+        { measured: true },
+      );
+
       // The fixture follows for-web's SettingsSidebar + SettingsContent +
       // ActionRail structure. It runs the production settings.js and theme in
       // WebView2, but is not the live for-web page; do not treat it as visual
@@ -2531,6 +2616,7 @@ ${sidebarGroup("", [
         .map(buttonMetrics);
       const appearanceHeader = {
         labels: [...(liveAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
+        accessibleLabels: [...(liveAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.getAttribute("aria-label")),
         right: actionsBox ? Math.round(headerMain.getBoundingClientRect().right - actionsBox.right) : null,
         titleConnected: Boolean(liveAppearanceHeaderTitle?.isConnected),
         titleWasRebuilt: liveAppearanceHeaderTitle !== appearanceHeaderTitle,
@@ -2614,7 +2700,8 @@ ${sidebarGroup("", [
       pageTitle.remove();
       await check(
         "«Внешний вид»: каталог тем, папка тем и QuickCSS напротив заголовка",
-        ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
+        ["Каталог,Папка,QuickCSS", "Catalog,Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
+          ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.accessibleLabels.join()) &&
           appearanceHeader.right >= 0 &&
           appearanceHeader.right <= 10 &&
           appearanceHeader.titleConnected &&

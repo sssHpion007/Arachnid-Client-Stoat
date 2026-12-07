@@ -1350,9 +1350,38 @@ mdui-checkbox:focus-visible::part(control) {
     fill: var(--md-sys-color-on-surface) !important;
   }
 
+  .settings_overlay > .settings_sidebar + div {
+    position: relative !important;
+  }
+
   .settings_overlay > .settings_sidebar + div > .settings_cont {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
     padding-block-start: 8px !important;
-    padding-inline-end: 56px !important;
+    padding-inline-end: 8px !important;
+  }
+
+  /* Keep the close button in the top strip without reserving an empty rail
+     beside the settings scroller for the full height of the sheet. */
+  .settings_overlay > .settings_sidebar + div > div:has(> .close) {
+    box-sizing: border-box !important;
+    position: absolute !important;
+    inset-block-start: 0 !important;
+    inset-block-end: auto !important;
+    inset-inline-end: 0 !important;
+    z-index: 4;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    height: 72px !important;
+    min-height: 72px !important;
+    max-height: 72px !important;
+    flex: 0 0 0 !important;
+    padding: 0 !important;
+    pointer-events: none;
   }
 
   .settings_overlay .settings_cont > div > .title {
@@ -1364,7 +1393,7 @@ mdui-checkbox:focus-visible::part(control) {
     min-width: 0;
     min-height: 56px;
     margin: 0;
-    padding-inline: 0 !important;
+    padding-inline: 0 56px !important;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1378,6 +1407,7 @@ mdui-checkbox:focus-visible::part(control) {
     inset-block-start: 0;
     min-height: 56px;
     padding-block: 8px;
+    padding-inline-end: 56px !important;
     flex-wrap: nowrap;
     background: var(--md-sys-color-surface-container-highest);
   }
@@ -1393,6 +1423,7 @@ mdui-checkbox:focus-visible::part(control) {
     inset-inline-end: 8px;
     z-index: 4;
     width: 40px;
+    pointer-events: auto;
     height: 40px;
     display: grid;
     place-items: center;
