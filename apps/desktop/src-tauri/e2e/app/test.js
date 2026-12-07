@@ -1634,6 +1634,11 @@
       const settingsPage = document.createElement("div");
       settingsPage.className = "settings_overlay";
       settingsPage.style.cssText = "position:fixed;left:-10000px;top:0;margin:0;animation:none!important;";
+      const settingCardThemeTokens = {
+        "--md-sys-color-secondary-container": "rgb(64, 71, 85)",
+        "--md-sys-color-on-secondary-container": "rgb(236, 238, 244)",
+      };
+      for (const [name, value] of Object.entries(settingCardThemeTokens)) settingsPage.style.setProperty(name, value);
       settingsPage.innerHTML = `<div class="settings_sidebar"><div><div class="content"><div class="e2e-column">
 <div class="e2e-prepend">
 <a class="button back" aria-hidden="true" style="display:none"><span class="material-symbols-outlined">arrow_back</span><div><span>Back</span></div></a>
@@ -2621,6 +2626,7 @@ ${sidebarGroup("", [
       // the seam radius) and the inline plugin page, not only the legacy dialog.
       const settingsThemeProbe = document.createElement("div");
       settingsThemeProbe.className = "settings_overlay";
+      for (const [name, value] of Object.entries(settingCardThemeTokens)) settingsThemeProbe.style.setProperty(name, value);
       const probeSidebar = document.createElement("div");
       probeSidebar.className = "settings_sidebar";
       const probePane = document.createElement("div");
@@ -3289,7 +3295,7 @@ ${sidebarGroup("", [
               metric.position === "absolute" &&
               metric.centerDelta <= 1,
           ),
-        qolCardMetrics,
+        { cardCount: qolCardMetrics.length, rows: qolCardMetrics },
       );
 
       await check(
