@@ -1819,7 +1819,7 @@ ${sidebarGroup("", [
       compactDocument.documentElement.style.cssText = "width:100%;height:100%;";
       compactDocument.body.style.cssText = "width:100%;height:100%;margin:0;";
       const compactThemeStyle = compactDocument.createElement("style");
-      compactThemeStyle.textContent = themeCss;
+      compactThemeStyle.textContent = installedThemeCss;
       compactDocument.head.append(compactThemeStyle);
       const compactOverlay = compactDocument.createElement("div");
       compactOverlay.className = "settings_overlay";
