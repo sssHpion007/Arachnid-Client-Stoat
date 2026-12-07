@@ -1,0 +1,1527 @@
+/* Rounded-square switches: order and state colors belong to this theme only. */
+
+/* Settings-page transitions are opt-in to this theme; JS only marks the active
+   content pane, never the sidebar. The short offset mirrors ArachnidMP. */
+.settings_overlay {
+  --arachnid-settings-page-transitions: enabled;
+  --arachnid-mint-settings-dropdown-scroll: preserve;
+}
+
+.settings_overlay > .settings_sidebar + div,
+.settings_overlay > .settings_sidebar + div > .settings_cont {
+  /* The visible seam is on the outer scrollable content pane; reset the inner pane too. */
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-start-start-radius: 0 !important;
+  border-end-start-radius: 0 !important;
+}
+
+.settings_overlay .arachnid-page-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings_overlay .arachnid-page-heading > .arachnid-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@keyframes arachnid-mint-settings-page-forward {
+  from { opacity: 0; translate: 28px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes arachnid-mint-settings-page-backward {
+  from { opacity: 0; translate: -28px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* for-web also animates page content with Motion One's transform (including
+   a vertical rise); suppress it while the theme supplies the single slide. */
+.settings_overlay [data-arachnid-view-enter] {
+  transform: none !important;
+}
+
+.settings_overlay [data-arachnid-view-enter="forward"] {
+  animation: arachnid-mint-settings-page-forward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.settings_overlay [data-arachnid-view-enter="backward"] {
+  animation: arachnid-mint-settings-page-backward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings_overlay [data-arachnid-view-enter] {
+    animation: none !important;
+  }
+}
+mdui-checkbox::part(control) {
+  box-sizing: border-box;
+  width: 44px;
+  height: 32px;
+  margin: 4px;
+  order: 1;
+  overflow: hidden;
+  border-radius: 11px;
+  background-color: var(
+    --md-sys-color-surface-container-highest,
+    var(--md-sys-color-surface, var(--mdui-color-surface, currentColor))
+  );
+  transition: background-color 180ms ease;
+}
+
+mdui-checkbox[checked]::part(control) {
+  background-color: var(
+    --md-sys-color-on-primary-container,
+    var(--md-sys-color-on-surface, var(--mdui-color-on-primary, currentColor))
+  );
+}
+
+/* The checked icon is the moving thumb. Unchecked stays neutral; checked uses the accent container. */
+mdui-checkbox:not([checked])::part(checked-icon),
+mdui-checkbox[checked]::part(checked-icon) {
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border-radius: 5px;
+  background-color: var(
+    --md-sys-color-outline,
+    var(--md-sys-color-on-surface-variant, var(--mdui-color-outline, currentColor))
+  );
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0;
+  opacity: 1 !important;
+  transform: none !important;
+  transition:
+    left 180ms ease,
+    background-color 180ms ease;
+}
+
+mdui-checkbox:not([checked])::part(checked-icon) {
+  left: 3px;
+}
+
+mdui-checkbox[checked]::part(checked-icon) {
+  left: 21px;
+  background-color: var(
+    --md-sys-color-primary-container,
+    var(--md-sys-color-surface-container-highest, var(--mdui-color-primary, currentColor))
+  );
+}
+
+mdui-checkbox::part(unchecked-icon),
+mdui-checkbox::part(indeterminate-icon) {
+  display: none !important;
+}
+
+mdui-checkbox[disabled]::part(control) {
+  opacity: 0.55;
+}
+
+mdui-checkbox:focus-visible::part(control) {
+  outline: 2px solid var(--md-sys-color-primary, currentColor);
+  outline-offset: 2px;
+}
+
+/* CategoryButton.Group rows: separate rounded cards, not one clipped pill. */
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) {
+  gap: 6px !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) > a,
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) > a a {
+  border-radius: 14px !important;
+}
+
+/*
+ * Restyle for-web's existing Light / Dark / System buttons as one segmented
+ * control. The row is identified structurally (title span + exactly three
+ * native buttons), so this works in every UI language and adds no client UI.
+ * for-web's Button component exposes its groupActive state through Panda's
+ * generated class tokens rather than aria-pressed. These three tokens are the
+ * current filled/active Button recipe from its hash-enabled Panda build.
+ */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div {
+  position: relative !important;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  padding: 5px !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0 !important;
+  direction: ltr;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block: 5px;
+  inset-inline-start: 5px;
+  width: calc((100% - 10px) / 3);
+  border-radius: 14px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* for-web renders these in Light, Dark, System order; place them Dark/System/Light. */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button {
+  position: relative !important;
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: currentColor;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+/* Original order: Light, Dark, System. Visual order: Dark, System, Light. */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(1) { grid-column: 3; }
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(2) { grid-column: 1; }
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(3) { grid-column: 2; }
+
+/* Decorative Material Symbols for the existing translated button labels. */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button::before {
+  display: inline-block;
+  flex: 0 0 auto;
+  font-family: "Material Symbols Outlined";
+  font-size: 18px;
+  font-weight: normal;
+  line-height: 1;
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(1)::before { content: "light_mode"; }
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(2)::before { content: "dark_mode"; }
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:nth-child(3)::before { content: "computer"; }
+
+/* Active-state sentinel for for-web Button(groupActive); aria-pressed is a forward-compatible fallback. */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+/* Move the shared highlight with the selected native button. */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateX(200%);
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateX(0);
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateX(100%);
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* Profile Picture shape: four labeled icon options with the same moving segmented treatment. */
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) {
+  position: relative !important;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  padding: 5px !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0 !important;
+  direction: ltr;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg)::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block: 5px;
+  inset-inline-start: 5px;
+  width: calc((100% - 10px) / 4);
+  border-radius: 14px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button {
+  position: relative !important;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: currentColor;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease !important;
+}
+
+/* Standard-group buttons switch to the square shape when active; match filled classes without the round-radius token. */
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(1):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(0);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(2):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(100%);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(3):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(200%);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(4):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(300%);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]) {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]):hover {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* Material You contrast and palette: two vertical segmented controls side by side. */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--gap-md, 12px) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > * {
+  min-width: 0;
+  grid-column: 1 / -1 !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) {
+  grid-column: 1 !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child {
+  grid-column: 2 !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2),
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child {
+  position: relative !important;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 5px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0 !important;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2)::before,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block-start: 5px;
+  inset-inline: 5px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button {
+  position: relative !important;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  display: flex !important;
+  flex: 0 0 40px !important;
+  align-items: center;
+  justify-content: center;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: currentColor;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateY(0);
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateY(100%);
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateY(200%);
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateY(300%);
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]),
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:hover,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:focus-visible,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* Keep Stoat's inline accent colors untouched; restyle only the Material You picker row. */
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) {
+  position: relative;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button {
+  order: 0;
+  box-sizing: border-box;
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 !important;
+  flex: 0 0 40px !important;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 18%, transparent) !important;
+  border-radius: 50% !important;
+  overflow: hidden;
+  animation: none !important;
+  transition: none !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child {
+  order: 0;
+  box-sizing: border-box;
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 !important;
+  flex: 0 0 40px !important;
+  border-radius: 14px !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+  box-shadow:
+    0 0 0 2px var(--md-sys-color-surface),
+    0 0 0 4px var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child:focus-visible,
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: 3px;
+}
+
+.settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"])::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 14px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -60%) rotate(45deg);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+/* The outer group also clips its child, so reduce both radii to avoid a pill-shaped trigger. */
+.arachnid-group:has(> .arachnid-collapse) {
+  border-radius: 14px !important;
+}
+
+/* Installed-plugin and hotkey rows are separate rounded cards; action buttons match their shape. */
+.arachnid-group:has(> .arachnid-item) {
+  gap: 6px !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.arachnid-group:has(> .arachnid-item) > .arachnid-item {
+  border-radius: 14px !important;
+}
+
+.arachnid-button {
+  border-radius: 14px !important;
+}
+
+/* Reserve room beneath checkbox labels for the right-aligned switch in both
+   the legacy plugin dialog and the mint-switch inline settings subpage. */
+.arachnid-scrim[data-arachnid-plugin-settings="builtin:qol"] .arachnid-setting-hint,
+.settings_overlay .arachnid-page [data-arachnid-plugin-settings] .arachnid-setting-hint {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px !important;
+  padding-inline-end: 56px;
+}
+
+/* Dropdown panels float over following settings instead of expanding the page. */
+.arachnid-group:has(> .arachnid-collapse[data-open]) {
+  position: relative;
+  z-index: 10001;
+  overflow: visible !important;
+}
+
+.arachnid-collapse {
+  position: relative;
+}
+
+.arachnid-collapse[data-open] {
+  z-index: 10002;
+}
+
+/* Keep the closed selector trigger rectangular too, instead of inheriting the client's extra-round card shape. */
+.arachnid-collapse > .arachnid-item {
+  border-radius: 14px !important;
+}
+
+.arachnid-collapse[data-open] > .arachnid-item {
+  margin-bottom: 0 !important;
+}
+
+.arachnid-collapse-list {
+  position: absolute !important;
+  inset-inline: 0;
+  top: calc(100% + 8px);
+  z-index: 10003;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 18px;
+  background: var(--md-sys-color-surface-container-low);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  overflow-y: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+}
+
+.arachnid-collapse-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.arachnid-collapse-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+
+.arachnid-collapse-list > .arachnid-item {
+  box-sizing: border-box;
+  min-height: 60px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiary"] {
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiary"][data-clickable]:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiaryAlt"] {
+  border: 1px solid var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+/* The other generated selects already use a fixed popover; match its surface and scroll behavior. */
+.arachnid-select-menu {
+  z-index: 10010 !important;
+  box-sizing: border-box;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px !important;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+}
+
+.arachnid-select-menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.arachnid-select-menu::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+
+.arachnid-select-item {
+  box-sizing: border-box;
+  height: 48px;
+  min-height: 48px;
+  padding-inline: 16px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+}
+
+.arachnid-select-item[aria-selected="true"] {
+  border: 1px solid var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+/* for-web CategoryButton.Select: language, date/time, and other category menus. */
+.settings_cont div:has(> div > summary + div) {
+  border-radius: 14px !important;
+}
+
+.settings_cont div:has(> div.open > summary + div) {
+  position: relative !important;
+  z-index: 10001;
+  overflow: visible !important;
+}
+
+.settings_cont div.open:has(> summary + div) {
+  position: relative !important;
+  z-index: 10002;
+}
+
+.settings_cont div:has(> summary + div) > summary > a {
+  border-radius: 14px !important;
+}
+
+.settings_cont div.open:has(> summary + div) > summary {
+  margin-bottom: 0 !important;
+}
+
+.settings_cont div:has(> summary + div) {
+  position: relative !important;
+}
+
+/* Keep the same panel out of flow both before and after opening. */
+.settings_cont div:has(> summary + div) > summary + div {
+  position: absolute !important;
+  inset-inline: 0;
+  top: calc(100% + 8px);
+  z-index: 10003;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto !important;
+  max-height: 0 !important;
+  padding: 0 !important;
+  gap: 6px !important;
+  border: 1px solid transparent !important;
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+  box-shadow: none;
+  opacity: 0;
+  transform: translateY(-6px);
+  transform-origin: top center;
+  pointer-events: none;
+  visibility: hidden;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+  transition:
+    max-height 180ms cubic-bezier(0.2, 0, 0, 1),
+    padding 180ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 140ms ease,
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    visibility 0s linear 180ms !important;
+}
+
+.settings_cont div.open:has(> summary + div) > summary + div {
+  height: auto !important;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px !important;
+  border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  visibility: visible;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  transition-delay: 0s !important;
+}
+
+.settings_cont div.open:has(> summary + div) > summary + div::-webkit-scrollbar {
+  display: block !important;
+  width: 6px;
+}
+
+.settings_cont div.open:has(> summary + div) > summary + div::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+/*
+ * CategoryButton's tertiary options carry the host app's accent and a 100ms
+ * background-color transition. Style them while the panel is still closed and
+ * remove that transition, so the original yellow/red option colors never flash
+ * through on the first frame of opening.
+ */
+.settings_cont div:has(> summary + div) > summary + div > a {
+  box-sizing: border-box;
+  min-height: 60px;
+  flex: 0 0 auto;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  transition: none !important;
+}
+
+.settings_cont div:has(> summary + div) > summary + div > a:hover:not(:has(mdui-radio[checked])) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.settings_cont div:has(> summary + div) > summary + div > a:has(mdui-radio[checked]) {
+  border: 1px solid var(--md-sys-color-primary) !important;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.settings_cont div:has(> summary + div) > summary + div > a:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* for-web FloatingSelect popovers: font, monospace-font, emoji-pack, and similar menus. */
+#floating > div:has(mdui-menu-item) {
+  z-index: 10010 !important;
+}
+
+#floating div:has(> mdui-menu-item) {
+  box-sizing: border-box;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px !important;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+}
+
+#floating div:has(> mdui-menu-item)::-webkit-scrollbar {
+  width: 6px;
+}
+
+#floating div:has(> mdui-menu-item)::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item {
+  box-sizing: border-box;
+  height: 48px !important;
+  min-height: 48px !important;
+  margin: 0;
+  padding: 0 !important;
+  flex: 0 0 auto;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  overflow: hidden;
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item::part(container) {
+  box-sizing: border-box;
+  height: 48px !important;
+  padding-inline: 16px !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: inherit;
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item:is([selected], [aria-selected="true"]) {
+  border: 1px solid var(--md-sys-color-primary) !important;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* Give floating field triggers the same rounded-card shape as category selectors. */
+.settings_cont button:has(> label + span + svg) {
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent) !important;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+}
+
+.settings_cont button:has(> label + span + svg):hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.settings_cont button:has(> label + span + svg):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: 2px;
+}
+
+/* Desktop settings behave like a centered app window; keep Stoat's full-screen tablet/phone layout. */
+@media (min-width: 841px) and (min-height: 601px) {
+  /* Solid Portal inserts a mount node under #floating; target the full-screen wrapper around the panel. */
+  #floating div:has(> .settings_overlay) {
+    /* settings.js reads this opt-in marker for outside-click dismissal and motion timing. */
+    --arachnid-settings-modal-effects: enabled;
+    display: grid !important;
+    place-items: center;
+    isolation: isolate;
+    pointer-events: auto !important;
+    background: transparent;
+  }
+
+  @keyframes arachnid-mint-settings-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes arachnid-mint-settings-backdrop-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @keyframes arachnid-mint-settings-window-in {
+    from { translate: 0 12px; }
+    to { translate: 0 0; }
+  }
+
+  @keyframes arachnid-mint-settings-window-out {
+    from { translate: 0 0; }
+    to { translate: 0 8px; }
+  }
+
+  #floating div:has(> .settings_overlay)::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    pointer-events: none;
+    background: rgba(0, 0, 0, 0.56);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 1;
+    animation: arachnid-mint-settings-backdrop-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  #floating div:has(> .settings_overlay)[data-arachnid-closing]::before {
+    animation: arachnid-mint-settings-backdrop-out 180ms ease-in both;
+  }
+
+  .settings_overlay {
+    position: relative;
+    z-index: 1;
+    animation: arachnid-mint-settings-window-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    box-sizing: border-box;
+    width: min(1060px, calc(100vw - 48px)) !important;
+    max-width: calc(100vw - 48px) !important;
+    height: min(820px, calc(100dvh - 48px)) !important;
+    max-height: calc(100dvh - 48px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    border-radius: 24px !important;
+    background: var(--md-sys-color-surface-container-highest) !important;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
+    overflow: hidden !important;
+  }
+
+  /* A dedicated first row is the header; the two settings panes scroll below it. */
+  .settings_overlay {
+    --arachnid-mint-settings-header: enabled;
+    display: grid !important;
+    grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) 56px !important;
+    grid-template-rows: 72px minmax(0, 1fr) !important;
+    gap: 0 !important;
+  }
+
+  .arachnid-settings-header {
+    box-sizing: border-box;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    height: 72px;
+    min-height: 72px;
+    display: grid;
+    grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) 56px;
+    align-items: center;
+    position: relative;
+    z-index: 5;
+    border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .arachnid-settings-header-account,
+  .arachnid-settings-header-main,
+  .arachnid-settings-header-close {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+  }
+
+  .arachnid-settings-header-account {
+    grid-column: 1;
+    padding: 0;
+  }
+
+  .arachnid-settings-header-main {
+    grid-column: 2;
+    gap: 16px;
+    padding-inline: 32px 8px;
+  }
+
+  .arachnid-settings-header-main > .arachnid-settings-header-title {
+    box-sizing: border-box;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    min-height: 56px;
+    margin: 0;
+    padding: 0 !important;
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: transparent;
+  }
+
+  /* Match for-web's Text title-large on the account-page fallback only; the
+     account card on the left keeps its original sizing and styling. */
+  .arachnid-settings-header-main > .arachnid-settings-header-title[data-arachnid-header-fallback="account"] {
+    font-family: inherit;
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+    letter-spacing: 0;
+    font-weight: 550;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  .arachnid-settings-header-title > :first-child {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .arachnid-settings-header-tools {
+    box-sizing: border-box;
+    min-width: 0;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    margin-inline-start: auto;
+  }
+
+  .arachnid-settings-header-tools > .arachnid-buttons {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+
+  .arachnid-settings-header-main > .arachnid-page-header {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 !important;
+    position: static !important;
+    inset: auto !important;
+    z-index: auto;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    background: transparent;
+  }
+
+  .arachnid-settings-header-main > .arachnid-page-header > .arachnid-title {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .arachnid-settings-header-main > .arachnid-page-header > .arachnid-buttons {
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
+  }
+
+  /* Keep the source controls in the application-owned DOM; visible mirrors in
+     the header forward clicks to them, avoiding Solid's reconciliation tree. */
+  .settings_overlay [data-arachnid-header-source] {
+    display: none !important;
+  }
+
+  .settings_overlay > .settings_sidebar {
+    box-sizing: border-box;
+    grid-column: 1;
+    grid-row: 2;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    align-self: stretch !important;
+    flex: 0 0 auto !important;
+    padding-inline-start: 8px !important;
+    padding-block: 0 !important;
+    overflow: hidden;
+  }
+
+  .settings_overlay .settings_sidebar > div {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 100%;
+    padding: 16px 0 8px !important;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child {
+    position: static;
+    z-index: auto;
+    inset: auto;
+    padding-block-end: 0;
+    background: transparent;
+  }
+
+  .settings_overlay .arachnid-settings-header-account > a.button:has(svg[viewBox="0 0 32 32"]),
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]) {
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    min-height: 56px;
+    margin-inline: 8px;
+    padding: 8px 10px !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    border-radius: 16px !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  .settings_overlay .arachnid-settings-header-account > a.button:has(svg[viewBox="0 0 32 32"]):hover,
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]):hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--md-sys-color-surface-container-high)) !important;
+  }
+
+  .settings_overlay .arachnid-settings-header-account > a.button[data-arachnid-account-active],
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"])[aria-selected="true"] {
+    border-color: color-mix(in srgb, var(--md-sys-color-primary) 35%, transparent) !important;
+    background: var(--md-sys-color-primary-container) !important;
+    color: var(--md-sys-color-on-primary-container) !important;
+    fill: var(--md-sys-color-on-primary-container) !important;
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"])[data-arachnid-muted] {
+    border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  /* The settings canvas owns its own scrollbar; the title and account never
+     enter this scroll tree, and the sidebar scrolls independently. */
+  .settings_overlay > .settings_sidebar + div {
+    box-sizing: border-box;
+    grid-column: 2 / 4;
+    grid-row: 2;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    align-self: stretch !important;
+    display: flex !important;
+    overflow: hidden !important;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont {
+    box-sizing: border-box;
+    width: auto !important;
+    height: 100% !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: 840px !important;
+    padding: 16px 32px 32px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+    /* An open out-of-flow popover can extend scrollable overflow at the pane's bottom. */
+    scrollbar-gutter: stable;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont::-webkit-scrollbar,
+  .settings_overlay .settings_sidebar > div::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont::-webkit-scrollbar-thumb,
+  .settings_overlay .settings_sidebar > div::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--md-sys-color-outline-variant);
+  }
+
+  .settings_overlay > .settings_sidebar + div > div:has(> .close) {
+    box-sizing: border-box;
+    position: relative !important;
+    top: auto !important;
+    flex: 0 0 56px !important;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    padding: 16px 8px var(--gap-xl) !important;
+    align-self: stretch !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+  }
+
+  .arachnid-settings-header-close {
+    grid-column: 3;
+    justify-content: center;
+    padding-inline-end: 8px;
+  }
+
+  .arachnid-settings-header-close > .close {
+    position: static !important;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    margin: 0 !important;
+  }
+
+  .settings_overlay .close > button {
+    box-sizing: border-box;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: var(--borderRadius-full, 9999px) !important;
+    display: grid !important;
+    place-items: center;
+    background: transparent !important;
+    color: var(--md-sys-color-on-surface) !important;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+
+  .settings_overlay .close > button:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 8%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:active:not(:disabled) {
+    background: color-mix(in srgb, currentColor 12%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+
+  .settings_overlay .close > button .material-symbols-outlined {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .settings_overlay .close::after {
+    display: none !important;
+  }
+
+  #floating div:has(> .settings_overlay)[data-arachnid-closing] > .settings_overlay {
+    animation: arachnid-mint-settings-window-out 180ms ease-in both;
+  }
+}
+
+@media (max-width: 840px), (max-height: 600px) {
+  .settings_overlay {
+    position: relative;
+  }
+
+  .settings_overlay::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 72px;
+    pointer-events: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .settings_sidebar > div > .content {
+    padding-block-start: 8px !important;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child {
+    position: sticky;
+    z-index: 4;
+    inset-block-start: 8px;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child > a.button:has(svg[viewBox="0 0 32 32"]) {
+    order: -1;
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]) {
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    min-height: 56px;
+    margin-inline: 8px;
+    padding: 8px 10px !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    border-radius: 16px !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont {
+    padding-block-start: 8px !important;
+    padding-inline-end: 56px !important;
+  }
+
+  .settings_overlay .settings_cont > div > .title {
+    position: sticky;
+    z-index: 3;
+    inset-block-start: 0;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    margin: 0;
+    padding-inline: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .arachnid-page-header {
+    position: sticky;
+    z-index: 3;
+    inset-block-start: 0;
+    min-height: 56px;
+    padding-block: 8px;
+    flex-wrap: nowrap;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .arachnid-page-header > .arachnid-buttons {
+    flex-wrap: nowrap;
+    margin-inline-start: auto;
+  }
+
+  .settings_overlay > .settings_sidebar + div > div:has(> .close) > .close {
+    position: absolute !important;
+    inset-block-start: 16px;
+    inset-inline-end: 8px;
+    z-index: 4;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    margin: 0 !important;
+  }
+
+  .settings_overlay .close > button {
+    box-sizing: border-box;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: var(--borderRadius-full, 9999px) !important;
+    display: grid !important;
+    place-items: center;
+    background: transparent !important;
+    color: var(--md-sys-color-on-surface) !important;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+
+  .settings_overlay .close > button:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 8%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+
+  .settings_overlay .close > button .material-symbols-outlined {
+    font-size: 22px;
+    line-height: 1;
+  }
+}
+
+@media (max-width: 840px) {
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button,
+  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button,
+  .settings_overlay .arachnid-page-header > .arachnid-button,
+  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button {
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button > .arachnid-button-label {
+    display: none;
+  }
+}
+
+@media (min-width: 841px) and (max-width: 1100px) {
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button,
+  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button,
+  .settings_overlay .arachnid-page-header > .arachnid-button,
+  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button {
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+
+  .settings_overlay .settings_cont > div > .title[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-settings-header-tools > .arachnid-buttons > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label,
+  .settings_overlay .arachnid-page-header > .arachnid-buttons > .arachnid-button > .arachnid-button-label {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button {
+    gap: 4px;
+    padding-inline: 4px !important;
+    font-size: 12px;
+  }
+
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button {
+    padding-inline: 4px !important;
+    font-size: 12px;
+  }
+
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button {
+    padding-inline: 2px !important;
+    font-size: 11px;
+  }
+
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button > div:has(> svg) {
+    gap: 4px !important;
+  }
+
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button > div:has(> svg) > svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings_overlay .close > button,
+  mdui-checkbox::part(checked-icon),
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg)::before,
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button,
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div::before,
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child) > span + div > button,
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2)::before,
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child::before,
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+  .settings_cont div:has(> span + div > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button,
+  .settings_cont div:has(> summary + div) > summary + div {
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (min-width: 841px) and (min-height: 601px) {
+  #floating div:has(> .settings_overlay)::before,
+  #floating div:has(> .settings_overlay)[data-arachnid-closing]::before {
+    opacity: 1;
+    animation: none !important;
+  }
+
+  #floating div:has(> .settings_overlay) > .settings_overlay,
+  #floating div:has(> .settings_overlay)[data-arachnid-closing] > .settings_overlay {
+    translate: none !important;
+    animation: none !important;
+  }
+}

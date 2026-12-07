@@ -1,60 +1,24 @@
-//! Избранные GIF встроенного плагина «Quality of Life» (`gifs.js`).
+//! Разбор ссылок для ручного добавления GIF в избранное «Quality of Life» (`gifs.js`).
 //!
-//! Всё хранится только на компьютере, в каталоге данных:
-//!
-//! ```text
-//! favorite-gifs/favorites.json      список по порядку: ссылка, описание…
-//! favorite-gifs/previews/<id>.webp  превью — один кадр, до 240 px в ширину
-//! ```
-//!
-//! Сами GIF на диск не скачиваются: окно воспроизводит их по ссылке и только
-//! пока на плитку наведён указатель, а до того показывает превью в несколько
-//! килобайт. Хранить превью можно и не на компьютере (настройка плагина
-//! `gif_previews`): тогда окно загружает готовые превью сайтов, а папку
-//! превью можно очистить ([`FavoriteGifs::clear_previews`]). Кадр для превью снимает страница (WebView2 разбирает все
-//! форматы, которые умеет показывать), а файл для неё скачивает клиент:
-//! чужие сайты не дают странице рисовать свои файлы на холсте (CORS). Превью
-//! страница получает по адресам `http://arachnid.localhost/favorite-gifs/
-//! <id>.webp` — схема файлов расширений ([`crate::extensions`]).
-//!
-//! Ссылку на страницу (Tenor, Giphy, Imgur, любой сайт) клиент разбирает по
-//! тем же тегам Open Graph и Twitter, по которым сервис встраивания Stoat
-//! (January) строит встраивание в чате: видео или картинка страницы.
-//! Запросы идут через WinHTTP ([`crate::http`]), поэтому разбор ссылок
-//! работает только в Windows.
+//! При добавлении по ссылке страницу (Tenor, Giphy, Imgur и другие сайты)
+//! клиент разбирает по Open Graph и Twitter — тем же способом, которым Stoat
+//! строит встраивания. Запросы идут через WinHTTP ([`crate::http`]), поэтому
+//! этот разбор поддерживается только в Windows desktop-клиенте.
 
 // без WinHTTP разбор ссылок нужен только тестам
 #![cfg_attr(not(windows), allow(dead_code))]
 
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::LazyLock;
 
 use regex::Regex;
-use serde::{Deserialize, Serialize};
-use tauri::State;
+use serde::Serialize;
 use url::Url;
 
 use crate::{CmdResult, CommandError};
 
-/// Каталог избранного в каталоге данных.
-pub const DIR: &str = "favorite-gifs";
-/// Начало адресов превью в схеме файлов расширений.
-pub const ASSET_PREFIX: &str = "/favorite-gifs/";
-const LIST_FILE: &str = "favorites.json";
-const PREVIEWS_DIR: &str = "previews";
-
-/// Больше GIF в избранное не добавляется.
-const MAX_FAVORITES: usize = 5000;
 /// Самая длинная ссылка.
 const MAX_URL: usize = 4096;
-/// Самое длинное описание (в символах).
-const MAX_TEXT: usize = 500;
-/// Самое большое превью.
-const MAX_PREVIEW: usize = 512 * 1024;
-/// Самая большая сторона GIF.
-const MAX_SIDE: u32 = 16384;
-/// Больше файл для превью не скачивается.
+/// Максимальный размер загружаемого файла-превью.
 const MAX_MEDIA: usize = 48 * 1024 * 1024;
 /// Столько читается от страницы: теги Open Graph — в её начале.
 const MAX_PAGE: usize = 2 * 1024 * 1024;
@@ -67,8 +31,8 @@ const PAGE_HEADERS: &str =
 const MEDIA_HEADERS: &str =
     "Accept: image/avif,image/webp,image/apng,image/*,video/*;q=0.9,*/*;q=0.8\r\n";
 
-/// Что воспроизводит плитка.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Тип найденного медиа.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// `<video>`: mp4, webm
@@ -77,318 +41,10 @@ pub enum Kind {
     Image,
 }
 
-/// GIF в избранном.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Favorite {
-    /// 16 шестнадцатеричных цифр
-    pub id: String,
-    /// Что отправляется в чат: ссылка, которую добавили
-    pub url: String,
-    /// Прямая ссылка на файл, который воспроизводит плитка
-    pub media: String,
-    pub kind: Kind,
-    /// Размеры кадра: по ним сетка раскладывается до загрузки превью
-    pub width: u32,
-    pub height: u32,
-    /// Описание пользователя: по нему ищется GIF
-    #[serde(default)]
-    pub description: String,
-    /// Запрос, по которому GIF нашли в Gifbox
-    #[serde(default)]
-    pub query: String,
-    /// Когда добавлена, мс от 1970 года
-    #[serde(default)]
-    pub added: u64,
-    /// Сколько раз отправлена и когда последний раз
-    #[serde(default)]
-    pub sent: u32,
-    #[serde(default)]
-    pub last_sent: u64,
-    /// Версия превью: растёт с каждым новым превью (адрес обходит кеш
-    /// страницы), 0 — превью нет
-    #[serde(default)]
-    pub preview: u32,
-}
-
-/// GIF, которую добавляют.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NewFavorite {
-    pub url: String,
-    pub media: String,
-    pub kind: Kind,
-    pub width: u32,
-    pub height: u32,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub query: String,
-}
-
-/// Папка превью: сколько файлов и сколько они занимают.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-pub struct PreviewsUsage {
-    pub files: u64,
-    pub bytes: u64,
-}
-
-/// Список для страницы.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Listing {
-    /// Начало адресов превью: `<base><id>.webp?v=<preview>`
-    pub base: String,
-    pub favorites: Vec<Favorite>,
-}
-
-/// Файл на диске.
-#[derive(Debug, Default, Deserialize)]
-struct ListFile {
-    #[serde(default)]
-    favorites: Vec<Favorite>,
-}
-
-#[derive(Serialize)]
-struct ListFileRef<'a> {
-    favorites: &'a [Favorite],
-}
-
-/// Избранные GIF: список в памяти и на диске.
-pub struct FavoriteGifs {
-    dir: PathBuf,
-    list: Mutex<Vec<Favorite>>,
-}
-
-impl FavoriteGifs {
-    /// Прочитать список. Превью, которых нет в списке, удаляются; GIF, у
-    /// которых пропал файл превью, получают превью заново (страница).
-    pub fn new(dir: PathBuf) -> Self {
-        let mut list = load(&dir.join(LIST_FILE));
-        let previews = dir.join(PREVIEWS_DIR);
-        for favorite in &mut list {
-            let file = previews.join(format!("{}.webp", favorite.id));
-            if favorite.preview > 0 && !file.is_file() {
-                favorite.preview = 0;
-            }
-        }
-        prune_previews(&previews, &list);
-        Self {
-            dir,
-            list: Mutex::new(list),
-        }
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Vec<Favorite>> {
-        self.list.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    pub fn list(&self) -> Vec<Favorite> {
-        self.lock().clone()
-    }
-
-    /// Изменить список и сохранить его; при ошибке список не меняется.
-    fn change<T>(
-        &self,
-        change: impl FnOnce(&mut Vec<Favorite>) -> Result<T, GifError>,
-    ) -> Result<T, GifError> {
-        let mut list = self.lock();
-        let mut next = list.clone();
-        let value = change(&mut next)?;
-        if let Err(error) = self.save(&next) {
-            return Err(GifError::ListNotSaved(error.to_string()));
-        }
-        *list = next;
-        Ok(value)
-    }
-
-    fn save(&self, list: &[Favorite]) -> std::io::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
-        let text = serde_json::to_string_pretty(&ListFileRef { favorites: list })?;
-        write_atomically(&self.dir.join(LIST_FILE), text.as_bytes())
-    }
-
-    fn preview_file(&self, id: &str) -> PathBuf {
-        self.dir.join(PREVIEWS_DIR).join(format!("{id}.webp"))
-    }
-
-    /// Добавить GIF в начало. Если такая ссылка уже есть, GIF поднимается
-    /// в начало, а непустое описание заменяет прежнее.
-    pub fn add(&self, new: NewFavorite) -> Result<Favorite, GifError> {
-        let url = checked_url(&new.url)?;
-        let media = checked_url(&new.media)?;
-        let sides = 1..=MAX_SIDE;
-        if !sides.contains(&new.width) || !sides.contains(&new.height) {
-            return Err(GifError::BadSize);
-        }
-        let description = clean_text(&new.description);
-        let query = clean_text(&new.query);
-        self.change(|list| {
-            if let Some(index) = list.iter().position(|known| known.url == url) {
-                let mut known = list.remove(index);
-                if !description.is_empty() {
-                    known.description = description;
-                }
-                list.insert(0, known.clone());
-                return Ok(known);
-            }
-            if list.len() >= MAX_FAVORITES {
-                return Err(GifError::Full);
-            }
-            let favorite = Favorite {
-                id: new_id(list),
-                url,
-                media,
-                kind: new.kind,
-                width: new.width,
-                height: new.height,
-                description,
-                query,
-                added: now_ms(),
-                sent: 0,
-                last_sent: 0,
-                preview: 0,
-            };
-            list.insert(0, favorite.clone());
-            Ok(favorite)
-        })
-    }
-
-    /// Новое описание.
-    pub fn describe(&self, id: &str, description: &str) -> Result<Favorite, GifError> {
-        let description = clean_text(description);
-        self.change(|list| {
-            let favorite = find(list, id)?;
-            favorite.description = description;
-            Ok(favorite.clone())
-        })
-    }
-
-    /// Убрать GIF вместе с превью.
-    pub fn remove(&self, id: &str) -> Result<(), GifError> {
-        self.change(|list| {
-            let before = list.len();
-            list.retain(|favorite| favorite.id != id);
-            if list.len() == before {
-                return Err(GifError::Missing);
-            }
-            Ok(())
-        })?;
-        if valid_id(id) {
-            let _ = std::fs::remove_file(self.preview_file(id));
-        }
-        Ok(())
-    }
-
-    /// Поставить GIF на место `index` (0 — в самый верх).
-    pub fn move_to(&self, id: &str, index: usize) -> Result<(), GifError> {
-        self.change(|list| {
-            let from = list
-                .iter()
-                .position(|favorite| favorite.id == id)
-                .ok_or(GifError::Missing)?;
-            let favorite = list.remove(from);
-            list.insert(index.min(list.len()), favorite);
-            Ok(())
-        })
-    }
-
-    /// GIF отправили в чат.
-    pub fn mark_sent(&self, id: &str) -> Result<(), GifError> {
-        self.change(|list| {
-            let favorite = find(list, id)?;
-            favorite.sent = favorite.sent.saturating_add(1);
-            favorite.last_sent = now_ms();
-            Ok(())
-        })
-    }
-
-    /// Сохранить превью (WebP).
-    pub fn set_preview(&self, id: &str, preview: &[u8]) -> Result<Favorite, GifError> {
-        if preview.len() > MAX_PREVIEW {
-            return Err(GifError::PreviewTooLarge);
-        }
-        if !is_webp(preview) {
-            return Err(GifError::PreviewNotWebp);
-        }
-        if !valid_id(id) {
-            return Err(GifError::Missing);
-        }
-        let file = self.preview_file(id);
-        self.change(|list| {
-            let favorite = find(list, id)?;
-            let written = file
-                .parent()
-                .map_or(Ok(()), std::fs::create_dir_all)
-                .and_then(|()| write_atomically(&file, preview));
-            if let Err(error) = written {
-                return Err(GifError::PreviewNotSaved(error.to_string()));
-            }
-            favorite.preview = favorite.preview.saturating_add(1);
-            Ok(favorite.clone())
-        })
-    }
-
-    /// Сколько занимает папка превью.
-    pub fn previews_usage(&self) -> PreviewsUsage {
-        let mut usage = PreviewsUsage::default();
-        let Ok(entries) = std::fs::read_dir(self.dir.join(PREVIEWS_DIR)) else {
-            return usage;
-        };
-        for entry in entries.flatten() {
-            let Ok(meta) = entry.metadata() else {
-                continue;
-            };
-            if meta.is_file() {
-                usage.files += 1;
-                usage.bytes += meta.len();
-            }
-        }
-        usage
-    }
-
-    /// Удалить все превью. Под замком списка: превью, которое сохраняется
-    /// в это время, либо удалится, либо запишется уже после очистки.
-    pub fn clear_previews(&self) -> Result<PreviewsUsage, GifError> {
-        let dir = self.dir.join(PREVIEWS_DIR);
-        self.change(|list| {
-            for favorite in list.iter_mut() {
-                favorite.preview = 0;
-            }
-            match std::fs::remove_dir_all(&dir) {
-                Ok(()) => Ok(()),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-                Err(error) => Err(GifError::PreviewsNotCleared(error.to_string())),
-            }
-        })?;
-        Ok(self.previews_usage())
-    }
-
-    /// Файл превью по пути адреса после [`ASSET_PREFIX`] (`<id>.webp`).
-    pub fn preview(&self, path: &str) -> Option<Vec<u8>> {
-        let id = path.strip_suffix(".webp")?;
-        if !valid_id(id) {
-            return None;
-        }
-        std::fs::read(self.preview_file(id)).ok()
-    }
-}
-
 /// Почему не получилось. Страница показывает текст по коду на языке
 /// интерфейса (`errors` в `locales/*.json`), `Display` — для журнала.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GifError {
-    /// Список не записан на диск
-    ListNotSaved(String),
-    BadSize,
-    /// В избранном уже [`MAX_FAVORITES`] GIF
-    Full,
-    Missing,
-    PreviewTooLarge,
-    PreviewNotWebp,
-    PreviewNotSaved(String),
-    /// Папка превью не удалена
-    PreviewsNotCleared(String),
     LongUrl,
     NotUrl,
     NotHttp,
@@ -423,14 +79,6 @@ impl GifError {
     /// Ключ перевода
     fn code(&self) -> &'static str {
         match self {
-            Self::ListNotSaved(_) => "listNotSaved",
-            Self::BadSize => "badSize",
-            Self::Full => "full",
-            Self::Missing => "missing",
-            Self::PreviewTooLarge => "previewTooLarge",
-            Self::PreviewNotWebp => "previewNotWebp",
-            Self::PreviewNotSaved(_) => "previewNotSaved",
-            Self::PreviewsNotCleared(_) => "previewsNotCleared",
             Self::LongUrl => "longUrl",
             Self::NotUrl => "notUrl",
             Self::NotHttp => "notHttp",
@@ -450,12 +98,7 @@ impl GifError {
     /// Подстановки перевода
     fn args(&self) -> Vec<String> {
         match self {
-            Self::ListNotSaved(detail)
-            | Self::PreviewNotSaved(detail)
-            | Self::PreviewsNotCleared(detail)
-            | Self::NotGifOrPage(detail)
-            | Self::NotMedia(detail) => vec![detail.clone()],
-            Self::Full => vec![MAX_FAVORITES.to_string()],
+            Self::NotGifOrPage(detail) | Self::NotMedia(detail) => vec![detail.clone()],
             Self::Unreachable(code) | Self::Status(code) => vec![code.to_string()],
             _ => Vec::new(),
         }
@@ -465,14 +108,6 @@ impl GifError {
 impl std::fmt::Display for GifError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::ListNotSaved(error) => write!(f, "список не сохранён: {error}"),
-            Self::BadSize => f.write_str("размеры GIF не подходят"),
-            Self::Full => write!(f, "в избранном уже {MAX_FAVORITES} GIF"),
-            Self::Missing => f.write_str("этой GIF нет в избранном"),
-            Self::PreviewTooLarge => f.write_str("превью больше 512 КБ"),
-            Self::PreviewNotWebp => f.write_str("превью — не WebP"),
-            Self::PreviewNotSaved(error) => write!(f, "превью не сохранено: {error}"),
-            Self::PreviewsNotCleared(error) => write!(f, "превью не удалены: {error}"),
             Self::LongUrl => f.write_str("слишком длинная ссылка"),
             Self::NotUrl => f.write_str("это не ссылка"),
             Self::NotHttp => f.write_str("нужна ссылка http:// или https://"),
@@ -490,88 +125,6 @@ impl std::fmt::Display for GifError {
     }
 }
 
-fn find<'a>(list: &'a mut [Favorite], id: &str) -> Result<&'a mut Favorite, GifError> {
-    list.iter_mut()
-        .find(|favorite| favorite.id == id)
-        .ok_or(GifError::Missing)
-}
-
-fn load(path: &Path) -> Vec<Favorite> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-        Err(error) => {
-            tracing::warn!(%error, "избранные GIF не читаются");
-            return Vec::new();
-        }
-    };
-    match serde_json::from_str::<ListFile>(&text) {
-        Ok(file) => file
-            .favorites
-            .into_iter()
-            .filter(|favorite| valid_id(&favorite.id))
-            .collect(),
-        Err(error) => {
-            tracing::warn!(%error, "ошибка в списке избранных GIF");
-            // испорченный файл не затирается: его можно поправить вручную
-            let _ = std::fs::copy(path, path.with_extension("json.broken"));
-            Vec::new()
-        }
-    }
-}
-
-/// Удалить превью, которых нет в списке.
-fn prune_previews(dir: &Path, list: &[Favorite]) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        let id = name.strip_suffix(".webp").unwrap_or(&name);
-        let known = list
-            .iter()
-            .any(|favorite| favorite.id == id && favorite.preview > 0);
-        if !known {
-            let _ = std::fs::remove_file(entry.path());
-        }
-    }
-}
-
-fn write_atomically(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    let temp = path.with_extension("tmp");
-    std::fs::write(&temp, data)?;
-    std::fs::rename(&temp, path)
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
-        .unwrap_or_default()
-}
-
-/// Новый id, которого ещё нет в списке.
-fn new_id(list: &[Favorite]) -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or_default();
-    // младшие 64 бита наносекунд: у GIF, добавленных подряд, они разные
-    let mut seed = nanos as u64;
-    loop {
-        let id = format!("{seed:016x}");
-        if !list.iter().any(|favorite| favorite.id == id) {
-            return id;
-        }
-        seed = seed.wrapping_add(1);
-    }
-}
-
-fn valid_id(id: &str) -> bool {
-    id.len() == 16 && id.bytes().all(|byte| byte.is_ascii_hexdigit())
-}
-
 /// Ссылка http(s) не длиннее [`MAX_URL`].
 fn parse_url(raw: &str) -> Result<Url, GifError> {
     let raw = raw.trim();
@@ -583,25 +136,6 @@ fn parse_url(raw: &str) -> Result<Url, GifError> {
         return Err(GifError::NotHttp);
     }
     Ok(url)
-}
-
-fn checked_url(raw: &str) -> Result<String, GifError> {
-    parse_url(raw).map(String::from)
-}
-
-/// Текст в одну строку без управляющих символов, не длиннее [`MAX_TEXT`].
-fn clean_text(text: &str) -> String {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let line = words.join(" ");
-    line.chars()
-        .filter(|c| !c.is_control())
-        .take(MAX_TEXT)
-        .collect()
-}
-
-/// Файл WebP: `RIFF<размер>WEBP`.
-fn is_webp(data: &[u8]) -> bool {
-    data.len() > 12 && &data[..4] == b"RIFF" && &data[8..12] == b"WEBP"
 }
 
 // ───────────────────────────────── ссылки ─────────────────────────────────
@@ -858,71 +392,6 @@ fn error(error: GifError) -> CommandError {
 }
 
 #[tauri::command]
-pub fn favorite_gifs_list(gifs: State<'_, Arc<FavoriteGifs>>) -> Listing {
-    Listing {
-        base: format!("{}{}", crate::extensions::ASSET_BASE, &ASSET_PREFIX[1..]),
-        favorites: gifs.list(),
-    }
-}
-
-#[tauri::command]
-pub fn favorite_gifs_add(
-    favorite: NewFavorite,
-    gifs: State<'_, Arc<FavoriteGifs>>,
-) -> CmdResult<Favorite> {
-    gifs.add(favorite).map_err(error)
-}
-
-#[tauri::command]
-pub fn favorite_gifs_describe(
-    id: String,
-    description: String,
-    gifs: State<'_, Arc<FavoriteGifs>>,
-) -> CmdResult<Favorite> {
-    gifs.describe(&id, &description).map_err(error)
-}
-
-#[tauri::command]
-pub fn favorite_gifs_remove(id: String, gifs: State<'_, Arc<FavoriteGifs>>) -> CmdResult<()> {
-    gifs.remove(&id).map_err(error)
-}
-
-#[tauri::command]
-pub fn favorite_gifs_move(
-    id: String,
-    index: usize,
-    gifs: State<'_, Arc<FavoriteGifs>>,
-) -> CmdResult<()> {
-    gifs.move_to(&id, index).map_err(error)
-}
-
-#[tauri::command]
-pub fn favorite_gifs_sent(id: String, gifs: State<'_, Arc<FavoriteGifs>>) -> CmdResult<()> {
-    gifs.mark_sent(&id).map_err(error)
-}
-
-#[tauri::command]
-pub fn favorite_gifs_set_preview(
-    id: String,
-    preview: Vec<u8>,
-    gifs: State<'_, Arc<FavoriteGifs>>,
-) -> CmdResult<Favorite> {
-    gifs.set_preview(&id, &preview).map_err(error)
-}
-
-#[tauri::command]
-pub fn favorite_gifs_previews(gifs: State<'_, Arc<FavoriteGifs>>) -> PreviewsUsage {
-    gifs.previews_usage()
-}
-
-#[tauri::command]
-pub fn favorite_gifs_clear_previews(
-    gifs: State<'_, Arc<FavoriteGifs>>,
-) -> CmdResult<PreviewsUsage> {
-    gifs.clear_previews().map_err(error)
-}
-
-#[tauri::command]
 pub async fn favorite_gifs_resolve(url: String) -> CmdResult<Resolved> {
     tauri::async_runtime::spawn_blocking(move || resolve(&url))
         .await?
@@ -942,115 +411,13 @@ pub async fn favorite_gifs_download(url: String) -> CmdResult<tauri::ipc::Respon
 mod tests {
     use super::*;
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_nanos())
-            .unwrap_or_default();
-        std::env::temp_dir().join(format!("arachnid-gifs-{name}-{nanos:x}"))
-    }
-
-    fn new_gif(url: &str) -> NewFavorite {
-        NewFavorite {
-            url: url.into(),
-            media: format!("{url}.mp4"),
-            kind: Kind::Video,
-            width: 200,
-            height: 100,
-            description: "  кот\n смеётся ".into(),
-            query: "cat".into(),
-        }
-    }
-
-    const WEBP: &[u8] = b"RIFF\x10\0\0\0WEBPVP8 \x04\0\0\0abcd";
-
-    fn ids(gifs: &FavoriteGifs) -> Vec<String> {
-        gifs.list().into_iter().map(|gif| gif.id).collect()
-    }
-
     #[test]
-    fn favorites_are_kept_in_order_and_survive_restart() {
-        let dir = temp_dir("order");
-        let gifs = FavoriteGifs::new(dir.clone());
-        let first = gifs.add(new_gif("https://tenor.com/view/a")).unwrap();
-        assert_eq!(first.description, "кот смеётся");
-        let second = gifs.add(new_gif("https://tenor.com/view/b")).unwrap();
-        let third = gifs.add(new_gif("https://tenor.com/view/c")).unwrap();
-        let (a, b, c) = (first.id.as_str(), second.id.as_str(), third.id.as_str());
-        // новые — в начале
-        assert_eq!(ids(&gifs), [c, b, a]);
-        // перетаскивание и «в самый верх»
-        gifs.move_to(c, 2).unwrap();
-        assert_eq!(ids(&gifs), [b, a, c]);
-        gifs.move_to(c, 0).unwrap();
-        assert_eq!(ids(&gifs), [c, b, a]);
-        // та же ссылка не дублируется, а поднимается
-        let again = gifs.add(new_gif("https://tenor.com/view/a")).unwrap();
-        assert_eq!(again.id, a);
-        assert_eq!(ids(&gifs), [a, c, b]);
-
-        gifs.describe(b, "танец").unwrap();
-        gifs.mark_sent(b).unwrap();
-        let restarted = FavoriteGifs::new(dir.clone());
-        assert_eq!(ids(&restarted), ids(&gifs));
-        let saved = restarted.list().pop().unwrap();
-        assert_eq!((saved.description.as_str(), saved.sent), ("танец", 1));
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn previews_are_cleared() {
-        let dir = temp_dir("clear");
-        let gifs = FavoriteGifs::new(dir.clone());
-        let gif = gifs.add(new_gif("https://example.com/a")).unwrap();
-        gifs.set_preview(&gif.id, WEBP).unwrap();
-        let usage = gifs.previews_usage();
-        assert_eq!(usage.files, 1);
-        assert_eq!(usage.bytes, WEBP.len() as u64);
-        assert_eq!(gifs.clear_previews().unwrap(), PreviewsUsage::default());
-        assert_eq!(gifs.list()[0].preview, 0);
-        assert!(!gifs.preview_file(&gif.id).exists());
-        // без папки — тоже не ошибка
-        assert_eq!(gifs.clear_previews().unwrap(), PreviewsUsage::default());
-        // после перезапуска превью нет и в списке
-        assert_eq!(FavoriteGifs::new(dir.clone()).list()[0].preview, 0);
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn previews_are_stored_and_removed_with_favorite() {
-        let dir = temp_dir("previews");
-        let gifs = FavoriteGifs::new(dir.clone());
-        let gif = gifs.add(new_gif("https://giphy.com/gifs/x")).unwrap();
-        assert!(gifs.set_preview(&gif.id, b"not a webp").is_err());
-        let updated = gifs.set_preview(&gif.id, WEBP).unwrap();
-        assert_eq!(updated.preview, 1);
-        let name = format!("{}.webp", gif.id);
-        assert_eq!(gifs.preview(&name).as_deref(), Some(WEBP));
-        assert_eq!(gifs.preview("../favorites.json"), None);
-        // лишние файлы в папке превью удаляются при запуске
-        let stray = dir.join(PREVIEWS_DIR).join("0123456789abcdef.webp");
-        std::fs::write(&stray, WEBP).unwrap();
-        let restarted = FavoriteGifs::new(dir.clone());
-        assert!(!stray.exists());
-        restarted.remove(&gif.id).unwrap();
-        assert!(!restarted.preview_file(&gif.id).exists());
-        assert!(restarted.list().is_empty());
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
-    fn bad_input_is_refused() {
-        let dir = temp_dir("refused");
-        let gifs = FavoriteGifs::new(dir.clone());
-        assert!(gifs.add(new_gif("file:///C:/secret.gif")).is_err());
-        assert!(gifs.add(new_gif("not a link")).is_err());
-        let mut flat = new_gif("https://example.com/a.gif");
-        flat.height = 0;
-        assert!(gifs.add(flat).is_err());
-        assert!(gifs.move_to("0123456789abcdef", 0).is_err());
-        assert!(gifs.list().is_empty());
-        let _ = std::fs::remove_dir_all(dir);
+    fn only_http_links_are_accepted_and_urls_are_limited() {
+        assert!(matches!(parse_url("not a link"), Err(GifError::NotUrl)));
+        assert!(matches!(parse_url("file:///C:/secret.gif"), Err(GifError::NotHttp)));
+        assert!(matches!(parse_url("ftp://example.com/a.gif"), Err(GifError::NotHttp)));
+        let too_long = "x".repeat(MAX_URL + 1);
+        assert!(matches!(parse_url(&too_long), Err(GifError::LongUrl)));
     }
 
     #[test]

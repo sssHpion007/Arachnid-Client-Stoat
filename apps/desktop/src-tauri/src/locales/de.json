@@ -61,23 +61,12 @@
           "label": "GIF-Auswahl mit Favoriten öffnen",
           "hint": "Der Zurück-Pfeil öffnet Gifbox."
         },
-        "gif_previews": {
-          "label": "Vorschauen der Lieblings-GIFs",
-          "hint": "Aus dem Internet bleibt nichts auf der Festplatte, lokal ist schneller.",
-          "options": {
-            "remote": "Aus dem Internet laden",
-            "local": "Auf diesem Computer speichern"
-          }
-        },
         "hotkeys": {
           "label": "Tastenkürzel",
           "hint": "Steuere Anrufe und das Client-Fenster mit Tastatur und Maus, auch wenn es minimiert ist."
         }
       }
     },
-    "clearGifPreviews": "Vorschau-Ordner leeren",
-    "gifPreviewsSize": "Belegt: {0}",
-    "gifPreviewsEmpty": "Der Vorschau-Ordner ist leer",
     "hotkeys": "Tastenkürzel",
     "hotkeysIntro": "Sie funktionieren überall, auch wenn der Client minimiert oder im Infobereich ausgeblendet ist. Im Client-Fenster führt ein Tastenkürzel nur seine Aktion aus; andere Programme erhalten es ebenfalls. Anrufaktionen wirken wie die Schaltflächen auf der Anrufkarte.",
     "hotkeysInactive": "Tastenkürzel funktionieren, sobald „Lebensqualität“ wieder läuft – nach dem Neuladen des Clients.",
@@ -105,6 +94,7 @@
     "broken": "Nicht geladen: {0}",
     "allow": "Erlauben",
     "cancel": "Abbrechen",
+    "back": "Zurück",
     "pluginSettings": "Einstellungen: {0}",
     "resetPlugin": "Einstellungen zurücksetzen",
     "permissionsTitle": "„{0}“ den Netzwerkzugriff erlauben?",
@@ -116,7 +106,17 @@
     "willStop": "Stoppt nach dem Neuladen",
     "pluginActions": "Plugin-Aktionen",
     "openPlugins": "Plugin-Ordner",
+    "pluginCatalogButton": "Katalog",
+    "pluginsFolderButton": "Ordner",
     "catalog": "Plugin-Katalog",
+    "themeCatalog": "Theme-Katalog",
+    "themeCatalogLoading": "Theme-Katalog wird geladen…",
+    "themeCatalogEmpty": "Im Katalog sind noch keine Themes.",
+    "themeCatalogFailed": "Der Theme-Katalog konnte nicht geladen werden: {0}",
+    "themeCatalogChecking": "Suche nach Aktualisierungen des Theme-Katalogs…",
+    "themeCatalogStale": "Der Theme-Katalog konnte nicht aktualisiert werden: {0}. Die gespeicherte Liste wird angezeigt.",
+    "themeActive": "Aktiv",
+    "useTheme": "Theme verwenden",
     "catalogLoading": "Katalog wird geladen…",
     "catalogEmpty": "Im Katalog gibt es noch keine Plugins.",
     "catalogFailed": "Der Katalog wurde nicht geladen: {0}",
@@ -217,6 +217,9 @@
     "copyLink": "Link kopieren",
     "emptyTitle": "Noch keine favorisierten GIFs",
     "emptyBody": "Füge GIFs über das Rechtsklickmenü hinzu – im Chat und in Gifbox – oder per Link mit der Schaltfläche +.",
+    "nativeFavorites": "Favoriten",
+    "invalidSync": "Stoat hat eine unlesbare Favoriteneinstellung zurückgegeben; es wurden keine Änderungen vorgenommen.",
+    "syncConflict": "Die Favoriten wurden auf einem anderen Client geändert. Die Änderung konnte nicht bestätigt werden; versuche es erneut.",
     "notFound": "Keine passenden Favoriten",
     "dialogAdd": "GIF per Link",
     "dialogDescribe": "GIF-Beschreibung",
@@ -237,14 +240,6 @@
     "badMedia": "die Datei lässt sich weder als Bild noch als Video öffnen"
   },
   "errors": {
-    "listNotSaved": "die Liste wurde nicht gespeichert: {0}",
-    "badSize": "die GIF-Größe ist ungültig",
-    "full": "die Favoriten enthalten bereits {0} GIFs",
-    "missing": "dieses GIF ist nicht in den Favoriten",
-    "previewTooLarge": "die Vorschau ist größer als 512 KB",
-    "previewNotWebp": "die Vorschau ist kein WebP",
-    "previewNotSaved": "die Vorschau wurde nicht gespeichert: {0}",
-    "previewsNotCleared": "die Vorschauen wurden nicht gelöscht: {0}",
     "longUrl": "der Link ist zu lang",
     "notUrl": "das ist kein Link",
     "notHttp": "ein http://- oder https://-Link ist erforderlich",
@@ -271,6 +266,11 @@
     "hotkeyInvalid": "diese Kombination lässt sich nicht zuweisen",
     "hotkeysOff": "Tastenkürzel sind ausgeschaltet oder diese Aktion gibt es nicht",
     "catalogUnsupported": "den Plugin-Katalog gibt es nur unter Windows",
+    "themeCatalogUnsupported": "Den Theme-Katalog gibt es nur unter Windows",
+    "themeCatalogMissing": "Dieses Theme ist nicht mehr im Katalog",
+    "themeCatalogThemeTooLarge": "Das Theme ist größer als 64 MB oder enthält mehr als 256 Dateien",
+    "themeNotWritten": "Das Theme wurde nicht gespeichert: {0}",
+    "themeInvalid": "Das heruntergeladene Theme kann nicht gelesen werden: {0}",
     "catalogUnreachable": "GitHub ist nicht erreichbar (Windows-Code {0})",
     "catalogLimit": "GitHub begrenzt gerade die Anfragen — versuche es später erneut",
     "catalogStatus": "GitHub antwortete {0}",

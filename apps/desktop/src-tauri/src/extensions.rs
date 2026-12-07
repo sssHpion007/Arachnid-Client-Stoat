@@ -20,8 +20,7 @@
 //! плагинов — [`crate::plugin_host`]. Файлы из папок страница получает по
 //! адресам `http://arachnid.localhost/<plugins|themes>/<id>/<путь>` (в Linux
 //! и macOS — `arachnid://localhost/…`); относительные `url()` в стилях папок
-//! ведут туда же. По той же схеме отдаются превью избранных GIF
-//! (`/favorite-gifs/<id>.webp`, [`crate::favorite_gifs`]). Ядро клиента
+//! ведут туда же. Ядро клиента
 //! (мост, настройки, наборы эмодзи) не выключается; встроенные плагины
 //! (`builtin:*`) — выключаются, как и остальные.
 //!
@@ -57,7 +56,6 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use url::Url;
 
 use crate::desktop::{self, TrayLabels};
-use crate::favorite_gifs::{self, FavoriteGifs};
 use crate::instance::Instance;
 use crate::manifest::{self, PluginManifest};
 use crate::plugin_host::{self, FetchRequest, FetchResponse, NativeHost, Storage};
@@ -312,14 +310,6 @@ fn qol_settings() -> Vec<usercss::Setting> {
             "gifs_open_favorites",
             "Открывать окно GIF сразу на избранном",
             false,
-        ),
-        choice(
-            "gif_previews",
-            "Превью избранных GIF",
-            &[
-                ("remote", "Загружать из интернета"),
-                ("local", "Хранить на компьютере"),
-            ],
         ),
         checkbox("hotkeys", "Горячие клавиши", false),
     ]
@@ -1033,9 +1023,27 @@ impl Extensions {
         }
     }
 
+    /// Папка тем.
+    pub(crate) fn themes_dir(&self) -> PathBuf {
+        self.dir.join(THEMES_DIR)
+    }
+
     /// Папка плагинов.
     pub(crate) fn plugins_dir(&self) -> PathBuf {
         self.dir.join(PLUGINS_DIR)
+    }
+
+    /// Темы-папки и их версии (`None` — версии нет или папка не читается):
+    /// по ним каталог отмечает установленные.
+    pub(crate) fn theme_folder_versions(&self) -> BTreeMap<String, Option<String>> {
+        self.list(Kind::Theme)
+            .into_iter()
+            .filter(|entry| entry.folder)
+            .map(|entry| {
+                let theme = self.load_theme(&entry);
+                (entry.name, theme.meta.version)
+            })
+            .collect()
     }
 
     /// Плагины-папки и их версии (`None` — версии нет или папка не
@@ -1060,12 +1068,19 @@ impl Extensions {
         }
     }
 
-    /// Поставить скачанную папку `staging` на место плагина-папки `id`.
+    /// Поставить скачанную папку `staging` на место расширения-папки `id`.
     /// Старая версия сначала отодвигается и удаляется, только когда новая
     /// встала на место; не встала — старая возвращается.
-    pub(crate) fn replace_plugin(&self, id: &str, staging: &Path) -> std::io::Result<()> {
-        let target = self.folder(Kind::Plugin, id);
-        let old = self.plugins_dir().join(format!(".old-{id}"));
+    fn replace_folder(&self, kind: Kind, id: &str, staging: &Path) -> std::io::Result<()> {
+        if !manifest::valid_id(id) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "неподходящее имя папки расширения",
+            ));
+        }
+        let directory = self.dir.join(kind.dir());
+        let target = directory.join(id);
+        let old = directory.join(format!(".old-{id}"));
         if old.exists() {
             std::fs::remove_dir_all(&old)?;
         }
@@ -1082,9 +1097,21 @@ impl Extensions {
         if existed {
             let removed = std::fs::remove_dir_all(&old);
             if let Err(error) = removed {
-                tracing::warn!(%error, plugin = id, "старая версия плагина не удалена");
+                tracing::warn!(%error, name = id, "старая версия расширения не удалена");
             }
         }
+        Ok(())
+    }
+
+    /// Заменить тему из каталога; идентификатор и настройки выбранной темы
+    /// при обновлении остаются прежними.
+    pub(crate) fn replace_theme(&self, id: &str, staging: &Path) -> std::io::Result<()> {
+        self.replace_folder(Kind::Theme, id, staging)
+    }
+
+    /// Поставить скачанную папку `staging` на место плагина-папки `id`.
+    pub(crate) fn replace_plugin(&self, id: &str, staging: &Path) -> std::io::Result<()> {
+        self.replace_folder(Kind::Plugin, id, staging)?;
         self.mark_replaced(id);
         Ok(())
     }
@@ -1680,8 +1707,7 @@ fn asset_response(status: u16, mime: &str, body: Vec<u8>) -> tauri::http::Respon
         .unwrap_or_default()
 }
 
-/// Файлы из папок тем и плагинов, превью избранных GIF и перекодированные
-/// видео (схема [`ASSET_SCHEME`]).
+/// Файлы из папок тем и плагинов и перекодированные видео (схема [`ASSET_SCHEME`]).
 pub fn asset_protocol(
     context: tauri::UriSchemeContext<'_, tauri::Wry>,
     request: tauri::http::Request<Vec<u8>>,
@@ -1696,9 +1722,7 @@ pub fn asset_protocol(
         .map(str::to_owned);
     // чтение с диска — не в главном потоке
     tauri::async_runtime::spawn_blocking(move || {
-        let response = if let Some(file) = path.strip_prefix(favorite_gifs::ASSET_PREFIX) {
-            favorite_gif_preview(&app, file)
-        } else if let Some(file) = path.strip_prefix(transcode::ASSET_PREFIX) {
+        let response = if let Some(file) = path.strip_prefix(transcode::ASSET_PREFIX) {
             match app.try_state::<Arc<Transcoder>>() {
                 Some(transcoder) => transcode::asset(&transcoder, file, range.as_deref()),
                 None => asset_response(503, "text/plain", Vec::new()),
@@ -1711,17 +1735,6 @@ pub fn asset_protocol(
         };
         responder.respond(response);
     });
-}
-
-/// Превью избранной GIF (`favorite_gifs.rs`).
-fn favorite_gif_preview(app: &AppHandle, file: &str) -> tauri::http::Response<Vec<u8>> {
-    let preview = app
-        .try_state::<Arc<FavoriteGifs>>()
-        .and_then(|gifs| gifs.preview(file));
-    match preview {
-        Some(body) => asset_response(200, "image/webp", body),
-        None => asset_response(404, "text/plain", b"not found".to_vec()),
-    }
 }
 
 pub(crate) fn write_atomically(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
@@ -1749,7 +1762,7 @@ pub(crate) fn call_page(app: &AppHandle, call: &str) {
 }
 
 /// Передать странице текущие стили.
-fn push_styles(app: &AppHandle) {
+pub(crate) fn push_styles(app: &AppHandle) {
     let styles = app.state::<Arc<Extensions>>().styles();
     if let Ok(json) = serde_json::to_string(&styles) {
         call_page(app, &format!("setStyles({json})"));
@@ -2442,6 +2455,43 @@ mod tests {
     }
 
     #[test]
+    fn downloaded_theme_replaces_its_folder_and_keeps_it_selected() {
+        let dir = temp_dir("theme-replace");
+        let themes = dir.join(THEMES_DIR);
+        let write = |folder: &Path, version: &str, css: &str| {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(
+                folder.join(manifest::THEME_MANIFEST),
+                format!("name = \"Mint Switches\"\nversion = \"{version}\"\n"),
+            )
+            .unwrap();
+            std::fs::write(folder.join("theme.css"), css).unwrap();
+        };
+        write(&themes.join("mint-switch"), "1.0.0", ".old{color:red}");
+        let extensions = extensions(&dir);
+        assert!(extensions.set_theme(Some("mint-switch")));
+
+        let staging = themes.join(".download-mint-switch");
+        write(&staging, "1.1.0", ".new{color:green}");
+        extensions.replace_theme("mint-switch", &staging).unwrap();
+
+        assert!(!staging.exists());
+        assert!(!themes.join(".old-mint-switch").exists());
+        assert_eq!(extensions.active_theme().as_deref(), Some("mint-switch"));
+        assert_eq!(
+            extensions.theme_folder_versions().get("mint-switch"),
+            Some(&Some("1.1.0".to_owned()))
+        );
+        assert!(
+            extensions
+                .styles()
+                .iter()
+                .any(|style| style.css.contains(".new{color:green}"))
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn new_files_are_disabled() {
         let dir = temp_dir("disabled");
         std::fs::write(dir.join(THEMES_DIR).join("dark.css"), "body{}").unwrap();
@@ -2705,9 +2755,8 @@ mod tests {
         assert_eq!(
             names.join(","),
             "interface,history,media_player,emoji_picker,format_menu,live_formatting,\
-             colored_text_font,favorite_gifs,gifs_open_favorites,gif_previews,hotkeys"
+             colored_text_font,favorite_gifs,gifs_open_favorites,hotkeys"
         );
-        assert_eq!(qol.values["gif_previews"], "remote");
         assert_eq!(qol.values["history"], "1");
         assert_eq!(qol.values["media_player"], "1");
         assert_eq!(qol.values["format_menu"], "1");
@@ -2724,11 +2773,9 @@ mod tests {
 
         assert!(extensions.set_plugin_value("builtin:qol", "gifs_open_favorites", Some("1")));
         assert!(!extensions.set_plugin_value("builtin:qol", "nothing", Some("1")));
-        assert!(extensions.set_plugin_value("builtin:qol", "gif_previews", Some("local")));
-        assert!(!extensions.set_plugin_value("builtin:qol", "gif_previews", Some("cloud")));
+        assert!(!extensions.set_plugin_value("builtin:qol", "gif_previews", Some("local")));
         let values = extensions.plugin_values("builtin:qol").unwrap();
         assert_eq!(values["gifs_open_favorites"], true);
-        assert_eq!(values["gif_previews"], "local");
         assert_eq!(values["interface"], true);
         let script = extensions.plugins().remove(0).1;
         assert!(script.contains("\"gifs_open_favorites\":true"));

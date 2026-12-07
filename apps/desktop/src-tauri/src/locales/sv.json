@@ -61,23 +61,12 @@
           "label": "Öppna GIF-väljaren på favoriter",
           "hint": "Bakåtpilen öppnar Gifbox."
         },
-        "gif_previews": {
-          "label": "Förhandsvisningar av favorit-GIF:ar",
-          "hint": "Från internet sparas inget på disken, lokalt går snabbare.",
-          "options": {
-            "remote": "Hämta från internet",
-            "local": "Spara på den här datorn"
-          }
-        },
         "hotkeys": {
           "label": "Kortkommandon",
           "hint": "Styr samtal och klientfönstret med tangentbord och mus, även när det är minimerat."
         }
       }
     },
-    "clearGifPreviews": "Töm mappen för förhandsvisningar",
-    "gifPreviewsSize": "Använt: {0}",
-    "gifPreviewsEmpty": "Mappen för förhandsvisningar är tom",
     "hotkeys": "Kortkommandon",
     "hotkeysIntro": "De fungerar överallt, även när klienten är minimerad eller dold i meddelandefältet. I klientfönstret utför ett kortkommando bara sin åtgärd; andra program tar också emot det. Samtalsåtgärder fungerar som knapparna på samtalskortet.",
     "hotkeysInactive": "Kortkommandon börjar fungera när ”Livskvalitet” körs igen – efter att klienten laddats om.",
@@ -105,6 +94,7 @@
     "broken": "Inte inläst: {0}",
     "allow": "Tillåt",
     "cancel": "Avbryt",
+    "back": "Tillbaka",
     "pluginSettings": "Inställningar: {0}",
     "resetPlugin": "Återställ inställningar",
     "permissionsTitle": "Ge ”{0}” åtkomst till nätverket?",
@@ -116,7 +106,17 @@
     "willStop": "Stoppas efter omladdning",
     "pluginActions": "Pluginåtgärder",
     "openPlugins": "Pluginmapp",
+    "pluginCatalogButton": "Katalog",
+    "pluginsFolderButton": "Mapp",
     "catalog": "Tilläggskatalog",
+    "themeCatalog": "Temakatalog",
+    "themeCatalogLoading": "Läser in temakatalogen…",
+    "themeCatalogEmpty": "Det finns inga teman i katalogen ännu.",
+    "themeCatalogFailed": "Temakatalogen kunde inte läsas in: {0}",
+    "themeCatalogChecking": "Söker efter uppdateringar i temakatalogen…",
+    "themeCatalogStale": "Temakatalogen kunde inte uppdateras: {0}. Den sparade listan visas.",
+    "themeActive": "Aktivt",
+    "useTheme": "Använd tema",
     "catalogLoading": "Läser in katalogen…",
     "catalogEmpty": "Katalogen har inga tillägg ännu.",
     "catalogFailed": "Katalogen lästes inte in: {0}",
@@ -217,6 +217,9 @@
     "copyLink": "Kopiera länk",
     "emptyTitle": "Inga favorit-GIF:ar än",
     "emptyBody": "Lägg till GIF:ar från högerklicksmenyn – i chatten och i Gifbox – eller via länk med knappen +.",
+    "nativeFavorites": "Favoriter",
+    "invalidSync": "Stoat returnerade en oläsbar favoritinställning; ingenting ändrades.",
+    "syncConflict": "Favoriterna ändrades på en annan klient. Uppdateringen kunde inte verifieras; försök igen.",
     "notFound": "Inga favoriter matchar",
     "dialogAdd": "GIF via länk",
     "dialogDescribe": "GIF-beskrivning",
@@ -237,14 +240,6 @@
     "badMedia": "filen går inte att öppna som bild eller video"
   },
   "errors": {
-    "listNotSaved": "listan sparades inte: {0}",
-    "badSize": "GIF:ens storlek är ogiltig",
-    "full": "favoriterna innehåller redan {0} GIF:ar",
-    "missing": "den här GIF:en finns inte bland favoriterna",
-    "previewTooLarge": "förhandsvisningen är större än 512 kB",
-    "previewNotWebp": "förhandsvisningen är inte WebP",
-    "previewNotSaved": "förhandsvisningen sparades inte: {0}",
-    "previewsNotCleared": "förhandsvisningarna togs inte bort: {0}",
     "longUrl": "länken är för lång",
     "notUrl": "det här är inte en länk",
     "notHttp": "en http://- eller https://-länk krävs",
@@ -271,6 +266,11 @@
     "hotkeyInvalid": "den kombinationen kan inte tilldelas",
     "hotkeysOff": "kortkommandon är avstängda eller åtgärden finns inte",
     "catalogUnsupported": "tilläggskatalogen finns bara i Windows",
+    "themeCatalogUnsupported": "Temakatalogen är bara tillgänglig i Windows",
+    "themeCatalogMissing": "Det här temat finns inte längre i katalogen",
+    "themeCatalogThemeTooLarge": "Temat är större än 64 MB eller innehåller fler än 256 filer",
+    "themeNotWritten": "Temat sparades inte: {0}",
+    "themeInvalid": "Det nedladdade temat kan inte läsas: {0}",
     "catalogUnreachable": "GitHub går inte att nå (Windows-kod {0})",
     "catalogLimit": "GitHub begränsar förfrågningar tillfälligt — försök igen senare",
     "catalogStatus": "GitHub svarade {0}",

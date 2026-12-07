@@ -61,23 +61,12 @@
           "label": "Ava GIF-ivalija lemmikutega",
           "hint": "Tagasi-nool avab Gifboxi."
         },
-        "gif_previews": {
-          "label": "Lemmik-GIF-ide eelvaated",
-          "hint": "Internetist laadides ei jää kettale midagi, arvutis on kiirem.",
-          "options": {
-            "remote": "Laadi internetist",
-            "local": "Salvesta selles arvutis"
-          }
-        },
         "hotkeys": {
           "label": "Kiirklahvid",
           "hint": "Juhi kõnesid ja kliendi akent klaviatuuri ja hiirega, ka siis, kui see on minimeeritud."
         }
       }
     },
-    "clearGifPreviews": "Tühjenda eelvaadete kaust",
-    "gifPreviewsSize": "Kasutusel: {0}",
-    "gifPreviewsEmpty": "Eelvaadete kaust on tühi",
     "hotkeys": "Kiirklahvid",
     "hotkeysIntro": "Need töötavad kõikjal, ka siis, kui klient on minimeeritud või süsteemisalve peidetud. Kliendi aknas teeb kiirklahv ainult oma toimingu; teised programmid saavad selle samuti. Kõnetoimingud töötavad nagu kõnekaardi nupud.",
     "hotkeysInactive": "Kiirklahvid hakkavad tööle, kui „Elukvaliteet” uuesti käivitub – pärast kliendi uuesti laadimist.",
@@ -105,6 +94,7 @@
     "broken": "Pole laaditud: {0}",
     "allow": "Luba",
     "cancel": "Tühista",
+    "back": "Tagasi",
     "pluginSettings": "Seaded: {0}",
     "resetPlugin": "Lähtesta seaded",
     "permissionsTitle": "Kas lubada pluginale „{0}” võrgujuurdepääs?",
@@ -116,7 +106,17 @@
     "willStop": "Peatub pärast uuesti laadimist",
     "pluginActions": "Pluginate toimingud",
     "openPlugins": "Pluginate kaust",
+    "pluginCatalogButton": "Kataloog",
+    "pluginsFolderButton": "Kaust",
     "catalog": "Pluginate kataloog",
+    "themeCatalog": "Teemakataloog",
+    "themeCatalogLoading": "Teemakataloogi laadimine…",
+    "themeCatalogEmpty": "Kataloogis pole veel teemasid.",
+    "themeCatalogFailed": "Teemakataloogi ei saanud laadida: {0}",
+    "themeCatalogChecking": "Teemakataloogi uuenduste kontrollimine…",
+    "themeCatalogStale": "Teemakataloogi ei saanud värskendada: {0}. Kuvatakse salvestatud loend.",
+    "themeActive": "Aktiivne",
+    "useTheme": "Kasuta teemat",
     "catalogLoading": "Kataloogi laadimine…",
     "catalogEmpty": "Kataloogis pole veel pluginaid.",
     "catalogFailed": "Kataloog ei laadinud: {0}",
@@ -217,6 +217,9 @@
     "copyLink": "Kopeeri link",
     "emptyTitle": "Lemmik-GIF-e veel pole",
     "emptyBody": "Lisa GIF-e paremklõpsu menüüst – vestluses ja Gifboxis – või lingi kaudu nupuga +.",
+    "nativeFavorites": "Lemmikud",
+    "invalidSync": "Stoat tagastas loetamatu lemmikute seade; midagi ei muudetud.",
+    "syncConflict": "Lemmikud muutusid teises kliendis. Muudatust ei õnnestunud kinnitada; proovi uuesti.",
     "notFound": "Sobivaid lemmikuid pole",
     "dialogAdd": "GIF lingi kaudu",
     "dialogDescribe": "GIF-i kirjeldus",
@@ -237,14 +240,6 @@
     "badMedia": "faili ei saa avada ei pildi ega videona"
   },
   "errors": {
-    "listNotSaved": "loendit ei salvestatud: {0}",
-    "badSize": "GIF-i suurus on vigane",
-    "full": "lemmikutes on juba {0} GIF-i",
-    "missing": "seda GIF-i pole lemmikutes",
-    "previewTooLarge": "eelvaade on suurem kui 512 KB",
-    "previewNotWebp": "eelvaade pole WebP",
-    "previewNotSaved": "eelvaadet ei salvestatud: {0}",
-    "previewsNotCleared": "eelvaateid ei kustutatud: {0}",
     "longUrl": "link on liiga pikk",
     "notUrl": "see pole link",
     "notHttp": "vaja on http:// või https:// linki",
@@ -271,6 +266,11 @@
     "hotkeyInvalid": "seda kombinatsiooni ei saa määrata",
     "hotkeysOff": "kiirklahvid on välja lülitatud või sellist toimingut pole",
     "catalogUnsupported": "pluginate kataloog on olemas ainult Windowsis",
+    "themeCatalogUnsupported": "Teemakataloog on saadaval ainult Windowsis",
+    "themeCatalogMissing": "See teema pole enam kataloogis",
+    "themeCatalogThemeTooLarge": "Teema on suurem kui 64 MB või sisaldab üle 256 faili",
+    "themeNotWritten": "Teemat ei salvestatud: {0}",
+    "themeInvalid": "Allalaaditud teemat ei saa lugeda: {0}",
     "catalogUnreachable": "GitHub pole kättesaadav (Windowsi kood {0})",
     "catalogLimit": "GitHub piirab ajutiselt päringuid — proovi hiljem uuesti",
     "catalogStatus": "GitHub vastas {0}",

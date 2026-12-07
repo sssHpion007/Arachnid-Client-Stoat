@@ -61,23 +61,12 @@
           "label": "A GIF-választó a kedvencekkel nyíljon meg",
           "hint": "A Vissza nyíl a Gifboxot nyitja meg."
         },
-        "gif_previews": {
-          "label": "Kedvenc GIF-ek előnézetei",
-          "hint": "Az internetről betöltve semmi sem marad a lemezen, helyben gyorsabb.",
-          "options": {
-            "remote": "Betöltés az internetről",
-            "local": "Tárolás ezen a számítógépen"
-          }
-        },
         "hotkeys": {
           "label": "Billentyűparancsok",
           "hint": "Irányítsd a hívásokat és a kliens ablakát billentyűzetről és egérrel, akár kis méretre állítva is."
         }
       }
     },
-    "clearGifPreviews": "Előnézeti mappa ürítése",
-    "gifPreviewsSize": "Foglalt: {0}",
-    "gifPreviewsEmpty": "Az előnézeti mappa üres",
     "hotkeys": "Billentyűparancsok",
     "hotkeysIntro": "Mindenhol működnek, akkor is, ha a kliens kis méretre van állítva vagy a tálcaikonok közé van rejtve. A kliens ablakában a billentyűparancs csak a saját műveletét hajtja végre; más programok is megkapják. A hívásműveletek úgy működnek, mint a híváskártya gombjai.",
     "hotkeysInactive": "A billentyűparancsok akkor kezdenek működni, amikor a „Életminőség” újra fut – a kliens újratöltése után.",
@@ -105,6 +94,7 @@
     "broken": "Nem töltődött be: {0}",
     "allow": "Engedélyezés",
     "cancel": "Mégse",
+    "back": "Vissza",
     "pluginSettings": "Beállítások: {0}",
     "resetPlugin": "Beállítások visszaállítása",
     "permissionsTitle": "Engedélyezed, hogy a(z) „{0}” hozzáférjen a hálózathoz?",
@@ -116,7 +106,17 @@
     "willStop": "Újratöltés után leáll",
     "pluginActions": "Plugin-műveletek",
     "openPlugins": "Pluginok mappája",
+    "pluginCatalogButton": "Katalógus",
+    "pluginsFolderButton": "Mappa",
     "catalog": "Bővítménykatalógus",
+    "themeCatalog": "Témakatalógus",
+    "themeCatalogLoading": "Témakatalógus betöltése…",
+    "themeCatalogEmpty": "Még nincsenek témák a katalógusban.",
+    "themeCatalogFailed": "A témakatalógus betöltése nem sikerült: {0}",
+    "themeCatalogChecking": "Témakatalógus-frissítések ellenőrzése…",
+    "themeCatalogStale": "A témakatalógus frissítése nem sikerült: {0}. A mentett lista látható.",
+    "themeActive": "Aktív",
+    "useTheme": "Téma használata",
     "catalogLoading": "Katalógus betöltése…",
     "catalogEmpty": "A katalógusban még nincsenek bővítmények.",
     "catalogFailed": "A katalógus nem töltődött be: {0}",
@@ -217,6 +217,9 @@
     "copyLink": "Hivatkozás másolása",
     "emptyTitle": "Még nincsenek kedvenc GIF-ek",
     "emptyBody": "Adj hozzá GIF-eket a jobb gombos menüből – a csevegésben és a Gifboxban –, vagy hivatkozással a + gombbal.",
+    "nativeFavorites": "Kedvencek",
+    "invalidSync": "A Stoat olvashatatlan kedvencek-beállítást adott vissza; nem történt módosítás.",
+    "syncConflict": "A kedvencek egy másik kliensen megváltoztak. A frissítést nem sikerült ellenőrizni; próbáld újra.",
     "notFound": "Nincs egyező kedvenc",
     "dialogAdd": "GIF hivatkozással",
     "dialogDescribe": "GIF leírása",
@@ -237,14 +240,6 @@
     "badMedia": "a fájl sem képként, sem videóként nem nyitható meg"
   },
   "errors": {
-    "listNotSaved": "a lista nem lett mentve: {0}",
-    "badSize": "a GIF mérete érvénytelen",
-    "full": "a kedvencek között már {0} GIF van",
-    "missing": "ez a GIF nincs a kedvencek között",
-    "previewTooLarge": "az előnézet nagyobb 512 KB-nál",
-    "previewNotWebp": "az előnézet nem WebP",
-    "previewNotSaved": "az előnézet nem lett mentve: {0}",
-    "previewsNotCleared": "az előnézetek nem törlődtek: {0}",
     "longUrl": "a hivatkozás túl hosszú",
     "notUrl": "ez nem hivatkozás",
     "notHttp": "http:// vagy https:// hivatkozás szükséges",
@@ -271,6 +266,11 @@
     "hotkeyInvalid": "ez a kombináció nem rendelhető hozzá",
     "hotkeysOff": "a billentyűparancsok ki vannak kapcsolva, vagy nincs ilyen művelet",
     "catalogUnsupported": "a bővítménykatalógus csak Windowson érhető el",
+    "themeCatalogUnsupported": "A témakatalógus csak Windowson érhető el",
+    "themeCatalogMissing": "Ez a téma már nincs a katalógusban",
+    "themeCatalogThemeTooLarge": "A téma nagyobb 64 MB-nál vagy több mint 256 fájlt tartalmaz",
+    "themeNotWritten": "A téma mentése nem sikerült: {0}",
+    "themeInvalid": "A letöltött téma nem olvasható: {0}",
     "catalogUnreachable": "a GitHub nem érhető el (Windows-kód: {0})",
     "catalogLimit": "a GitHub átmenetileg korlátozza a kéréseket — próbáld később",
     "catalogStatus": "a GitHub válasza: {0}",

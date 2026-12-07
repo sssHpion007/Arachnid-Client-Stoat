@@ -61,23 +61,12 @@
           "label": "Ouvrir le sélecteur de GIF sur les favoris",
           "hint": "La flèche Retour ouvre Gifbox."
         },
-        "gif_previews": {
-          "label": "Aperçus des GIF favoris",
-          "hint": "Depuis Internet, rien n’est gardé sur le disque ; en local, c’est plus rapide.",
-          "options": {
-            "remote": "Charger depuis Internet",
-            "local": "Stocker sur cet ordinateur"
-          }
-        },
         "hotkeys": {
           "label": "Raccourcis",
           "hint": "Contrôlez les appels et la fenêtre du client au clavier et à la souris, même réduite."
         }
       }
     },
-    "clearGifPreviews": "Vider le dossier des aperçus",
-    "gifPreviewsSize": "Occupé : {0}",
-    "gifPreviewsEmpty": "Le dossier des aperçus est vide",
     "hotkeys": "Raccourcis",
     "hotkeysIntro": "Ils fonctionnent partout, même lorsque le client est réduit ou masqué dans la zone de notification. Dans la fenêtre du client, un raccourci effectue seulement son action ; les autres programmes le reçoivent aussi. Les actions d’appel fonctionnent comme les boutons de la carte d’appel.",
     "hotkeysInactive": "Les raccourcis fonctionneront quand « Qualité de vie » sera relancée — après le rechargement du client.",
@@ -105,6 +94,7 @@
     "broken": "Non chargé : {0}",
     "allow": "Autoriser",
     "cancel": "Annuler",
+    "back": "Retour",
     "pluginSettings": "Paramètres : {0}",
     "resetPlugin": "Réinitialiser les paramètres",
     "permissionsTitle": "Autoriser « {0} » à accéder au réseau ?",
@@ -116,7 +106,17 @@
     "willStop": "S’arrête après le rechargement",
     "pluginActions": "Actions des plugins",
     "openPlugins": "Dossier des plugins",
+    "pluginCatalogButton": "Catalogue",
+    "pluginsFolderButton": "Dossier",
     "catalog": "Catalogue de plugins",
+    "themeCatalog": "Catalogue de thèmes",
+    "themeCatalogLoading": "Chargement du catalogue de thèmes…",
+    "themeCatalogEmpty": "Aucun thème dans le catalogue pour le moment.",
+    "themeCatalogFailed": "Impossible de charger le catalogue de thèmes : {0}",
+    "themeCatalogChecking": "Recherche de mises à jour du catalogue de thèmes…",
+    "themeCatalogStale": "Impossible d’actualiser le catalogue de thèmes : {0}. La liste enregistrée est affichée.",
+    "themeActive": "Actif",
+    "useTheme": "Utiliser le thème",
     "catalogLoading": "Chargement du catalogue…",
     "catalogEmpty": "Le catalogue ne contient encore aucun plugin.",
     "catalogFailed": "Le catalogue ne s’est pas chargé : {0}",
@@ -217,6 +217,9 @@
     "copyLink": "Copier le lien",
     "emptyTitle": "Pas encore de GIF favoris",
     "emptyBody": "Ajoutez des GIF depuis le menu du clic droit — dans le chat et dans Gifbox — ou par lien avec le bouton +.",
+    "nativeFavorites": "Favoris",
+    "invalidSync": "Stoat a renvoyé un réglage des favoris illisible ; aucune modification n’a été effectuée.",
+    "syncConflict": "Les favoris ont changé sur un autre client. Impossible de vérifier la mise à jour ; réessayez.",
     "notFound": "Aucun favori ne correspond",
     "dialogAdd": "GIF par lien",
     "dialogDescribe": "Description du GIF",
@@ -237,14 +240,6 @@
     "badMedia": "le fichier ne s’ouvre ni comme image ni comme vidéo"
   },
   "errors": {
-    "listNotSaved": "la liste n’a pas été enregistrée : {0}",
-    "badSize": "la taille du GIF n’est pas valide",
-    "full": "les favoris contiennent déjà {0} GIF",
-    "missing": "ce GIF n’est pas dans les favoris",
-    "previewTooLarge": "l’aperçu dépasse 512 Ko",
-    "previewNotWebp": "l’aperçu n’est pas au format WebP",
-    "previewNotSaved": "l’aperçu n’a pas été enregistré : {0}",
-    "previewsNotCleared": "les aperçus n’ont pas été supprimés : {0}",
     "longUrl": "le lien est trop long",
     "notUrl": "ce n’est pas un lien",
     "notHttp": "un lien http:// ou https:// est requis",
@@ -271,6 +266,11 @@
     "hotkeyInvalid": "cette combinaison ne peut pas être attribuée",
     "hotkeysOff": "les raccourcis sont désactivés ou cette action n’existe pas",
     "catalogUnsupported": "le catalogue de plugins n’existe que sous Windows",
+    "themeCatalogUnsupported": "Le catalogue de thèmes est disponible uniquement sous Windows",
+    "themeCatalogMissing": "Ce thème ne figure plus dans le catalogue",
+    "themeCatalogThemeTooLarge": "Le thème dépasse 64 Mo ou contient plus de 256 fichiers",
+    "themeNotWritten": "Le thème n’a pas été enregistré : {0}",
+    "themeInvalid": "Le thème téléchargé ne peut pas être lu : {0}",
     "catalogUnreachable": "GitHub est injoignable (code Windows {0})",
     "catalogLimit": "GitHub limite temporairement les requêtes — réessayez plus tard",
     "catalogStatus": "GitHub a répondu {0}",
