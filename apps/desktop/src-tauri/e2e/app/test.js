@@ -1638,7 +1638,10 @@
         "--md-sys-color-secondary-container": "rgb(64, 71, 85)",
         "--md-sys-color-on-secondary-container": "rgb(236, 238, 244)",
       };
-      for (const [name, value] of Object.entries(settingCardThemeTokens)) settingsPage.style.setProperty(name, value);
+      for (const [name, value] of Object.entries(settingCardThemeTokens)) {
+        document.body.style.setProperty(name, value);
+        settingsPage.style.setProperty(name, value);
+      }
       settingsPage.innerHTML = `<div class="settings_sidebar"><div><div class="content"><div class="e2e-column">
 <div class="e2e-prepend">
 <a class="button back" aria-hidden="true" style="display:none"><span class="material-symbols-outlined">arrow_back</span><div><span>Back</span></div></a>
@@ -3277,6 +3280,7 @@ ${sidebarGroup("", [
           radius: style.borderTopLeftRadius,
           padding: style.padding,
           background: style.backgroundColor,
+          containerToken: style.getPropertyValue("--md-sys-color-secondary-container").trim(),
           checkboxKind: nativeCheckbox ? "native" : mduiCheckbox ? "mdui" : null,
           position: control ? getComputedStyle(control).position : null,
           centerDelta: toggle
