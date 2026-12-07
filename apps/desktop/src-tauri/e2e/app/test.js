@@ -3129,7 +3129,12 @@ ${sidebarGroup("", [
         if (span) span.textContent = restoreText;
       }
       // каталог: плитки в сетке одной высоты, у плитки — версия и папка внизу
-      headerButtons[0]?.click();
+      const livePluginCatalogButton = await waitFor(
+        () => settingsPage.querySelector("[data-arachnid-plugin-actions] > .arachnid-button"),
+        3000,
+        50,
+      );
+      livePluginCatalogButton?.click();
       const catalogDialog = await waitFor(() => document.querySelector("[data-arachnid-catalog] .arachnid-dialog"), 3000, 50);
       const firstPaint = catalogDialog?.querySelector(".arachnid-catalog-grid .arachnid-tile") ? "tiles" : "none";
       const tiles = await waitFor(
