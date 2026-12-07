@@ -1,5 +1,12 @@
 /* Rounded-square switches: order and state colors belong to this theme only. */
 
+/* Keep related cards airy, while options inside a popover stay compact. */
+.settings_overlay,
+#floating {
+  --arachnid-mint-gap-compact: 8px;
+  --arachnid-mint-gap-card: 12px;
+}
+
 /* Settings-page transitions are opt-in to this theme; JS only marks the active
    content pane, never the sidebar. The short offset mirrors ArachnidMP. */
 .settings_overlay {
@@ -33,6 +40,10 @@
   width: 100%;
   flex-wrap: wrap;
   justify-content: center;
+}
+
+.settings_overlay .arachnid-buttons {
+  gap: var(--arachnid-mint-gap-compact) !important;
 }
 
 @keyframes arachnid-mint-settings-page-forward {
@@ -136,7 +147,7 @@ mdui-checkbox:focus-visible::part(control) {
 
 /* CategoryButton.Group rows: separate rounded cards, not one clipped pill. */
 .settings_cont div:has(> a):not(:has(> a mdui-radio)) {
-  gap: 6px !important;
+  gap: var(--arachnid-mint-gap-card) !important;
   border-radius: 0 !important;
   overflow: visible !important;
 }
@@ -567,12 +578,13 @@ mdui-checkbox:focus-visible::part(control) {
 
 /* The outer group also clips its child, so reduce both radii to avoid a pill-shaped trigger. */
 .arachnid-group:has(> .arachnid-collapse) {
+  gap: var(--arachnid-mint-gap-card) !important;
   border-radius: 14px !important;
 }
 
 /* Installed-plugin and hotkey rows are separate rounded cards; action buttons match their shape. */
 .arachnid-group:has(> .arachnid-item) {
-  gap: 6px !important;
+  gap: var(--arachnid-mint-gap-card) !important;
   border-radius: 0 !important;
   overflow: visible !important;
 }
@@ -628,7 +640,7 @@ mdui-checkbox:focus-visible::part(control) {
   width: 100%;
   max-height: min(340px, 55vh) !important;
   padding: 8px;
-  gap: 6px;
+  gap: var(--arachnid-mint-gap-compact, 8px) !important;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
   border-radius: 18px;
   background: var(--md-sys-color-surface-container-low);
@@ -676,7 +688,7 @@ mdui-checkbox:focus-visible::part(control) {
   box-sizing: border-box;
   max-height: min(340px, 55vh) !important;
   padding: 8px !important;
-  gap: 6px;
+  gap: var(--arachnid-mint-gap-compact, 8px) !important;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
   border-radius: 18px !important;
   background: var(--md-sys-color-surface-container-low) !important;
@@ -709,11 +721,11 @@ mdui-checkbox:focus-visible::part(control) {
   background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
 }
 
-/* for-web CategoryButton.Select groups (for example audio/video devices). The
-   native Group is overflow:hidden, but Select calls scrollIntoView on its
-   selected option before adding .open. Keep the group visible from that first
-   click too: otherwise a long audio-output list can scroll and clip the mic row. */
+/* for-web CategoryButton.Group rows with collapsible controls (account/MFA and
+   audio/video devices). Keep the same card rhythm as ordinary button groups;
+   overflow must stay visible so Select's scrollIntoView cannot clip sibling rows. */
 .settings_cont div:has(> div > summary + div) {
+  gap: var(--arachnid-mint-gap-card) !important;
   border-radius: 14px !important;
   overflow: visible !important;
 }
@@ -751,7 +763,7 @@ mdui-checkbox:focus-visible::part(control) {
   height: auto !important;
   max-height: 0 !important;
   padding: 0 !important;
-  gap: 6px !important;
+  gap: var(--arachnid-mint-gap-compact, 8px) !important;
   border: 1px solid transparent !important;
   border-radius: 18px !important;
   background: var(--md-sys-color-surface-container-low) !important;
@@ -839,7 +851,7 @@ mdui-checkbox:focus-visible::part(control) {
   box-sizing: border-box;
   max-height: min(340px, 55vh) !important;
   padding: 8px !important;
-  gap: 6px;
+  gap: var(--arachnid-mint-gap-compact) !important;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
   border-radius: 18px !important;
   background: var(--md-sys-color-surface-container-low) !important;

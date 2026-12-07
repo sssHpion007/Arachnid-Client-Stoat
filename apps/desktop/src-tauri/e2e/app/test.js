@@ -2335,7 +2335,16 @@ ${sidebarGroup("", [
         row.append(slider);
         volumeSliders.append(row);
       }
-      inputOptions.append(voiceGroup, volumeSliders);
+      const cardSpacingProbe = document.createElement("div");
+      cardSpacingProbe.className = "e2e-category-group";
+      cardSpacingProbe.dataset.arachnidE2eSpacingProbe = "";
+      for (let index = 0; index < 3; index++) {
+        const card = document.createElement("a");
+        card.className = "e2e-category-option";
+        card.textContent = `Setting card ${index + 1}`;
+        cardSpacingProbe.append(card);
+      }
+      inputOptions.append(voiceGroup, volumeSliders, cardSpacingProbe);
       voiceSettings.append(inputOptions);
       const voiceRest = document.createElement("div");
       voiceRest.className = "e2e-voice-rest"; // VoiceProcessing/Channels/ScreenShare follow this section.
@@ -2455,6 +2464,7 @@ ${sidebarGroup("", [
           group: {
             top: roundMetric(voiceGroup.getBoundingClientRect().top),
             height: roundMetric(voiceGroup.getBoundingClientRect().height),
+            gap: groupStyle.rowGap,
             overflow: [groupStyle.overflowX, groupStyle.overflowY],
             position: groupStyle.position,
             zIndex: groupStyle.zIndex,
@@ -2463,6 +2473,7 @@ ${sidebarGroup("", [
           menu: {
             top: roundMetric(menuRect.top),
             height: roundMetric(menuRect.height),
+            gap: menuStyle.rowGap,
             maxHeight: menuStyle.maxHeight,
             visibility: menuStyle.visibility,
             opacity: menuStyle.opacity,
@@ -2504,6 +2515,16 @@ ${sidebarGroup("", [
         );
       const voiceBaseline = voiceSelects.map(measureVoiceSelect);
       const voiceScrollBaseline = voiceScrollMetrics();
+      const spacing = {
+        buttonCards: getComputedStyle(cardSpacingProbe).rowGap,
+        deviceSelectors: getComputedStyle(voiceGroup).rowGap,
+        deviceOptions: getComputedStyle(voiceSelects[0].optionsPane).rowGap,
+      };
+      await check(
+        "mint-switch: карточки и селекторы разделены ритмичным интервалом, пункты шторок — компактным",
+        spacing.buttonCards === "12px" && spacing.deviceSelectors === "12px" && spacing.deviceOptions === "8px",
+        spacing,
+      );
       const voicePairResults = [];
 
       // Exercise every ordered pair; the first two cases reproduce the user's
