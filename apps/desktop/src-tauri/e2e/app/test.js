@@ -2112,7 +2112,7 @@ ${sidebarGroup("", [
         return actions && pageTitle.hasAttribute("data-arachnid-title-row") ? actions : null;
       }, 3000, 50);
       const clientAppearanceInlineMetrics = clientAppearanceActions
-        ? await measureInlineHeadingActions(pageTitle, ".e2e-breadcrumbs", '[data-arachnid-appearance="actions"]')
+        ? await measureInlineHeadingActions(pageTitle, ".e2e-breadcrumb-current", '[data-arachnid-appearance="actions"]')
         : null;
       const clientAppearanceLayout = {
         actionsInTitle: clientAppearanceActions?.parentElement === pageTitle,
