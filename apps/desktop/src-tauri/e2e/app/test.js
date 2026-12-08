@@ -2037,6 +2037,20 @@ ${sidebarGroup("", [
         themeCssProvenance,
         { measured: true },
       );
+      const legacyThemeMarkers = {
+        dropdownScroll: getComputedStyle(settingsPage)
+          .getPropertyValue("--arachnid-mint-settings-dropdown-scroll")
+          .trim(),
+        actionLayout: getComputedStyle(settingsPage)
+          .getPropertyValue("--arachnid-mint-settings-action-layout")
+          .trim(),
+      };
+      await check(
+        "arachnid: прежние CSS-маркеры доступны старым версиям клиента",
+        legacyThemeMarkers.dropdownScroll === "preserve" &&
+          legacyThemeMarkers.actionLayout === "below",
+        legacyThemeMarkers,
+      );
 
       // Measure the full mobile panel at the reported 272x1038 viewport. The
       // baseline deliberately leaves ActionRail in flow; the theme must remove
@@ -2231,6 +2245,9 @@ ${sidebarGroup("", [
       const appearanceHeaderLayout = {
         bandHeight: Math.round(Number.parseFloat(headerBandStyle.height)),
         headerDisplay: getComputedStyle(settingsPage).display,
+        legacyHeaderMarker: getComputedStyle(settingsPage)
+          .getPropertyValue("--arachnid-mint-settings-header")
+          .trim(),
         accountMinHeight: accountStyle.minHeight,
         accountRadius: accountStyle.borderTopLeftRadius,
         accountText: headerAccountCard.textContent.trim(),
@@ -2266,6 +2283,7 @@ ${sidebarGroup("", [
         "arachnid: зеркала аккаунта и заголовка в шапке, кнопки внешнего вида — под заголовком в содержимом",
         appearanceHeaderLayout.bandHeight === 72 &&
           appearanceHeaderLayout.headerDisplay === "grid" &&
+          appearanceHeaderLayout.legacyHeaderMarker === "enabled" &&
           appearanceHeaderLayout.accountMinHeight === "56px" &&
           appearanceHeaderLayout.accountRadius === "16px" &&
           appearanceHeaderLayout.accountText.includes("My Account") &&
@@ -2340,6 +2358,45 @@ ${sidebarGroup("", [
         "arachnid: после проверки штатной раскладки кнопки остаются под заголовком",
         Boolean(themeAppearanceRestored),
         { restored: Boolean(themeAppearanceRestored) },
+      );
+
+      const currentThemeCss = themeStyle.textContent;
+      const legacyThemeCss = currentThemeCss
+        .replace(
+          "--arachnid-theme-settings-action-layout: below;",
+          "--arachnid-mint-settings-action-layout: below;",
+        )
+        .replace(
+          /^[ \t]*--arachnid-mint-settings-action-layout:[ \t]*var\(--arachnid-theme-settings-action-layout\);[ \t]*\r?$/m,
+          "",
+        );
+      const hasLegacyMarkerOnly =
+        legacyThemeCss.includes("--arachnid-mint-settings-action-layout: below;") &&
+        !legacyThemeCss.includes("--arachnid-theme-settings-action-layout: below;") &&
+        !legacyThemeCss.includes("--arachnid-mint-settings-action-layout: var(");
+      themeStyle.textContent = legacyThemeCss;
+      triggerSettingsScan();
+      const legacyMarkerActions = await waitFor(() => {
+        const actions = settingsColumn.querySelector(':scope > [data-arachnid-appearance="actions"]');
+        return actions?.previousElementSibling === pageTitle ? actions : null;
+      }, 3000, 50);
+      await check(
+        "arachnid: новый клиент читает прежний маркер раскладки из установленной темы",
+        hasLegacyMarkerOnly && Boolean(legacyMarkerActions),
+        {
+          hasLegacyMarkerOnly,
+          actionsInThemeRow: legacyMarkerActions?.parentElement === settingsColumn,
+        },
+      );
+      themeStyle.textContent = currentThemeCss;
+      triggerSettingsScan();
+      await waitFor(
+        () =>
+          appearanceActions.parentElement === settingsColumn &&
+          appearanceActions.previousElementSibling === pageTitle &&
+          appearanceActions.classList.contains("arachnid-page-actions"),
+        3000,
+        50,
       );
 
       const filler = document.createElement("div");

@@ -71,7 +71,7 @@ const QUICK_CSS: &str = "quickcss.css";
 /// Выбранная тема, её настройки и включённые плагины.
 const STATE_FILE: &str = "extensions.json";
 /// Старый ID темы сохранён только для однократного переноса установок.
-const LEGACY_THEME_ID: &str = "mint-switch";
+pub(crate) const LEGACY_THEME_ID: &str = "mint-switch";
 const ARACHNID_THEME_ID: &str = "arachnid";
 /// Больше этого файл темы или плагина не читается: защита от случайно
 /// положенного архива или видео.
@@ -230,22 +230,17 @@ fn migrate_theme_id(dir: &Path, saved: &mut Saved) -> bool {
     let legacy = themes.join(LEGACY_THEME_ID);
     let current = themes.join(ARACHNID_THEME_ID);
     if legacy.exists() {
-        let target = if current.exists() {
-            // Новая папка уже установлена: убираем старый ID из списка тем,
-            // сохраняя пользовательскую копию в скрытой резервной папке.
-            let mut suffix = 0u32;
-            loop {
-                let name = if suffix == 0 {
-                    format!(".legacy-{LEGACY_THEME_ID}")
-                } else {
-                    format!(".legacy-{LEGACY_THEME_ID}-{suffix}")
-                };
-                let backup = themes.join(name);
-                if !backup.exists() {
-                    break backup;
-                }
-                suffix += 1;
+        let current_is_usable = is_usable_theme_folder(&current);
+        if current.exists() && !current_is_usable {
+            let backup = unique_hidden_path(&themes, &format!("invalid-{ARACHNID_THEME_ID}"));
+            if let Err(error) = rename_retrying(&current, &backup) {
+                tracing::warn!(%error, "не удалось сохранить неполную новую папку темы");
+                return false;
             }
+        }
+        let target = if current_is_usable {
+            // Новая папка уже установлена: сохраняем старую копию скрытой.
+            unique_hidden_path(&themes, &format!("legacy-{LEGACY_THEME_ID}"))
         } else {
             current
         };
@@ -271,6 +266,32 @@ fn migrate_theme_id(dir: &Path, saved: &mut Saved) -> bool {
         changed = true;
     }
     changed
+}
+
+fn is_usable_theme_folder(path: &Path) -> bool {
+    let Some(text) = read_limited(&path.join(manifest::THEME_MANIFEST)) else {
+        return false;
+    };
+    let Ok(theme) = manifest::parse_theme(path, &text) else {
+        return false;
+    };
+    read_limited(&path.join(theme.main)).is_some()
+}
+
+fn unique_hidden_path(themes: &Path, stem: &str) -> PathBuf {
+    let mut suffix = 0u32;
+    loop {
+        let name = if suffix == 0 {
+            format!(".{stem}")
+        } else {
+            format!(".{stem}-{suffix}")
+        };
+        let path = themes.join(name);
+        if !path.exists() {
+            return path;
+        }
+        suffix += 1;
+    }
 }
 
 // ─────────────────────────────── встроенные ───────────────────────────────
@@ -582,10 +603,10 @@ impl Extensions {
     pub fn new(dir: PathBuf, app_url: Url) -> Self {
         let state_path = dir.join(STATE_FILE);
         let mut saved = Saved::load(&state_path);
-        if migrate_theme_id(&dir, &mut saved) {
-            if let Err(error) = write_atomically(&state_path, &saved) {
-                tracing::warn!(%error, "не удалось сохранить новый ID темы");
-            }
+        if migrate_theme_id(&dir, &mut saved)
+            && let Err(error) = write_atomically(&state_path, &saved)
+        {
+            tracing::warn!(%error, "не удалось сохранить новый ID темы");
         }
         let storage = Arc::new(Storage::new(dir.join(plugin_host::DATA_DIR)));
         Self {
@@ -2558,6 +2579,10 @@ mod tests {
             extensions.active_theme().as_deref(),
             Some(ARACHNID_THEME_ID)
         );
+        assert!(extensions.styles().iter().any(|style| {
+            style.id == format!("theme:{ARACHNID_THEME_ID}")
+                && style.css.contains("body { color: green; }")
+        }));
         assert_eq!(
             extensions
                 .saved()
@@ -2571,6 +2596,47 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
         assert_eq!(persisted.theme.as_deref(), Some(ARACHNID_THEME_ID));
         assert!(!persisted.theme_settings.contains_key(LEGACY_THEME_ID));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn legacy_theme_replaces_an_incomplete_folder_with_the_new_id() {
+        let dir = temp_dir("theme-id-incomplete-current");
+        let themes = dir.join(THEMES_DIR);
+        let legacy_folder = themes.join(LEGACY_THEME_ID);
+        std::fs::create_dir_all(&legacy_folder).unwrap();
+        std::fs::write(
+            legacy_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Arachnid\"\nversion = \"1.6.33\"\n",
+        )
+        .unwrap();
+        std::fs::write(legacy_folder.join("theme.css"), ".legacy { color: green; }").unwrap();
+        let current_folder = themes.join(ARACHNID_THEME_ID);
+        std::fs::create_dir_all(&current_folder).unwrap();
+        std::fs::write(
+            current_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Broken\"\nmain = \"missing.css\"\n",
+        )
+        .unwrap();
+        let state_path = dir.join(STATE_FILE);
+        let saved = Saved {
+            theme: Some(LEGACY_THEME_ID.to_owned()),
+            ..Saved::default()
+        };
+        std::fs::write(&state_path, serde_json::to_string(&saved).unwrap()).unwrap();
+
+        let extensions = extensions(&dir);
+        let backup = themes.join(format!(".invalid-{ARACHNID_THEME_ID}"));
+        assert!(!legacy_folder.exists());
+        assert!(backup.join(manifest::THEME_MANIFEST).is_file());
+        assert!(current_folder.join("theme.css").is_file());
+        assert_eq!(
+            extensions.active_theme().as_deref(),
+            Some(ARACHNID_THEME_ID)
+        );
+        assert!(extensions.styles().iter().any(|style| {
+            style.id == format!("theme:{ARACHNID_THEME_ID}") && style.css.contains("green")
+        }));
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -2593,7 +2659,11 @@ mod tests {
             "name = \"Arachnid\"\nversion = \"1.6.33\"\n",
         )
         .unwrap();
-        std::fs::write(current_folder.join("theme.css"), ".current { color: green; }").unwrap();
+        std::fs::write(
+            current_folder.join("theme.css"),
+            ".current { color: green; }",
+        )
+        .unwrap();
         let state_path = dir.join(STATE_FILE);
         let saved = Saved {
             theme: Some(LEGACY_THEME_ID.to_owned()),
@@ -2611,7 +2681,14 @@ mod tests {
                 .iter()
                 .any(|entry| entry.name == LEGACY_THEME_ID)
         );
-        assert_eq!(extensions.active_theme().as_deref(), Some(ARACHNID_THEME_ID));
+        assert_eq!(
+            extensions.active_theme().as_deref(),
+            Some(ARACHNID_THEME_ID)
+        );
+        assert!(extensions.styles().iter().any(|style| {
+            style.id == format!("theme:{ARACHNID_THEME_ID}")
+                && style.css.contains(".current { color: green; }")
+        }));
         std::fs::remove_dir_all(&dir).ok();
     }
 

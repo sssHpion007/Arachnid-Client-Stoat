@@ -580,9 +580,25 @@ fn cache_path(extensions: &Extensions) -> PathBuf {
 /// Прочитать сохранённый каталог; не читается — как будто его нет.
 fn load_cache(path: &Path) -> Option<Listing> {
     let data = std::fs::read(path).ok()?;
-    serde_json::from_slice(&data)
+    let mut listing: Listing = serde_json::from_slice(&data)
         .inspect_err(|error| tracing::warn!(%error, "сохранённый каталог плагинов не читается"))
-        .ok()
+        .ok()?;
+    if listing
+        .themes
+        .as_ref()
+        .is_some_and(|themes| themes.contains_key(extensions::LEGACY_THEME_ID))
+    {
+        // Кэшированный коммит указывает на старый путь `themes/mint-switch`.
+        // Не показываем эту тему как доступную для установки после переименования.
+        tracing::info!(
+            theme = extensions::LEGACY_THEME_ID,
+            "старый ID темы в кэше каталога; обновляю список"
+        );
+        listing.themes = None;
+        listing.theme_about.clear();
+        listing.checked = SystemTime::UNIX_EPOCH;
+    }
+    Some(listing)
 }
 
 /// Сохранить каталог: сначала во временный файл, потом на место.
@@ -1405,6 +1421,42 @@ mod tests {
         assert_eq!(signature(&before), signature(&after));
         after[1].sha = "changed".into();
         assert_ne!(signature(&before), signature(&after));
+    }
+
+    #[test]
+    fn cache_with_legacy_theme_id_is_invalidated_for_refresh() {
+        let dir = std::env::temp_dir().join(format!(
+            "arachnid-catalog-legacy-{}",
+            std::process::id()
+        ));
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(CACHE_FILE);
+        let listing = Listing {
+            commit: "c".repeat(40),
+            checked: SystemTime::now(),
+            plugins: BTreeMap::from([("translator".to_owned(), files(&["plugin.toml"]))]),
+            themes: Some(BTreeMap::from([(
+                extensions::LEGACY_THEME_ID.to_owned(),
+                files(&["theme.toml", "theme.css"]),
+            )])),
+            about: BTreeMap::new(),
+            theme_about: BTreeMap::from([(
+                extensions::LEGACY_THEME_ID.to_owned(),
+                RemoteAbout {
+                    name: Some("Arachnid".into()),
+                    ..RemoteAbout::default()
+                },
+            )]),
+        };
+        save_cache(&path, &listing);
+
+        let loaded = load_cache(&path).unwrap();
+        assert!(loaded.themes.is_none());
+        assert!(loaded.theme_about.is_empty());
+        assert!(!loaded.fresh());
+        assert!(loaded.plugins.contains_key("translator"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -13,6 +13,9 @@
   --arachnid-settings-page-transitions: enabled;
   --arachnid-theme-settings-dropdown-scroll: preserve;
   --arachnid-theme-settings-action-layout: below;
+  /* Keep the integration hooks available to older Arachnid Client builds. */
+  --arachnid-mint-settings-dropdown-scroll: var(--arachnid-theme-settings-dropdown-scroll);
+  --arachnid-mint-settings-action-layout: var(--arachnid-theme-settings-action-layout);
 }
 
 .settings_overlay > .settings_sidebar + div,
@@ -1078,6 +1081,7 @@ mdui-checkbox:focus-visible::part(control) {
   /* A dedicated first row is the header; the two settings panes scroll below it. */
   .settings_overlay {
     --arachnid-theme-settings-header: enabled;
+    --arachnid-mint-settings-header: var(--arachnid-theme-settings-header);
     display: grid !important;
     grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) 56px !important;
     grid-template-rows: 72px minmax(0, 1fr) !important;
