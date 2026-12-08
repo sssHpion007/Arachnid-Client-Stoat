@@ -4168,6 +4168,8 @@ ${sidebarGroup("", [
       })();
       const appBody = document.createElement("div");
       appBody.className = "app_body";
+      // Match the real chat frame's gap token and keep its 1px side border valid.
+      appBody.style.cssText = "--gap-md:8px;--md-sys-color-outline-variant:rgb(80 80 80 / 0.5)";
       const barPage = document.createElement("div");
       const barHeader = document.createElement("div");
       barHeader.textContent = "# e2e";
