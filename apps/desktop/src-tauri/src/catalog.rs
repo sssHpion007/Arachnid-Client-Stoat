@@ -1335,8 +1335,8 @@ mod tests {
         );
         let url = raw_url("o/r", "abc", CATALOG_DIR, "x", "my file.svg").unwrap();
         assert!(url.as_str().ends_with("/plugins/x/my%20file.svg"));
-        let url = raw_url("o/r", "abc", THEME_CATALOG_DIR, "arachnid", "theme.css").unwrap();
-        assert!(url.as_str().ends_with("/themes/arachnid/theme.css"));
+        let url = raw_url("o/r", "abc", THEME_CATALOG_DIR, "mint-switch", "theme.css").unwrap();
+        assert!(url.as_str().ends_with("/themes/mint-switch/theme.css"));
     }
 
     #[test]
@@ -1364,17 +1364,17 @@ mod tests {
     #[test]
     fn tree_lists_theme_folders_by_theme_manifest() {
         let body = br#"{"truncated":false,"tree":[
-            {"path":"arachnid/theme.toml","mode":"100644","type":"blob","size":80,"sha":"a1"},
-            {"path":"arachnid/theme.css","mode":"100644","type":"blob","size":200,"sha":"a2"},
+            {"path":"mint-switch/theme.toml","mode":"100644","type":"blob","size":80,"sha":"a1"},
+            {"path":"mint-switch/theme.css","mode":"100644","type":"blob","size":200,"sha":"a2"},
             {"path":"not-a-theme/plugin.toml","mode":"100644","type":"blob","size":10,"sha":"b1"},
             {"path":".hidden/theme.toml","mode":"100644","type":"blob","size":10,"sha":"c1"}
         ]}"#;
         let themes = parse_tree(body, manifest::THEME_MANIFEST).unwrap();
-        assert_eq!(themes.keys().collect::<Vec<_>>(), ["arachnid"]);
+        assert_eq!(themes.keys().collect::<Vec<_>>(), ["mint-switch"]);
         let mut expected = [file("theme.toml", 80), file("theme.css", 200)];
         expected[0].sha = "a1".into();
         expected[1].sha = "a2".into();
-        assert_eq!(themes["arachnid"], expected);
+        assert_eq!(themes["mint-switch"], expected);
     }
 
     #[test]
@@ -1426,14 +1426,14 @@ mod tests {
             checked: SystemTime::now(),
             plugins: BTreeMap::from([("translator".to_owned(), files(&["plugin.toml"]))]),
             themes: Some(BTreeMap::from([(
-                "arachnid".to_owned(),
+                "mint-switch".to_owned(),
                 files(&["theme.toml", "theme.css"]),
             )])),
             about,
             theme_about: BTreeMap::from([(
-                "arachnid".to_owned(),
+                "mint-switch".to_owned(),
                 RemoteAbout {
-                    name: Some("Arachnid".into()),
+                    name: Some("Mint Switches".into()),
                     version: Some("1.0.0".into()),
                     ..RemoteAbout::default()
                 },
@@ -1450,9 +1450,9 @@ mod tests {
         assert_eq!(
             loaded
                 .theme_about
-                .get("arachnid")
+                .get("mint-switch")
                 .and_then(|entry| entry.name.as_deref()),
-            Some("Arachnid")
+            Some("Mint Switches")
         );
         assert!(loaded.themes.is_some());
         std::fs::write(&path, "не json").unwrap();

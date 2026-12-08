@@ -1955,7 +1955,7 @@ ${sidebarGroup("", [
       // «Внешний вид», как его строит for-web: заголовок страницы (Text с
       // Breadcrumbs) — первый в колонке, за ним блок страницы с приветствием и
       // «Colours». В штатном клиенте действия стоят в строке заголовка, а
-      // Arachnid переносит их под него в начало содержимого.
+      // Mint Switch переносит их под него в начало содержимого.
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
       // for-web's Text consumes the "title" prop as a typography variant;
@@ -1976,7 +1976,7 @@ ${sidebarGroup("", [
       appearanceRoot.append(welcome, colours);
       appearancePage.append(appearanceRoot);
 
-      const activatedTheme = await invoke("extensions_set_theme", { file: "arachnid" });
+      const activatedTheme = await invoke("extensions_set_theme", { file: "mint-switch" });
       settingsColumn.append(pageTitle, appearancePage);
       const appearanceActions = await waitFor(() => settingsPage.querySelector('[data-arachnid-appearance="actions"]'), 3000, 50);
       const activeThemeShown = await waitFor(
@@ -2000,9 +2000,9 @@ ${sidebarGroup("", [
           expectedThemeVersion,
         },
       );
-      const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:arachnid"]'), 3000, 50);
+      const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:mint-switch"]'), 3000, 50);
       const [installedThemeCss, themeProvenance, activeStyles] = await Promise.all([
-        fetch("/e2e/arachnid.css", { cache: "no-store" }).then((response) => {
+        fetch("/e2e/mint-switch.css", { cache: "no-store" }).then((response) => {
           if (!response.ok) throw new Error(`Не удалось прочитать установленный theme.css: ${response.status}`);
           return response.text();
         }),
@@ -2012,7 +2012,7 @@ ${sidebarGroup("", [
         }),
         invoke("extensions_styles"),
       ]);
-      const activeThemeCss = activeStyles.find((style) => style.id === "theme:arachnid")?.css;
+      const activeThemeCss = activeStyles.find((style) => style.id === "theme:mint-switch")?.css;
       const themeCssProvenance = {
         artifactTheme: themeProvenance.artifactTheme,
         installedTheme: themeProvenance.installedTheme,
@@ -2030,7 +2030,7 @@ ${sidebarGroup("", [
         activeStylesEqualsInjectedTag: activeThemeCss === themeStyle?.textContent,
       };
       await check(
-        "arachnid: WebView2 применяет тот же CSS, что упакован в Windows-артефакт",
+        "mint-switch: WebView2 применяет тот же CSS, что упакован в Windows-артефакт",
         themeCssProvenance.artifactAndInstalledHashesMatch &&
           themeCssProvenance.installedCssEqualsActiveStyles &&
           themeCssProvenance.activeStylesEqualsInjectedTag,
@@ -2124,7 +2124,7 @@ ${sidebarGroup("", [
       };
       compactFrame.remove();
       await check(
-        "arachnid: при 272×1038 окно заканчивается у скроллбара, без правого рельса",
+        "mint-switch: при 272×1038 окно заканчивается у скроллбара, без правого рельса",
         compactMetrics.viewportSize[0] === 272 &&
           compactMetrics.viewportSize[1] === 1038 &&
           compactMetrics.compactMediaActive &&
@@ -2191,7 +2191,7 @@ ${sidebarGroup("", [
         closeIsMirrored: headerClose.closest(".close")?.dataset.arachnidHeaderMirror === "close",
       };
       await check(
-        "arachnid: само окно настроек стало уже, пустой рельс не отнимает ширину скроллера",
+        "mint-switch: само окно настроек стало уже, пустой рельс не отнимает ширину скроллера",
         settingsWindowMetrics.desktopMode &&
           settingsWindowMetrics.viewportWidth > 948 &&
           settingsWindowMetrics.actualWidth === settingsWindowMetrics.expectedWidth &&
@@ -2263,7 +2263,7 @@ ${sidebarGroup("", [
         nativeCloseClick: closeForwarded,
       };
       await check(
-        "arachnid: зеркала аккаунта и заголовка в шапке, кнопки внешнего вида — под заголовком в содержимом",
+        "mint-switch: зеркала аккаунта и заголовка в шапке, кнопки внешнего вида — под заголовком в содержимом",
         appearanceHeaderLayout.bandHeight === 72 &&
           appearanceHeaderLayout.headerDisplay === "grid" &&
           appearanceHeaderLayout.accountMinHeight === "56px" &&
@@ -2292,9 +2292,9 @@ ${sidebarGroup("", [
         { measured: true },
       );
 
-      // Simulate the stock client, where the Arachnid layout marker is
+      // Simulate the stock client, where the Mint Switch layout marker is
       // absent, without replacing the live settings header or app stylesheet.
-      settingsPage.style.setProperty("--arachnid-theme-settings-action-layout", "inline");
+      settingsPage.style.setProperty("--arachnid-mint-settings-action-layout", "inline");
       triggerSettingsScan();
       const clientAppearanceActions = await waitFor(() => {
         const actions = pageTitle.querySelector(':scope > [data-arachnid-appearance="actions"]');
@@ -2326,7 +2326,7 @@ ${sidebarGroup("", [
         clientAppearanceLayout,
         { measured: true },
       );
-      settingsPage.style.removeProperty("--arachnid-theme-settings-action-layout");
+      settingsPage.style.removeProperty("--arachnid-mint-settings-action-layout");
       triggerSettingsScan();
       const themeAppearanceRestored = await waitFor(
         () =>
@@ -2337,7 +2337,7 @@ ${sidebarGroup("", [
         50,
       );
       await check(
-        "arachnid: после проверки штатной раскладки кнопки остаются под заголовком",
+        "mint-switch: после проверки штатной раскладки кнопки остаются под заголовком",
         Boolean(themeAppearanceRestored),
         { restored: Boolean(themeAppearanceRestored) },
       );
@@ -2389,7 +2389,7 @@ ${sidebarGroup("", [
         headerMotionAccessible,
       };
       await check(
-        "arachnid: заголовок неподвижен; область настроек и боковая панель прокручиваются независимо",
+        "mint-switch: заголовок неподвижен; область настроек и боковая панель прокручиваются независимо",
         independentScroll.headerStable &&
           independentScroll.accountStable &&
           independentScroll.titleStable &&
@@ -2478,10 +2478,10 @@ ${sidebarGroup("", [
           outerScrollBeforeOpen,
           windowScrollBeforeOpen,
           closed: !dropdown.classList.contains("open"),
-          themeOptIn: getComputedStyle(settingsPage).getPropertyValue("--arachnid-theme-settings-dropdown-scroll").trim(),
+          themeOptIn: getComputedStyle(settingsPage).getPropertyValue("--arachnid-mint-settings-dropdown-scroll").trim(),
         };
         await check(
-          `arachnid: шторка «${label}» не прокручивает страницу настроек при открытии и закрытии`,
+          `mint-switch: шторка «${label}» не прокручивает страницу настроек при открытии и закрытии`,
           dropdownScrollState.scrollIntoViewCalled &&
             dropdownScrollState.themeOptIn === "preserve" &&
             dropdownScrollState.openScroll === dropdownScrollState.scrollBeforeOpen &&
@@ -2805,7 +2805,7 @@ ${sidebarGroup("", [
         deviceOptions: getComputedStyle(voiceSelects[0].optionsPane).rowGap,
       };
       await check(
-        "arachnid: карточки и селекторы разделены ритмичным интервалом, пункты шторок — компактным",
+        "mint-switch: карточки и селекторы разделены ритмичным интервалом, пункты шторок — компактным",
         spacing.buttonCards === "12px" && spacing.deviceSelectors === "12px" && spacing.deviceOptions === "8px",
         spacing,
       );
@@ -2866,7 +2866,7 @@ ${sidebarGroup("", [
         };
         voicePairResults.push(pairState);
         await check(
-          `arachnid: ${target.label} остаётся целой при цикле ${sibling.label} open/close`,
+          `mint-switch: ${target.label} остаётся целой при цикле ${sibling.label} open/close`,
           voiceDomMatchesForWeb &&
             pairState.targetOpenedFirst &&
             pairState.targetClosedWhenSiblingOpened &&
@@ -2885,7 +2885,7 @@ ${sidebarGroup("", [
         );
       }
       await check(
-        "arachnid: разметка трёх аудио-/видеоселекторов совпадает со структурой for-web",
+        "mint-switch: разметка трёх аудио-/видеоселекторов совпадает со структурой for-web",
         voiceDomMatchesForWeb && voicePairResults.length === 6 &&
           voiceScrollBaseline.settingsPane === 0,
         { voiceDomMatchesForWeb, voiceScrollBaseline, pairs: voicePairResults.map(({ target, sibling }) => [target, sibling]) },
@@ -2990,7 +2990,7 @@ ${sidebarGroup("", [
       motionProbe.cancel();
       settingsThemeProbe.remove();
       await check(
-        "arachnid: текст карточки начинается сверху, переключатель остаётся по центру",
+        "mint-switch: текст карточки начинается сверху, переключатель остаётся по центру",
         settingsThemeLayout.seamTopLeft === "0px" &&
           settingsThemeLayout.seamBottomLeft === "0px" &&
           settingsThemeLayout.hintPaddingEnd === "56px" &&
@@ -3012,7 +3012,7 @@ ${sidebarGroup("", [
       const themeCss = themeStyle?.textContent ?? "";
       const hasCheckboxOrder = (css) => /mdui-checkbox::part\(control\)\s*\{[^}]*\border\s*:\s*1\s*;/i.test(css);
       const appearanceControls = {
-        activeTheme: activatedTheme.theme === "arachnid" && activeThemeShown,
+        activeTheme: activatedTheme.theme === "mint-switch" && activeThemeShown,
         colourControlsVisible: !colours.hasAttribute("data-arachnid-hidden") && getComputedStyle(colours).display !== "none",
         modes: colours.querySelectorAll("button").length,
         colourPicker: Boolean(colours.querySelector('input[type="color"]')),
@@ -3167,7 +3167,7 @@ ${sidebarGroup("", [
       appearancePage.remove();
       pageTitle.remove();
       await check(
-        "arachnid: каталог тем, папка тем и QuickCSS под заголовком, по центру",
+        "mint-switch: каталог тем, папка тем и QuickCSS под заголовком, по центру",
         ["Каталог,Папка,QuickCSS", "Catalog,Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
           ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.accessibleLabels.join()) &&
           appearanceHeader.titleConnected &&
@@ -3214,7 +3214,7 @@ ${sidebarGroup("", [
           accountTitleFont && Object.keys(appearanceHeaderLayout.titleFont).every((key) => accountTitleFont[key] === appearanceHeaderLayout.titleFont[key]),
       };
       await check(
-        "arachnid: на странице аккаунта шапка показывает «Мой аккаунт» и выделяет карточку",
+        "mint-switch: на странице аккаунта шапка показывает «Мой аккаунт» и выделяет карточку",
         accountHeaderState.title === "My Account" &&
           accountHeaderState.accountSelected &&
           !accountHeaderState.hasBreadcrumb &&
@@ -3290,7 +3290,7 @@ ${sidebarGroup("", [
         qolRow && !/\b(null|undefined)\b/.test(panelText),
         panelText.slice(0, 400),
       );
-      // В Arachnid кнопки плагинов — в начале содержимого под заголовком;
+      // В Mint Switch кнопки плагинов — в начале содержимого под заголовком;
       // автор клиента и QoL — _sssHpion007.
       const pluginsHeader = await waitFor(
         () => settingsPage.querySelector(".arachnid-settings-header-main > .arachnid-page-header"),
@@ -3351,7 +3351,7 @@ ${sidebarGroup("", [
         qolAuthor: qolFooter.includes("_sssHpion007"),
       };
       await check(
-        "arachnid: каталог и папка плагинов под заголовком, по центру; автор — _sssHpion007",
+        "mint-switch: каталог и папка плагинов под заголовком, по центру; автор — _sssHpion007",
         pluginsLayout.header &&
           pluginsLayout.headerHasNoButtons &&
           pluginsLayout.actionsFollowHeader &&
@@ -3376,8 +3376,8 @@ ${sidebarGroup("", [
       );
 
       // The unthemed client keeps the plugin catalog and folder buttons in the
-      // same heading row; Arachnid uses the centered row verified above.
-      settingsPage.style.setProperty("--arachnid-theme-settings-action-layout", "inline");
+      // same heading row; Mint Switch uses the centered row verified above.
+      settingsPage.style.setProperty("--arachnid-mint-settings-action-layout", "inline");
       triggerSettingsScan();
       const clientPluginActions = await waitFor(() => {
         const actions = pluginHeaderSource?.querySelector(':scope > [data-arachnid-plugin-actions]');
@@ -3405,7 +3405,7 @@ ${sidebarGroup("", [
         clientPluginLayout,
         { measured: true },
       );
-      settingsPage.style.removeProperty("--arachnid-theme-settings-action-layout");
+      settingsPage.style.removeProperty("--arachnid-mint-settings-action-layout");
       triggerSettingsScan();
       const themePluginRestored = await waitFor(
         () =>
@@ -3416,7 +3416,7 @@ ${sidebarGroup("", [
         50,
       );
       await check(
-        "arachnid: каталог плагинов после штатной раскладки остаётся под заголовком",
+        "mint-switch: каталог плагинов после штатной раскладки остаётся под заголовком",
         Boolean(themePluginRestored),
         { restored: Boolean(themePluginRestored) },
       );

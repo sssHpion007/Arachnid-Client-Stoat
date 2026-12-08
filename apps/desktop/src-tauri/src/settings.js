@@ -682,7 +682,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const overlay = dropdown.closest(".settings_overlay");
     if (
       !overlay ||
-      getComputedStyle(overlay).getPropertyValue("--arachnid-theme-settings-dropdown-scroll").trim() !== "preserve"
+      getComputedStyle(overlay).getPropertyValue("--arachnid-mint-settings-dropdown-scroll").trim() !== "preserve"
     ) {
       return;
     }
@@ -1028,7 +1028,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return Boolean(overlay && getComputedStyle(overlay).getPropertyValue(SETTINGS_PAGE_MOTION_MARKER).trim() === "enabled");
   }
 
-  const SETTINGS_ACTION_LAYOUT_MARKER = "--arachnid-theme-settings-action-layout";
+  const SETTINGS_ACTION_LAYOUT_MARKER = "--arachnid-mint-settings-action-layout";
 
   function usesThemeSettingsActionLayout(element) {
     const overlay = element?.closest(".settings_overlay");
@@ -1901,7 +1901,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       .trim();
 
   /**
-   * В клиенте кнопки стоят напротив заголовка «Внешний вид»; Arachnid
+   * В клиенте кнопки стоят напротив заголовка «Внешний вид»; Mint Switch
    * переносит их под заголовок. Текущий заголовок общий для всех страниц:
    * for-web меняет его сразу при переходе, а старую страницу убирает после
    * анимации, поэтому показываем кнопки только пока он совпадает.
@@ -2024,7 +2024,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const active = themes.find((theme) => theme.file === overview?.theme) ?? null;
 
     // Системные режим и акцент остаются доступными и с CSS-темой:
-    // темы вроде arachnid используют семантические цвета интерфейса.
+    // темы вроде mint-switch используют семантические цвета интерфейса.
     appearance.colours?.removeAttribute("data-arachnid-hidden");
 
     const details = active?.version ? text.version(active.version) : null;
@@ -2252,7 +2252,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   /**
-   * Arachnid показывает подстраницу в правой панели. Для остальных тем
+   * Mint-switch показывает подстраницу в правой панели. Для остальных тем
    * сохраняется прежний отдельный диалог настроек плагина.
    */
   function openPluginSettings(file) {
@@ -2952,7 +2952,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   // ─────────────────────────────── окно настроек for-web ─────────────────
-  // Arachnid отмечает свою desktop-подложку пользовательским CSS-свойством.
+  // Mint-Switch отмечает свою desktop-подложку пользовательским CSS-свойством.
   // Так клик вне окна и короткие Motion One-анимации не меняют другие темы.
   const SETTINGS_MODAL_MARKER = "--arachnid-settings-modal-effects";
   const settingsMotionOverlays = new WeakSet();
@@ -3055,7 +3055,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   function settingsHeaderEnabled(overlay) {
     return (
       desktopSettingsHeaderMedia.matches &&
-      getComputedStyle(overlay).getPropertyValue("--arachnid-theme-settings-header").trim() === "enabled"
+      getComputedStyle(overlay).getPropertyValue("--arachnid-mint-settings-header").trim() === "enabled"
     );
   }
 

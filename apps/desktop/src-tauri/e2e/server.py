@@ -137,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
                 "application/json",
             )
             return
-        if path == "/e2e/arachnid.css":
+        if path == "/e2e/mint-switch.css":
             if THEME_CSS is None or not THEME_CSS.is_file():
                 self.send_error(404)
                 return
