@@ -2037,6 +2037,109 @@ ${sidebarGroup("", [
         themeCssProvenance,
         { measured: true },
       );
+      // Mirror the current for-web TextChannel component tree: optional
+      // ViewAsBanner, Header, then Content > main + member sidebar. This
+      // structural probe verifies the production theme selectors in WebView2;
+      // it is not a screenshot of the remote for-web page.
+      const chatFrameProbe = document.createElement("div");
+      chatFrameProbe.className = "app_body";
+      chatFrameProbe.style.cssText =
+        "position:fixed;left:-10000px;top:0;display:flex;width:800px;height:600px;" +
+        "--gap-sm:8px;--gap-md:12px;--gap-lg:16px;" +
+        "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
+        "--md-sys-color-surface-container-lowest:rgb(250 250 250);" +
+        "box-sizing:border-box;padding-left:12px;";
+      const chatPageProbe = document.createElement("div");
+      chatPageProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;";
+      const viewAsBannerProbe = document.createElement("div");
+      viewAsBannerProbe.style.cssText = "height:32px;flex:0 0 32px;";
+      const chatHeaderProbe = document.createElement("div");
+      chatHeaderProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex:0 0 48px;height:48px;" +
+        "margin:12px 12px 12px 0;border-radius:16px;background-color:rgb(220 0 0);";
+      chatHeaderProbe.textContent = "# e2e — channel description";
+      const chatContentProbe = document.createElement("div");
+      chatContentProbe.style.cssText =
+        "display:flex;flex:1 1 auto;flex-direction:row;min-width:0;min-height:0;";
+      const chatMainProbe = document.createElement("main");
+      chatMainProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;overflow:hidden;" +
+        "min-width:0;min-height:0;padding-inline:12px;margin:0 12px 12px 0;" +
+        "border-radius:24px;background-color:rgb(220 0 0);";
+      const chatMessagesProbe = document.createElement("div");
+      chatMessagesProbe.style.cssText = "flex:1 1 auto;min-height:0;";
+      const chatComposerProbe = document.createElement("div");
+      chatComposerProbe.style.cssText = "display:flex;flex:0 0 auto;margin:0 0 12px 0;";
+      const chatComposerSurfaceProbe = document.createElement("div");
+      chatComposerSurfaceProbe.style.cssText =
+        "box-sizing:border-box;display:flex;min-height:48px;border-radius:28px;" +
+        "background-color:rgb(220 0 0);";
+      const chatEditorProbe = document.createElement("div");
+      chatEditorProbe.className = "cm-editor";
+      chatComposerSurfaceProbe.append(chatEditorProbe);
+      chatComposerProbe.append(chatComposerSurfaceProbe);
+      chatMainProbe.append(chatMessagesProbe, chatComposerProbe);
+      const memberSidebarProbe = document.createElement("div");
+      memberSidebarProbe.style.cssText = "flex:0 0 160px;";
+      chatContentProbe.append(chatMainProbe, memberSidebarProbe);
+      chatPageProbe.append(viewAsBannerProbe, chatHeaderProbe, chatContentProbe);
+      chatFrameProbe.append(chatPageProbe);
+      document.body.append(chatFrameProbe);
+      await frame();
+      await frame();
+      const chatFrameStyle = getComputedStyle(chatPageProbe);
+      const chatHeaderStyle = getComputedStyle(chatHeaderProbe);
+      const chatMainStyle = getComputedStyle(chatMainProbe);
+      const chatComposerStyle = getComputedStyle(chatComposerProbe);
+      const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
+      const chatFrameMetrics = {
+        hostPaddingLeft: getComputedStyle(chatFrameProbe).paddingLeft,
+        frameBorderWidth: chatFrameStyle.borderTopWidth,
+        frameBorderStyle: chatFrameStyle.borderTopStyle,
+        frameBorderColor: chatFrameStyle.borderTopColor,
+        frameRadius: chatFrameStyle.borderTopLeftRadius,
+        headerMargins: [
+          chatHeaderStyle.marginTop,
+          chatHeaderStyle.marginRight,
+          chatHeaderStyle.marginBottom,
+          chatHeaderStyle.marginLeft,
+        ],
+        headerRadius: chatHeaderStyle.borderTopLeftRadius,
+        headerSeparator: chatHeaderStyle.borderBottomWidth,
+        mainMargins: [
+          chatMainStyle.marginTop,
+          chatMainStyle.marginRight,
+          chatMainStyle.marginBottom,
+          chatMainStyle.marginLeft,
+        ],
+        mainRadius: chatMainStyle.borderTopLeftRadius,
+        mainBackground: chatMainStyle.backgroundColor,
+        composerSeparator: chatComposerStyle.borderTopWidth,
+        composerSurfaceRadius: chatComposerSurfaceStyle.borderTopLeftRadius,
+        composerSurfaceBackground: chatComposerSurfaceStyle.backgroundColor,
+      };
+      chatFrameProbe.remove();
+      await check(
+        "arachnid: заголовок, чат и поле ввода находятся " +
+          "в одной общей рамке",
+        chatFrameMetrics.hostPaddingLeft === "0px" &&
+          chatFrameMetrics.frameBorderWidth === "1px" &&
+          chatFrameMetrics.frameBorderStyle === "solid" &&
+          chatFrameMetrics.frameBorderColor !== "rgba(0, 0, 0, 0)" &&
+          chatFrameMetrics.frameRadius === "18px" &&
+          chatFrameMetrics.headerMargins.every((margin) => margin === "0px") &&
+          chatFrameMetrics.headerRadius === "0px" &&
+          chatFrameMetrics.headerSeparator === "1px" &&
+          chatFrameMetrics.mainMargins.every((margin) => margin === "0px") &&
+          chatFrameMetrics.mainRadius === "0px" &&
+          chatFrameMetrics.mainBackground === "rgba(0, 0, 0, 0)" &&
+          chatFrameMetrics.composerSeparator === "1px" &&
+          chatFrameMetrics.composerSurfaceRadius === "0px" &&
+          chatFrameMetrics.composerSurfaceBackground === "rgba(0, 0, 0, 0)",
+        chatFrameMetrics,
+        { measured: true },
+      );
       // Measure the full mobile panel at the reported 272x1038 viewport. The
       // baseline deliberately leaves ActionRail in flow; the theme must remove
       // that 56px strip so the scroller reaches the panel edge.

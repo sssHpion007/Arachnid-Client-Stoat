@@ -1,5 +1,67 @@
 /* Arachnid's rounded-square controls: order and state colors belong to this theme. */
 
+.app_body:has(> div > div > main) {
+  padding-left: 0 !important;
+}
+
+/* The for-web TextChannel renders a channel header next to Content > main. The
+   optional ViewAsBanner can precede the header, so identify the two adjacent
+   components by their structure rather than generated Panda class names. */
+.app_body > div:has(> div > main) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  margin: var(--gap-md);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border-radius: 18px;
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.app_body > div:has(> div > main) > div:has(+ div > main) {
+  box-sizing: border-box;
+  width: auto;
+  margin: 0 !important;
+  padding-inline: var(--gap-md);
+  border-radius: 0 !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
+  background: transparent !important;
+}
+
+.app_body > div:has(> div > main) > div:has(> main) {
+  min-width: 0;
+  min-height: 0;
+}
+
+.app_body > div:has(> div > main) > div:has(> main) > main {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 !important;
+  padding-top: var(--gap-md);
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+/* Keep the composer in the same frame: the small separator distinguishes it
+   from the message list without drawing a second rounded input card. */
+.app_body > div:has(> div > main) > div:has(> main) > main > div:has(.cm-editor) {
+  padding-top: var(--gap-sm);
+  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
+}
+
+.app_body > div:has(> div > main) > div:has(> main) > main > div:has(.cm-editor) > div:has(.cm-editor) {
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+@media (max-width: 600px) {
+  .app_body > div:has(> div > main) {
+    margin-left: var(--gap-lg);
+    margin-right: var(--gap-md);
+  }
+}
+
 /* Keep related cards airy, while options inside a popover stay compact. */
 .settings_overlay,
 #floating {
