@@ -50,26 +50,26 @@
   background: var(--md-sys-color-surface-container-lowest) !important;
 }
 
-/* Give the chat actions one shared surface; the native buttons stay separate
-   so Stoat keeps their existing labels, hit areas, and actions. */
+/* Keep all channel actions in one tonal rail, inset 27px from the header edge.
+   The divider sits in the final 10px gap, immediately before Search. */
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> button)::before,
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::before {
   content: "";
   position: absolute;
   z-index: 0;
   top: 50%;
-  inset-inline-end: calc(var(--gap-md) - 8px);
+  inset-inline-end: calc(var(--gap-md) + 14px);
   width: 56px;
-  height: 48px;
+  height: 44px;
   transform: translateY(-50%);
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
-  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 13px;
   background: var(--md-sys-color-surface-container-high);
   pointer-events: none;
 }
 
-/* Search + n icon buttons: 40px targets, 10px gaps, 8px tray inset. */
+/* Search + n icon buttons: 40px targets, 10px gaps, 8px inside the rail. */
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(1))::before { width: 106px; }
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(2))::before { width: 156px; }
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(3))::before { width: 206px; }
@@ -80,6 +80,28 @@
 .app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(3))::before { width: 156px; }
 .app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(4))::before { width: 206px; }
 .app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(5))::before { width: 256px; }
+
+/* Separate Search slightly inside the shared rail; Spacer absorbs this margin
+   so the entire group shifts left without changing the chat title. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]) > input[placeholder="Search messages..."] {
+  margin-inline-end: 22px !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2)) > button:last-of-type {
+  margin-inline-end: 22px !important;
+}
+
+/* A subtle divider before the trailing Search control, without adding markup. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::before,
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2))::before {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--md-sys-color-outline-variant) 58%, transparent),
+    color-mix(in srgb, var(--md-sys-color-outline-variant) 58%, transparent)
+  );
+  background-position: right 53px center;
+  background-repeat: no-repeat;
+  background-size: 1px 20px;
+}
 
 .app_body > div:has(> div + div > main) > div:has(+ div > main) > button {
   position: relative;
@@ -134,7 +156,7 @@
   position: absolute;
   z-index: 1;
   top: 50%;
-  inset-inline-end: calc(var(--gap-md) + 10px);
+  inset-inline-end: calc(var(--gap-md) + 32px);
   display: grid;
   width: 20px;
   height: 20px;
