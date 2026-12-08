@@ -247,10 +247,10 @@
   grid-row: 3;
 }
 
-/* NewMessages precedes the message list (after the player anchor, if present);
-   JumpToBottom follows that list. Remove only its margin before the composer. */
+/* NewMessages precedes the message list; JumpToBottom follows it and sits
+   immediately before the composer when no previews are present. */
 .app_body > div:has(> div + div > main) > div:has(> main) > main >
-  div:not(:first-child):not(.ap-now-anchor + div):has(> div > div > md-ripple):has(~ div:has(.cm-editor)):not(:has(~ div:has(> div > div > md-ripple)))
+  div:not(:first-child):has(> div > div > md-ripple):has(+ div:has(.cm-editor))
   > div > div {
   margin-bottom: 0 !important;
 }
