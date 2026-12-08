@@ -1,18 +1,18 @@
-/* Rounded-square switches: order and state colors belong to this theme only. */
+/* Arachnid's rounded-square controls: order and state colors belong to this theme. */
 
 /* Keep related cards airy, while options inside a popover stay compact. */
 .settings_overlay,
 #floating {
-  --arachnid-mint-gap-compact: 8px;
-  --arachnid-mint-gap-card: 12px;
+  --arachnid-theme-gap-compact: 8px;
+  --arachnid-theme-gap-card: 12px;
 }
 
 /* Settings-page transitions and action placement are opt-in to this theme;
    the client keeps catalog buttons beside section titles by default. */
 .settings_overlay {
   --arachnid-settings-page-transitions: enabled;
-  --arachnid-mint-settings-dropdown-scroll: preserve;
-  --arachnid-mint-settings-action-layout: below;
+  --arachnid-theme-settings-dropdown-scroll: preserve;
+  --arachnid-theme-settings-action-layout: below;
 }
 
 .settings_overlay > .settings_sidebar + div,
@@ -44,15 +44,15 @@
 }
 
 .settings_overlay .arachnid-buttons {
-  gap: var(--arachnid-mint-gap-compact) !important;
+  gap: var(--arachnid-theme-gap-compact) !important;
 }
 
-@keyframes arachnid-mint-settings-page-forward {
+@keyframes arachnid-theme-settings-page-forward {
   from { opacity: 0; translate: 28px 0; }
   to { opacity: 1; translate: 0 0; }
 }
 
-@keyframes arachnid-mint-settings-page-backward {
+@keyframes arachnid-theme-settings-page-backward {
   from { opacity: 0; translate: -28px 0; }
   to { opacity: 1; translate: 0 0; }
 }
@@ -64,11 +64,11 @@
 }
 
 .settings_overlay [data-arachnid-view-enter="forward"] {
-  animation: arachnid-mint-settings-page-forward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: arachnid-theme-settings-page-forward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .settings_overlay [data-arachnid-view-enter="backward"] {
-  animation: arachnid-mint-settings-page-backward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: arachnid-theme-settings-page-backward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -148,7 +148,7 @@ mdui-checkbox:focus-visible::part(control) {
 
 /* CategoryButton.Group rows: separate rounded cards, not one clipped pill. */
 .settings_cont div:has(> a):not(:has(> a mdui-radio)) {
-  gap: var(--arachnid-mint-gap-card) !important;
+  gap: var(--arachnid-theme-gap-card) !important;
   border-radius: 0 !important;
   overflow: visible !important;
 }
@@ -579,13 +579,13 @@ mdui-checkbox:focus-visible::part(control) {
 
 /* The outer group also clips its child, so reduce both radii to avoid a pill-shaped trigger. */
 .arachnid-group:has(> .arachnid-collapse) {
-  gap: var(--arachnid-mint-gap-card) !important;
+  gap: var(--arachnid-theme-gap-card) !important;
   border-radius: 14px !important;
 }
 
 /* Installed-plugin and hotkey rows are separate rounded cards; action buttons match their shape. */
 .arachnid-group:has(> .arachnid-item) {
-  gap: var(--arachnid-mint-gap-card) !important;
+  gap: var(--arachnid-theme-gap-card) !important;
   border-radius: 0 !important;
   overflow: visible !important;
 }
@@ -720,7 +720,7 @@ mdui-checkbox:focus-visible::part(control) {
   width: 100%;
   max-height: min(340px, 55vh) !important;
   padding: 8px;
-  gap: var(--arachnid-mint-gap-compact, 8px) !important;
+  gap: var(--arachnid-theme-gap-compact, 8px) !important;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
   border-radius: 18px;
   background: var(--md-sys-color-surface-container-low);
@@ -768,7 +768,7 @@ mdui-checkbox:focus-visible::part(control) {
   box-sizing: border-box;
   max-height: min(340px, 55vh) !important;
   padding: 8px !important;
-  gap: var(--arachnid-mint-gap-compact, 8px) !important;
+  gap: var(--arachnid-theme-gap-compact, 8px) !important;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
   border-radius: 18px !important;
   background: var(--md-sys-color-surface-container-low) !important;
@@ -805,7 +805,7 @@ mdui-checkbox:focus-visible::part(control) {
    audio/video devices). Keep the same card rhythm as ordinary button groups;
    overflow must stay visible so Select's scrollIntoView cannot clip sibling rows. */
 .settings_cont div:has(> div > summary + div) {
-  gap: var(--arachnid-mint-gap-card) !important;
+  gap: var(--arachnid-theme-gap-card) !important;
   border-radius: 14px !important;
   overflow: visible !important;
 }
@@ -843,7 +843,7 @@ mdui-checkbox:focus-visible::part(control) {
   height: auto !important;
   max-height: 0 !important;
   padding: 0 !important;
-  gap: var(--arachnid-mint-gap-compact, 8px) !important;
+  gap: var(--arachnid-theme-gap-compact, 8px) !important;
   border: 1px solid transparent !important;
   border-radius: 18px !important;
   background: var(--md-sys-color-surface-container-low) !important;
@@ -931,7 +931,7 @@ mdui-checkbox:focus-visible::part(control) {
   box-sizing: border-box;
   max-height: min(340px, 55vh) !important;
   padding: 8px !important;
-  gap: var(--arachnid-mint-gap-compact) !important;
+  gap: var(--arachnid-theme-gap-compact) !important;
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
   border-radius: 18px !important;
   background: var(--md-sys-color-surface-container-low) !important;
@@ -1018,22 +1018,22 @@ mdui-checkbox:focus-visible::part(control) {
     background: transparent;
   }
 
-  @keyframes arachnid-mint-settings-backdrop-in {
+  @keyframes arachnid-theme-settings-backdrop-in {
     from { opacity: 0; }
     to { opacity: 1; }
   }
 
-  @keyframes arachnid-mint-settings-backdrop-out {
+  @keyframes arachnid-theme-settings-backdrop-out {
     from { opacity: 1; }
     to { opacity: 0; }
   }
 
-  @keyframes arachnid-mint-settings-window-in {
+  @keyframes arachnid-theme-settings-window-in {
     from { translate: 0 12px; }
     to { translate: 0 0; }
   }
 
-  @keyframes arachnid-mint-settings-window-out {
+  @keyframes arachnid-theme-settings-window-out {
     from { translate: 0 0; }
     to { translate: 0 8px; }
   }
@@ -1048,17 +1048,17 @@ mdui-checkbox:focus-visible::part(control) {
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
     opacity: 1;
-    animation: arachnid-mint-settings-backdrop-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: arachnid-theme-settings-backdrop-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   #floating div:has(> .settings_overlay)[data-arachnid-closing]::before {
-    animation: arachnid-mint-settings-backdrop-out 180ms ease-in both;
+    animation: arachnid-theme-settings-backdrop-out 180ms ease-in both;
   }
 
   .settings_overlay {
     position: relative;
     z-index: 1;
-    animation: arachnid-mint-settings-window-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: arachnid-theme-settings-window-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
     box-sizing: border-box;
     /* Keep the surface compact; ActionRail overlays the pane instead of reserving a blank strip. */
     width: min(900px, calc(100vw - 48px)) !important;
@@ -1077,7 +1077,7 @@ mdui-checkbox:focus-visible::part(control) {
 
   /* A dedicated first row is the header; the two settings panes scroll below it. */
   .settings_overlay {
-    --arachnid-mint-settings-header: enabled;
+    --arachnid-theme-settings-header: enabled;
     display: grid !important;
     grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) 56px !important;
     grid-template-rows: 72px minmax(0, 1fr) !important;
@@ -1393,7 +1393,7 @@ mdui-checkbox:focus-visible::part(control) {
   }
 
   #floating div:has(> .settings_overlay)[data-arachnid-closing] > .settings_overlay {
-    animation: arachnid-mint-settings-window-out 180ms ease-in both;
+    animation: arachnid-theme-settings-window-out 180ms ease-in both;
   }
 }
 

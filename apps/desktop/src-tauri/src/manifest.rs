@@ -940,9 +940,9 @@ mod tests {
 
     #[test]
     fn theme_catalog_reads_metadata_without_css_files() {
-        let text = "name = \"Mint Switches\"\nversion = \"1.0.0\"\nauthor = \"Ava\"\n";
+        let text = "name = \"Arachnid\"\nversion = \"1.0.0\"\nauthor = \"Ava\"\n";
         let about = catalog_theme_about(text).unwrap();
-        assert_eq!(about.name.as_deref(), Some("Mint Switches"));
+        assert_eq!(about.name.as_deref(), Some("Arachnid"));
         assert_eq!(about.version.as_deref(), Some("1.0.0"));
         assert_eq!(about.author.as_deref(), Some("Ava"));
         assert!(catalog_theme_about("version = \"1\"").is_err());
