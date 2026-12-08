@@ -2047,8 +2047,10 @@ ${sidebarGroup("", [
         "position:fixed;left:-10000px;top:0;display:flex;width:800px;height:600px;" +
         "--gap-sm:8px;--gap-md:12px;--gap-lg:16px;" +
         "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
+        "--md-sys-color-on-surface-variant:rgb(120 120 120);" +
+        "--md-sys-color-primary:rgb(120 160 220);" +
         "--md-sys-color-surface-container-lowest:rgb(250 250 250);" +
-        "box-sizing:border-box;padding-left:12px;";
+        "--borderRadius-full:999px;box-sizing:border-box;padding-left:12px;";
       const chatPageProbe = document.createElement("div");
       chatPageProbe.style.cssText =
         "box-sizing:border-box;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;";
@@ -2059,6 +2061,9 @@ ${sidebarGroup("", [
         "box-sizing:border-box;display:flex;flex:0 0 48px;height:48px;" +
         "margin:12px 12px 12px 0;border-radius:16px;background-color:rgb(220 0 0);";
       chatHeaderProbe.textContent = "# e2e — channel description";
+      const chatSearchProbe = document.createElement("input");
+      chatSearchProbe.placeholder = "Search messages...";
+      chatHeaderProbe.append(chatSearchProbe);
       const chatContentProbe = document.createElement("div");
       chatContentProbe.style.cssText = "flex:1 1 auto;flex-direction:row;min-width:0;min-height:0;";
       const chatMainProbe = document.createElement("main");
@@ -2072,7 +2077,7 @@ ${sidebarGroup("", [
       chatComposerProbe.style.cssText = "display:flex;flex:0 0 auto;margin:0 0 12px 0;";
       const chatComposerSurfaceProbe = document.createElement("div");
       chatComposerSurfaceProbe.style.cssText =
-        "box-sizing:border-box;display:flex;min-height:48px;border-radius:28px;" +
+        "box-sizing:border-box;display:flex;height:56px;min-height:56px;border-radius:28px;" +
         "background-color:rgb(220 0 0);";
       const chatEditorProbe = document.createElement("div");
       chatEditorProbe.className = "cm-editor";
@@ -2095,9 +2100,13 @@ ${sidebarGroup("", [
         const memberSidebarStyle = getComputedStyle(memberSidebarProbe);
         const chatComposerStyle = getComputedStyle(chatComposerProbe);
         const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
+        const searchButtonStyle = getComputedStyle(chatSearchProbe);
+        const searchIconStyle = getComputedStyle(chatHeaderProbe, "::after");
         const headerBox = chatHeaderProbe.getBoundingClientRect();
         const mainBox = chatMainProbe.getBoundingClientRect();
         const memberBox = memberSidebarProbe.getBoundingClientRect();
+        const composerSurfaceBox = chatComposerSurfaceProbe.getBoundingClientRect();
+        const searchButtonBox = chatSearchProbe.getBoundingClientRect();
         return {
           hostPaddingLeft: getComputedStyle(chatFrameProbe).paddingLeft,
           pageDisplay: chatPageStyle.display,
@@ -2122,6 +2131,22 @@ ${sidebarGroup("", [
             chatHeaderStyle.borderTopLeftRadius,
             chatHeaderStyle.borderTopRightRadius,
           ],
+          headerHeight: Math.round(headerBox.height * 100) / 100,
+          composerSurfaceHeight: Math.round(composerSurfaceBox.height * 100) / 100,
+          headerMatchesComposerSurface:
+            Math.abs(headerBox.height - composerSurfaceBox.height) < 0.5,
+          searchButtonSize: [
+            Math.round(searchButtonBox.width * 100) / 100,
+            Math.round(searchButtonBox.height * 100) / 100,
+          ],
+          searchButtonRadius: [
+            searchButtonStyle.borderTopLeftRadius,
+            searchButtonStyle.borderTopRightRadius,
+          ],
+          searchButtonCursor: searchButtonStyle.cursor,
+          searchButtonIconVisible:
+            searchIconStyle.content.includes("search") &&
+            searchIconStyle.fontFamily.includes("Material Symbols Outlined"),
           mainGridRow: chatMainStyle.gridRowStart,
           mainGridColumn: chatMainStyle.gridColumnStart,
           mainBorderWidths: [
@@ -2194,6 +2219,14 @@ ${sidebarGroup("", [
         metrics.headerBorderWidths.every((width) => width === "1px") &&
         metrics.headerMargins.every((margin) => margin === "0px") &&
         metrics.headerRadii.every((radius) => radius === "18px") &&
+        metrics.headerHeight === 56 &&
+        metrics.composerSurfaceHeight === 56 &&
+        metrics.headerMatchesComposerSurface &&
+        metrics.searchButtonSize[0] === 40 &&
+        metrics.searchButtonSize[1] === 40 &&
+        metrics.searchButtonRadius.every((radius) => Number.parseFloat(radius) >= 20) &&
+        metrics.searchButtonCursor === "pointer" &&
+        metrics.searchButtonIconVisible &&
         metrics.mainGridRow === contentRow &&
         metrics.mainGridColumn === "1" &&
         metrics.mainBorderWidths.join() === "0px,1px,1px,1px" &&
@@ -2212,7 +2245,7 @@ ${sidebarGroup("", [
         metrics.composerSurfaceRadius === "0px" &&
         metrics.composerSurfaceBackground === "rgba(0, 0, 0, 0)";
       await check(
-        "arachnid: заголовок и чат в общей рамке, список участников отдельно",
+        "arachnid: заголовок 56px как поле ввода, поиск-кнопка и отдельный список участников",
         chatFrameMatches(chatFrameMetrics, "2", "3") &&
           chatFrameMatches(chatFrameNoBannerMetrics, "1", "2") &&
           noSidebarMetrics.columnGap === "0px" &&

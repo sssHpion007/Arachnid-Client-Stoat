@@ -34,16 +34,82 @@
 }
 
 .app_body > div:has(> div + div > main) > div:has(+ div > main) {
+  position: relative;
   grid-column: 1;
   grid-row: 1;
   box-sizing: border-box;
   width: auto;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
   margin: 0 !important;
   padding-inline: var(--gap-md);
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
   border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
   border-radius: 18px 18px 0 0 !important;
   background: var(--md-sys-color-surface-container-lowest) !important;
+}
+
+/* Collapse the desktop SearchBox to a 40px icon-button footprint; its search
+   behavior can be revisited separately without changing the header layout. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."] {
+  box-sizing: border-box;
+  flex: 0 0 40px;
+  width: 40px !important;
+  min-width: 40px;
+  height: 40px !important;
+  min-height: 40px;
+  max-height: 40px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--borderRadius-full) !important;
+  background: transparent !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  text-indent: -9999px;
+  caret-color: transparent;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."]::placeholder {
+  color: transparent !important;
+  opacity: 0;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."]:hover {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, transparent) !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."]:active {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 12%, transparent) !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."]:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::after {
+  content: "search";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  inset-inline-end: calc(var(--gap-md) + 10px);
+  display: grid;
+  width: 20px;
+  height: 20px;
+  transform: translateY(-50%);
+  place-items: center;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: "Material Symbols Outlined";
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+  pointer-events: none;
 }
 
 .app_body > div:has(> div + div + div > main) > div:has(+ div > main) {
