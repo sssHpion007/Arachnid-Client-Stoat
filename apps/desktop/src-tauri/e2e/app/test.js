@@ -4175,13 +4175,15 @@ ${sidebarGroup("", [
       const barContent = document.createElement("div");
       barContent.style.display = "flex";
       const barMain = document.createElement("main");
-      barMain.style.cssText = "flex-grow:1;display:flex;flex-direction:column";
+      barMain.style.cssText =
+        "box-sizing:border-box;flex-grow:1;display:flex;flex-direction:column;padding-inline:var(--gap-md,8px)";
       // Структура NewMessages в for-web: BelowFloatingHeader > div > FloatingIndicator.
       const newMessagesAnchor = document.createElement("div");
       newMessagesAnchor.style.cssText = "position:relative;z-index:10;height:0";
       const newMessagesSlot = document.createElement("div");
       const newMessagesStyle = document.createElement("style");
-      newMessagesStyle.textContent = "[data-e2e-new-messages]{position:absolute;top:var(--gap-md,8px);width:280px;height:32px}";
+      newMessagesStyle.textContent =
+        "[data-e2e-new-messages]{position:absolute;top:var(--gap-md,8px);width:100%;height:32px;box-sizing:border-box;border-radius:16px;backdrop-filter:blur(8px);box-shadow:0 2px 8px rgb(0 0 0 / .35)}";
       document.head.append(newMessagesStyle);
       const newMessagesPill = document.createElement("div");
       newMessagesPill.dataset.e2eNewMessages = "";
@@ -4230,28 +4232,84 @@ ${sidebarGroup("", [
         return { message, audio };
       };
       const nowBar = () => barMain.querySelector(".ap-now");
+      const readBannerMetrics = (element) => {
+        const style = getComputedStyle(element);
+        return {
+          top: style.top,
+          boxShadow: style.boxShadow,
+          backdropFilter: style.backdropFilter,
+          borderTopLeftRadius: style.borderTopLeftRadius,
+          borderTopRightRadius: style.borderTopRightRadius,
+          borderBottomRightRadius: style.borderBottomRightRadius,
+          borderBottomLeftRadius: style.borderBottomLeftRadius,
+        };
+      };
       const firstTrack = audioMessage();
       const listTop = chatList.getBoundingClientRect().top;
-      const newMessagesTopBefore = newMessagesPill.getBoundingClientRect().top;
+      const headerBoxBefore = barHeader.getBoundingClientRect();
+      const mainBoxBefore = barMain.getBoundingClientRect();
+      const newMessagesBoxBefore = newMessagesPill.getBoundingClientRect();
+      const newMessagesStyleBefore = readBannerMetrics(newMessagesPill);
       (await waitFor(() => firstTrack.message.querySelector(".ap-cover"), 3000, 50))?.click();
       const barState = {
         shown: Boolean(await waitFor(() => nowBar() && !firstTrack.audio.paused, 5000, 50)),
         title: await waitFor(() => (nowBar()?.querySelector(".ap-now-title")?.textContent === "e2e" ? "e2e" : null), 3000, 50),
       };
-      const barBox = nowBar()?.getBoundingClientRect();
+      await sleep(220); // дать завершиться входной анимации .ap-now
+      const mediaAtHeader = Boolean(
+        await waitFor(() => {
+          const box = nowBar()?.getBoundingClientRect();
+          return Boolean(box && Math.abs(box.top - barHeader.getBoundingClientRect().bottom) <= 0.5);
+        }, 1000, 50),
+      );
+      const bar = nowBar();
+      const barBox = bar?.getBoundingClientRect();
+      const mediaStyle = bar ? readBannerMetrics(bar) : null;
+      const headerBox = barHeader.getBoundingClientRect();
       const mainBox = barMain.getBoundingClientRect();
-      const newMessagesTopAfter = newMessagesPill.getBoundingClientRect().top;
+      const newMessagesBoxAfter = newMessagesPill.getBoundingClientRect();
+      const newMessagesStyleAfter = readBannerMetrics(newMessagesPill);
+      const squareCorners = (style) =>
+        Boolean(
+          style &&
+            ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"].every(
+              (corner) => style[corner] === "0px",
+            ),
+        );
+      const fillsWidth = (box, reference) =>
+        Boolean(box && reference && Math.abs(box.left - reference.left) <= 0.5 && Math.abs(box.right - reference.right) <= 0.5);
       barState.inChat = Boolean(barBox && barBox.left >= mainBox.left - 0.5 && barBox.right <= mainBox.right + 0.5 && barBox.width > 0);
       barState.notShifted = Math.abs(chatList.getBoundingClientRect().top - listTop) < 0.5;
-      barState.newMessagesPosition = {
-        before: newMessagesTopBefore,
-        after: newMessagesTopAfter,
-        top: getComputedStyle(newMessagesPill).top,
-        playerBottom: barBox?.bottom ?? null,
-      };
-      barState.newMessagesBelow = Boolean(
-        barBox && newMessagesTopAfter > newMessagesTopBefore && newMessagesTopAfter >= barBox.bottom + 1,
+      barState.mediaAtHeader = Boolean(
+        mediaAtHeader && barBox && Math.abs(barBox.top - headerBox.bottom) <= 0.5,
       );
+      barState.mediaFillsChannel = Boolean(fillsWidth(barBox, headerBox) && fillsWidth(barBox, mainBox));
+      barState.mediaSquareCorners = squareCorners(mediaStyle);
+      barState.mediaNoShadow = mediaStyle?.boxShadow === "none";
+      barState.newMessagesAtHeader =
+        Math.abs(newMessagesBoxBefore.top - headerBoxBefore.bottom) <= 0.5;
+      barState.newMessagesFillsChannelBefore =
+        fillsWidth(newMessagesBoxBefore, headerBoxBefore) && fillsWidth(newMessagesBoxBefore, mainBoxBefore);
+      barState.newMessagesSquareCornersBefore = squareCorners(newMessagesStyleBefore);
+      barState.newMessagesNoCardEffects = [newMessagesStyleBefore, newMessagesStyleAfter].every(
+        (style) => style.boxShadow === "none" && style.backdropFilter === "none",
+      );
+      barState.newMessagesPosition = {
+        before: newMessagesBoxBefore.top,
+        after: newMessagesBoxAfter.top,
+        beforeTop: newMessagesStyleBefore.top,
+        afterTop: newMessagesStyleAfter.top,
+        headerBottom: headerBox.bottom,
+        playerTop: barBox?.top ?? null,
+        playerBottom: barBox?.bottom ?? null,
+        playerWidth: barBox?.width ?? null,
+        unreadWidth: newMessagesBoxAfter.width,
+      };
+      barState.newMessagesTouchesMedia = Boolean(
+        barBox && Math.abs(newMessagesBoxAfter.top - barBox.bottom) <= 0.5,
+      );
+      barState.newMessagesFillsChannelAfter = fillsWidth(newMessagesBoxAfter, mainBox);
+      barState.newMessagesSquareCornersAfter = squareCorners(newMessagesStyleAfter);
       chatList.replaceChildren();
       barState.kept = Boolean(
         await waitFor(() => firstTrack.audio.parentElement?.classList.contains("ap-keep") && !firstTrack.audio.paused && nowBar(), 3000, 50),
@@ -4263,12 +4321,22 @@ ${sidebarGroup("", [
       nowBar()?.querySelector(":scope > .ap-edge")?.click();
       barState.closed = Boolean(await waitFor(() => !document.querySelector(".ap-now") && firstTrack.audio.paused, 3000, 50));
       await check(
-        "панель воспроизведения: поверх ленты чата, название трека, звук не прерывается при смене канала, элемент возвращается в сообщение, ✕ закрывает",
+        "плашки канала: у заголовка без отступов, на всю ширину и без скруглений; плеер и переходы продолжают работать",
         barState.shown &&
           barState.title === "e2e" &&
           barState.inChat &&
           barState.notShifted &&
-          barState.newMessagesBelow &&
+          barState.mediaAtHeader &&
+          barState.mediaFillsChannel &&
+          barState.mediaSquareCorners &&
+          barState.mediaNoShadow &&
+          barState.newMessagesAtHeader &&
+          barState.newMessagesFillsChannelBefore &&
+          barState.newMessagesSquareCornersBefore &&
+          barState.newMessagesNoCardEffects &&
+          barState.newMessagesTouchesMedia &&
+          barState.newMessagesFillsChannelAfter &&
+          barState.newMessagesSquareCornersAfter &&
           barState.kept &&
           barState.returned &&
           barState.closed,

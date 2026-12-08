@@ -265,6 +265,30 @@
   border-radius: 12px !important;
 }
 
+/* Continue the channel frame below its title row. The chat's own padding
+   (var(--gap-md)) and 1px side border are compensated so both banners meet
+   the header's outer edges; their stacked tops have no gap or rounded corners. */
+.app_body > div:has(> div + div > main) > div:has(> main) > main > .ap-now-anchor > .ap-now,
+.app_body > div:has(> div + div > main) > div:has(> main) > main >
+  div:has(> div > div > md-ripple) > div > div {
+  top: 0 !important;
+  left: calc(0px - var(--gap-md, 8px) - 1px) !important;
+  right: calc(0px - var(--gap-md, 8px) - 1px) !important;
+  width: auto !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main:has(> .ap-now-anchor) > .ap-now-anchor + * > div > div {
+  top: 48px !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main > div:has(> div > div > md-ripple) > div > div {
+  backdrop-filter: none !important;
+}
+
 @media (max-width: 600px) {
   .app_body > div:has(> div + div > main) {
     margin-left: var(--gap-lg);
