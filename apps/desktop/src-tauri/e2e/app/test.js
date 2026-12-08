@@ -5065,6 +5065,10 @@ ${sidebarGroup("", [
           logins[2].friendly_name === "Мой ноутбук",
         logins,
       );
+      const mediaProfile = results.find(
+        (result) => result.name === "профиль WebView2 при воспроизведении и показе медиаплашки: кадры и замены текстовых узлов",
+      );
+      if (mediaProfile) await log(`ИТОГ ПРОФИЛЯ МЕДИАПЛАШКИ: ${JSON.stringify(mediaProfile.details)}`);
       return finish();
     }
   } catch (error) {
