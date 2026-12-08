@@ -157,6 +157,13 @@ if (-not (Test-Path $result)) {
 }
 
 $checks = (Get-Content -Raw $result | ConvertFrom-Json).results
+$mediaProfile = $checks | Where-Object {
+  $_.name -eq "профиль WebView2 при воспроизведении и показе медиаплашки: кадры и замены текстовых узлов"
+} | Select-Object -Last 1
+if ($null -ne $mediaProfile) {
+  $profileJson = $mediaProfile.details | ConvertTo-Json -Compress -Depth 5
+  Annotate "notice" "e2e: профиль медиаплашки" @($profileJson)
+}
 $failed = @($checks | Where-Object { -not $_.ok })
 Write-Host "──────── итог ────────"
 foreach ($check in $checks) {
