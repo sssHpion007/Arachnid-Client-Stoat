@@ -255,12 +255,11 @@
   margin-bottom: 0 !important;
 }
 
-/* Preserve the original top inset and composer height. Move the field toward
-   the chat's lower edge by removing its bottom margin, then center its controls. */
+/* Preserve the composer’s native lower inset while restoring its top inset;
+   only the preceding JumpToBottom loses its extra margin. */
 .app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) {
   align-items: center !important;
   padding-top: var(--gap-sm);
-  margin-bottom: 0 !important;
   border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
 }
 

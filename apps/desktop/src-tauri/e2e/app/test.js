@@ -2191,8 +2191,8 @@ ${sidebarGroup("", [
       chatJumpToBottomProbe.anchor.style.zIndex = "30";
 
       const chatComposerProbe = document.createElement("div");
-      // Keep the upstream bottom margin as a baseline; the theme supplies the
-      // restored top inset and removes the lower gap.
+      // Keep the upstream composer bottom inset as a baseline; the theme only
+      // removes JumpToBottom's extra margin above the composer.
       chatComposerProbe.style.cssText =
         "display:flex;flex:0 0 auto;gap:var(--gap-md);margin:0 0 12px 0;";
       const chatComposerSurfaceProbe = document.createElement("div");
@@ -2583,14 +2583,14 @@ ${sidebarGroup("", [
         metrics.newMessagesMargin === "7px" &&
         metrics.composerHeight === 65 &&
         metrics.composerPaddingTop === "8px" &&
-        metrics.composerMarginBottom === "0px" &&
-        metrics.composerBottomGap === 0 &&
+        metrics.composerMarginBottom === "12px" &&
+        metrics.composerBottomGap === 12 &&
         metrics.composerAlignItems === "center" &&
         metrics.composerSurfaceAlignItems === "center" &&
         metrics.composerControlAlignItems.every((value) => value === "center") &&
         metrics.composerControlCenterOffsets.every((offset) => Math.abs(offset) < 0.5);
       await check(
-        "arachnid: composer прежней высоты, без нижнего зазора; элементы поля ввода по центру",
+        "arachnid: сохранён штатный нижний отступ composer; JumpToBottom касается composer, элементы по центру",
         composerGeometryMatches(chatFrameMetrics) &&
           composerGeometryMatches(chatFrameNoBannerMetrics) &&
           newMessagesMarginWithoutJumpWithMedia === "7px" &&
