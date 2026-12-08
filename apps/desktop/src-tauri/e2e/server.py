@@ -32,6 +32,7 @@ FILES = {
     "/app/": (HERE / "app" / "index.html", "text/html; charset=utf-8"),
     "/app/test.js": (HERE / "app" / "test.js", "text/javascript; charset=utf-8"),
     "/app/sw.js": (HERE / "app" / "sw.js", "text/javascript; charset=utf-8"),
+    "/e2e/translator.js": (HERE.parents[3] / "plugins" / "translator" / "main.js", "text/javascript; charset=utf-8"),
     # значок роли 40×32, как картинка autumn с тегом icons
     "/icons/e2e-wide": (HERE / "app" / "wide-icon.svg", "image/svg+xml"),
     # GIF 60×40 из трёх кадров

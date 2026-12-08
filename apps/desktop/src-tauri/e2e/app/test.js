@@ -163,6 +163,179 @@
     probe.remove();
     return metrics;
   }
+  async function translatorControlsProbe() {
+    const response = await fetch("/e2e/translator.js", { cache: "no-store" });
+    if (!response.ok) throw new Error(`Не удалось загрузить E2E-копию переводчика: ${response.status}`);
+    const source = await response.text();
+    const isolated = document.createElement("iframe");
+    isolated.title = "Translator UI probe";
+    isolated.style.cssText = "position:fixed;left:-10000px;top:0;width:700px;height:500px;visibility:hidden;pointer-events:none";
+    document.body.append(isolated);
+
+    try {
+      const view = isolated.contentWindow;
+      const page = isolated.contentDocument;
+      const floating = page.createElement("div");
+      floating.id = "floating";
+      page.body.append(floating);
+      const names = { translate: "Translate", original: "Show Original", mark: "(translated)", source: "Source language" };
+      let translationRequests = 0;
+      view.__translatorProbe = {
+        language: "ru",
+        settings: { service: "google", language: "ru" },
+        t: (key) => names[key] ?? key,
+        fetch: async () => {
+          translationRequests += 1;
+          return { status: 200, body: JSON.stringify([["Привет, мир."], ["en"]]), headers: {} };
+        },
+        onLanguageChange: () => {},
+      };
+      view.eval(`(function (plugin) {\n${source}\n})(window.__translatorProbe);`);
+
+      const paths = { reply: "M10 9V5l-7 7", unread: "M22 6.98V16", copy: "M16 1H4c-1.1" };
+      const icon = (name, legacy) => {
+        if (!legacy) {
+          const symbol = page.createElement("span");
+          symbol.className = "material-symbols-outlined";
+          symbol.setAttribute("aria-hidden", "true");
+          symbol.style.display = "block";
+          symbol.textContent = ({ unread: "mark_chat_unread", copy: "content_copy" })[name] ?? name;
+          return symbol;
+        }
+        const svg = page.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        if (name === "mood") {
+          const circle = page.createElementNS("http://www.w3.org/2000/svg", "circle");
+          circle.setAttribute("cx", "15.5");
+          svg.append(circle);
+        } else {
+          const path = page.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", paths[name] ?? "M0 0");
+          svg.append(path);
+        }
+        return svg;
+      };
+      const message = (id, legacy) => {
+        const root = page.createElement("div");
+        root.id = id;
+        const toolbar = page.createElement("div");
+        toolbar.className = "Toolbar";
+        for (const name of ["reply", "mood", "more_vert"]) {
+          const control = page.createElement("div");
+          control.className = `e2e-toolbar-${name}`;
+          control.append(page.createElement("md-ripple"), icon(name, legacy));
+          toolbar.append(control);
+        }
+        const box = page.createElement("div");
+        box.style.wordBreak = "break-word";
+        const paragraph = page.createElement("p");
+        paragraph.textContent = "Hello from Stoat.";
+        box.append(paragraph);
+        root.append(toolbar, box);
+        page.body.append(root);
+        return { root, toolbar, paragraph, legacy };
+      };
+      const openMenu = (item) => {
+        const menu = page.createElement("div");
+        const menuItem = (name, label) => {
+          const link = page.createElement("a");
+          link.append(icon(name, item.legacy));
+          const text = page.createElement("span");
+          text.textContent = label;
+          link.append(text);
+          return link;
+        };
+        const reply = menuItem("reply", "Reply");
+        const unread = menuItem("unread", "Mark as unread");
+        const copy = menuItem("copy", "Copy text");
+        menu.append(reply, unread, copy, page.createElement("div"));
+        const wrapper = page.createElement("div");
+        wrapper.append(menu);
+        item.paragraph.addEventListener(
+          "contextmenu",
+          (event) => {
+            event.preventDefault();
+            floating.append(wrapper);
+          },
+          { once: true },
+        );
+        item.paragraph.dispatchEvent(
+          new view.MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
+        );
+        return { menu, copy, wrapper };
+      };
+      const checkLayout = async (item) => {
+        item.paragraph.dispatchEvent(new view.Event("pointerover", { bubbles: true }));
+        const button = await waitFor(
+          () => item.toolbar.querySelector(":scope > .arachnid-translator-tool"),
+          1500,
+          25,
+        );
+        const reaction = [...item.toolbar.children].find((child) =>
+          item.legacy
+            ? child.querySelector("svg circle[cx='15.5']")
+            : child.querySelector('[class*="material-symbols-"]')?.textContent.trim() === "mood",
+        );
+        const toolbarPlaced = Boolean(button && reaction && button.previousElementSibling === reaction);
+        const toolbarIcon = button?.querySelector('[class*="material-symbols-"], svg path');
+        const toolbarIconName = toolbarIcon?.textContent.trim() || toolbarIcon?.getAttribute("d") || null;
+        let translationWorked = false;
+        if (!item.legacy && button) {
+          button.click();
+          const translated = await waitFor(
+            () => item.paragraph.firstChild?.data === "Привет, мир." && item.paragraph.querySelector(".arachnid-translator-mark"),
+            1500,
+            25,
+          );
+          const translatedLabel = button.getAttribute("aria-label");
+          button.click();
+          const restored = await waitFor(
+            () => item.paragraph.firstChild?.data === "Hello from Stoat." && !item.paragraph.querySelector(".arachnid-translator-mark"),
+            1500,
+            25,
+          );
+          translationWorked = Boolean(translated && restored && translatedLabel === "Show Original" && translationRequests === 1);
+        }
+        const context = openMenu(item);
+        const action = await waitFor(() => context.menu.querySelector(".arachnid-translator-item"), 1500, 25);
+        const actionIcon = action?.querySelector('[class*="material-symbols-"], svg path');
+        const actionIconName = actionIcon?.textContent.trim() || actionIcon?.getAttribute("d") || null;
+        const contextMenuPlaced = Boolean(
+          action &&
+            action.previousElementSibling === context.copy &&
+            [...action.querySelectorAll("span")].some(
+              (span) => span.getAttribute("aria-hidden") !== "true" && span.textContent === "Translate",
+            ),
+        );
+        let contextActionWorked = false;
+        if (action) {
+          action.click();
+          const translatedFromMenu = await waitFor(
+            () => item.paragraph.firstChild?.data === "Привет, мир." && item.paragraph.querySelector(".arachnid-translator-mark"),
+            1500,
+            25,
+          );
+          if (translatedFromMenu) {
+            action.click();
+            const restoredFromMenu = await waitFor(
+              () => item.paragraph.firstChild?.data === "Hello from Stoat." && !item.paragraph.querySelector(".arachnid-translator-mark"),
+              1500,
+              25,
+            );
+            contextActionWorked = Boolean(restoredFromMenu);
+          }
+        }
+        context.wrapper.remove();
+        return { button: Boolean(button), toolbarPlaced, toolbarIconName, translationWorked, contextMenuPlaced, contextActionWorked, actionIconName };
+      };
+
+      const current = await checkLayout(message("01J2E2E0000000000000000001", false));
+      const legacy = await checkLayout(message("01J2E2E0000000000000000002", true));
+      return { current, legacy };
+    } finally {
+      isolated.remove();
+    }
+  }
   const settings = () => localforage.getItem("settings");
 
   /**
@@ -4205,6 +4378,27 @@ ${sidebarGroup("", [
       );
       folderDialog?.querySelector(".arachnid-dialog-actions > :last-child")?.click();
       await invoke("extensions_reset_plugin", { file: FOLDER });
+
+      const translatorUi = await translatorControlsProbe();
+      const currentTranslatorUi = translatorUi.current;
+      const legacyTranslatorUi = translatorUi.legacy;
+      await check(
+        "переводчик: кнопка и пункт меню работают с Material Symbols и старыми SVG",
+        currentTranslatorUi.button &&
+          currentTranslatorUi.toolbarPlaced &&
+          currentTranslatorUi.toolbarIconName === "translate" &&
+          currentTranslatorUi.translationWorked &&
+          currentTranslatorUi.contextMenuPlaced &&
+          currentTranslatorUi.contextActionWorked &&
+          currentTranslatorUi.actionIconName === "translate" &&
+          legacyTranslatorUi.button &&
+          legacyTranslatorUi.toolbarPlaced &&
+          legacyTranslatorUi.toolbarIconName?.startsWith("m12.87 15.07") &&
+          legacyTranslatorUi.contextMenuPlaced &&
+          legacyTranslatorUi.contextActionWorked &&
+          legacyTranslatorUi.actionIconName?.startsWith("m12.87 15.07"),
+        translatorUi,
+      );
 
       // каталог плагинов: translator из папки plugins/ репозитория скачивается,
       // отмечается установленным и удаляется вместе с настройками
