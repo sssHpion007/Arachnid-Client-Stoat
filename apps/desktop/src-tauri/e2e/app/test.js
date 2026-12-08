@@ -2157,17 +2157,76 @@ ${sidebarGroup("", [
         "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;overflow:hidden;" +
         "min-width:0;min-height:0;padding-inline:12px;margin:0 12px 12px 0;" +
         "border-radius:24px;background-color:rgb(220 0 0);";
+      const floatingIndicatorProbe = (position, marginBottom) => {
+        const anchor = document.createElement("div");
+        anchor.style.cssText = "position:relative;height:0;flex:0 0 0;z-index:10";
+        const wrapper = document.createElement("div");
+        wrapper.style.cssText =
+          `position:absolute;width:100%;${position === "bottom" ? "bottom:0" : "top:8px"}`;
+        const pill = document.createElement("div");
+        pill.style.cssText =
+          "box-sizing:border-box;position:relative;display:flex;align-items:center;width:100%;height:32px;" +
+          `gap:8px;padding:8px;margin-bottom:${marginBottom};animation:none;`;
+        const ripple = document.createElement("md-ripple");
+        const label = document.createElement("span");
+        label.style.flex = "1 1 auto";
+        label.textContent = "Messages";
+        const action = document.createElement("span");
+        action.textContent = "Jump";
+        pill.append(ripple, label, action);
+        wrapper.append(pill);
+        anchor.append(wrapper);
+        return { anchor, pill };
+      };
+      // The media player may precede NewMessages; the theme must not confuse
+      // that top fallback with the later JumpToBottom component.
+      const chatMediaAnchorProbe = document.createElement("div");
+      chatMediaAnchorProbe.className = "ap-now-anchor";
+      chatMediaAnchorProbe.style.cssText = "position:relative;height:0;flex:0 0 0;";
+      // A sentinel margin proves the bottom-banner fix leaves NewMessages alone.
+      const chatNewMessagesProbe = floatingIndicatorProbe("top", "7px");
       const chatMessagesProbe = document.createElement("div");
       chatMessagesProbe.style.cssText = "flex:1 1 auto;min-height:0;";
+      const chatJumpToBottomProbe = floatingIndicatorProbe("bottom", "var(--gap-md)");
+      chatJumpToBottomProbe.anchor.style.zIndex = "30";
+
       const chatComposerProbe = document.createElement("div");
-      chatComposerProbe.style.cssText = "display:flex;flex:0 0 auto;margin:0 0 12px 0;";
+      // Seed the old Arachnid-only top inset; the active theme must reset it.
+      chatComposerProbe.style.cssText =
+        "display:flex;flex:0 0 auto;gap:var(--gap-md);padding-top:var(--gap-sm);" +
+        "margin:0 0 12px 0;";
       const chatComposerSurfaceProbe = document.createElement("div");
+      // Keep a taller cross-axis than the 40px controls so bottom alignment
+      // would produce measurable offsets instead of a false-positive center.
       chatComposerSurfaceProbe.style.cssText =
-        "box-sizing:border-box;display:flex;height:56px;min-height:56px;border-radius:28px;" +
+        "box-sizing:border-box;display:flex;align-items:stretch;flex:1 1 auto;min-width:0;" +
+        "height:56px;min-height:56px;padding:4px 12px;border-radius:28px;" +
         "background-color:rgb(220 0 0);";
+      const chatStartControlProbe = document.createElement("div");
+      chatStartControlProbe.style.cssText =
+        "box-sizing:border-box;display:flex;align-items:flex-end;justify-content:center;flex:0 0 42px;width:42px;";
+      const chatStartButtonProbe = document.createElement("button");
+      chatStartButtonProbe.style.cssText = "box-sizing:border-box;width:40px;height:40px;";
+      chatStartControlProbe.append(chatStartButtonProbe);
+      const chatEditorRootProbe = document.createElement("div");
+      chatEditorRootProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex:1 1 auto;height:24px;min-width:0;";
       const chatEditorProbe = document.createElement("div");
       chatEditorProbe.className = "cm-editor";
-      chatComposerSurfaceProbe.append(chatEditorProbe);
+      chatEditorProbe.style.cssText = "box-sizing:border-box;width:100%;height:24px;";
+      chatEditorRootProbe.append(chatEditorProbe);
+      const chatEndControlProbe = document.createElement("div");
+      chatEndControlProbe.style.cssText =
+        "box-sizing:border-box;display:flex;align-items:flex-end;justify-content:center;flex:0 0 42px;width:42px;";
+      const chatEndButtonProbe = document.createElement("button");
+      chatEndButtonProbe.style.cssText = "box-sizing:border-box;width:40px;height:40px;";
+      chatEndControlProbe.append(chatEndButtonProbe);
+      chatComposerSurfaceProbe.append(
+        chatStartControlProbe,
+        chatEditorRootProbe,
+        chatEndControlProbe,
+      );
+
       const chatSendButtonProbe = document.createElement("button");
       chatSendButtonProbe.type = "button";
       chatSendButtonProbe.style.cssText =
@@ -2178,7 +2237,13 @@ ${sidebarGroup("", [
       chatSendSymbolProbe.textContent = "send";
       chatSendButtonProbe.append(chatSendSymbolProbe);
       chatComposerProbe.append(chatComposerSurfaceProbe, chatSendButtonProbe);
-      chatMainProbe.append(chatMessagesProbe, chatComposerProbe);
+      chatMainProbe.append(
+        chatMediaAnchorProbe,
+        chatNewMessagesProbe.anchor,
+        chatMessagesProbe,
+        chatJumpToBottomProbe.anchor,
+        chatComposerProbe,
+      );
       const memberSidebarProbe = document.createElement("div");
       memberSidebarProbe.style.cssText = "width:160px;flex:0 0 160px;";
       chatContentProbe.append(chatMainProbe, memberSidebarProbe);
@@ -2199,6 +2264,10 @@ ${sidebarGroup("", [
         const memberSidebarStyle = getComputedStyle(memberSidebarProbe);
         const chatComposerStyle = getComputedStyle(chatComposerProbe);
         const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
+        const chatNewMessagesStyle = getComputedStyle(chatNewMessagesProbe.pill);
+        const chatJumpToBottomStyle = getComputedStyle(chatJumpToBottomProbe.pill);
+        const chatStartControlStyle = getComputedStyle(chatStartControlProbe);
+        const chatEndControlStyle = getComputedStyle(chatEndControlProbe);
         const chatSendButtonStyle = getComputedStyle(chatSendButtonProbe);
         const searchButtonStyle = getComputedStyle(chatSearchProbe);
         const searchIconStyle = getComputedStyle(chatHeaderProbe, "::after");
@@ -2206,9 +2275,18 @@ ${sidebarGroup("", [
         const headerBox = chatHeaderProbe.getBoundingClientRect();
         const mainBox = chatMainProbe.getBoundingClientRect();
         const memberBox = memberSidebarProbe.getBoundingClientRect();
+        const composerBox = chatComposerProbe.getBoundingClientRect();
         const composerSurfaceBox = chatComposerSurfaceProbe.getBoundingClientRect();
+        const jumpToBottomBox = chatJumpToBottomProbe.pill.getBoundingClientRect();
+        const startButtonBox = chatStartButtonProbe.getBoundingClientRect();
+        const editorBox = chatEditorProbe.getBoundingClientRect();
+        const endButtonBox = chatEndButtonProbe.getBoundingClientRect();
         const sendButtonBox = chatSendButtonProbe.getBoundingClientRect();
         const searchButtonBox = chatSearchProbe.getBoundingClientRect();
+        const verticalCenterOffset = (box, container) =>
+          Math.round(
+            (box.top + box.height / 2 - container.top - container.height / 2) * 100,
+          ) / 100;
         return {
           hostPaddingLeft: getComputedStyle(chatFrameProbe).paddingLeft,
           pageDisplay: chatPageStyle.display,
@@ -2298,8 +2376,26 @@ ${sidebarGroup("", [
           memberStartsBesideMain: Math.abs(memberBox.top - mainBox.top) < 0.5,
           memberGap: Math.round((memberBox.left - mainBox.right) * 100) / 100,
           composerSeparator: chatComposerStyle.borderTopWidth,
+          composerPaddingTop: chatComposerStyle.paddingTop,
+          jumpToComposerGap:
+            Math.round((composerBox.top - jumpToBottomBox.bottom) * 100) / 100,
+          jumpToInputGap:
+            Math.round((composerSurfaceBox.top - jumpToBottomBox.bottom) * 100) / 100,
+          jumpToBottomMargin: chatJumpToBottomStyle.marginBottom,
+          newMessagesMargin: chatNewMessagesStyle.marginBottom,
+          composerAlignItems: chatComposerStyle.alignItems,
+          composerSurfaceAlignItems: chatComposerSurfaceStyle.alignItems,
           composerSurfaceRadius: chatComposerSurfaceStyle.borderTopLeftRadius,
           composerSurfaceBackground: chatComposerSurfaceStyle.backgroundColor,
+          composerControlAlignItems: [
+            chatStartControlStyle.alignItems,
+            chatEndControlStyle.alignItems,
+          ],
+          composerControlCenterOffsets: [
+            verticalCenterOffset(startButtonBox, composerSurfaceBox),
+            verticalCenterOffset(editorBox, composerSurfaceBox),
+            verticalCenterOffset(endButtonBox, composerSurfaceBox),
+          ],
           sendButtonSize: [
             Math.round(sendButtonBox.width * 100) / 100,
             Math.round(sendButtonBox.height * 100) / 100,
@@ -2317,6 +2413,20 @@ ${sidebarGroup("", [
       await frame();
       await frame();
       const chatFrameNoBannerMetrics = readChatFrameMetrics();
+      chatJumpToBottomProbe.anchor.remove();
+      await frame();
+      await frame();
+      const newMessagesMarginWithoutJumpWithMedia =
+        getComputedStyle(chatNewMessagesProbe.pill).marginBottom;
+      chatMediaAnchorProbe.remove();
+      await frame();
+      await frame();
+      const newMessagesMarginWithoutJumpAtTop =
+        getComputedStyle(chatNewMessagesProbe.pill).marginBottom;
+      chatMainProbe.insertBefore(chatMediaAnchorProbe, chatNewMessagesProbe.anchor);
+      chatMainProbe.insertBefore(chatJumpToBottomProbe.anchor, chatComposerProbe);
+      await frame();
+      await frame();
       memberSidebarProbe.remove();
       await frame();
       await frame();
@@ -2455,6 +2565,30 @@ ${sidebarGroup("", [
           withoutViewAsBanner: chatFrameNoBannerMetrics,
           mobileActions: mobileActionMetrics,
           withoutMemberSidebar: noSidebarMetrics,
+        },
+        { measured: true },
+      );
+      const composerGeometryMatches = (metrics) =>
+        metrics.jumpToComposerGap === 0 &&
+        metrics.jumpToInputGap === 1 &&
+        metrics.jumpToBottomMargin === "0px" &&
+        metrics.newMessagesMargin === "7px" &&
+        metrics.composerPaddingTop === "0px" &&
+        metrics.composerAlignItems === "center" &&
+        metrics.composerSurfaceAlignItems === "center" &&
+        metrics.composerControlAlignItems.every((value) => value === "center") &&
+        metrics.composerControlCenterOffsets.every((offset) => Math.abs(offset) < 0.5);
+      await check(
+        "arachnid: нижняя JumpToBottom касается composer; элементы поля ввода выровнены по центру",
+        composerGeometryMatches(chatFrameMetrics) &&
+          composerGeometryMatches(chatFrameNoBannerMetrics) &&
+          newMessagesMarginWithoutJumpWithMedia === "7px" &&
+          newMessagesMarginWithoutJumpAtTop === "7px",
+        {
+          withViewAsBanner: chatFrameMetrics,
+          withoutViewAsBanner: chatFrameNoBannerMetrics,
+          newMessagesMarginWithoutJumpWithMedia,
+          newMessagesMarginWithoutJumpAtTop,
         },
         { measured: true },
       );

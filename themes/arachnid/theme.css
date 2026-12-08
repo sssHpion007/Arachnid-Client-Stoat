@@ -247,16 +247,31 @@
   grid-row: 3;
 }
 
-/* Keep the composer in the same frame: the small separator distinguishes it
-   from the message list without drawing a second rounded input card. */
+/* NewMessages precedes the message list (after the player anchor, if present);
+   JumpToBottom follows that list. Remove only its margin before the composer. */
+.app_body > div:has(> div + div > main) > div:has(> main) > main >
+  div:not(:first-child):not(.ap-now-anchor + div):has(> div > div > md-ripple):has(~ div:has(.cm-editor)):not(:has(~ div:has(> div > div > md-ripple)))
+  > div > div {
+  margin-bottom: 0 !important;
+}
+
+/* Keep the composer in the same frame: the separator distinguishes it from
+   the message list; its one-pixel rule is the only space before the input. */
 .app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) {
-  padding-top: var(--gap-sm);
+  align-items: center !important;
+  padding-top: 0 !important;
   border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
 }
 
 .app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) > div:has(.cm-editor) {
+  align-items: center !important;
   border-radius: 0 !important;
   background: transparent !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) > main >
+  div:has(.cm-editor) > div:has(.cm-editor) div:has(> button) {
+  align-items: center !important;
 }
 
 /* Give the optional send action its own rounded-square silhouette, rather than
