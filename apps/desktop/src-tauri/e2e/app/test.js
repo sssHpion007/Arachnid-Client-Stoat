@@ -4168,8 +4168,11 @@ ${sidebarGroup("", [
       })();
       const appBody = document.createElement("div");
       appBody.className = "app_body";
-      // Match the real chat frame's gap token and keep its 1px side border valid.
-      appBody.style.cssText = "--gap-md:8px;--md-sys-color-outline-variant:rgb(80 80 80 / 0.5)";
+      // Match the real chat frame's tokens, including its 1px side border.
+      appBody.style.cssText =
+        "--gap-sm:4px;--gap-md:8px;--gap-lg:16px;--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
+        "--md-sys-color-primary:rgb(120, 160, 220);--md-sys-color-on-primary:rgb(20, 30, 40);" +
+        "--md-sys-color-surface-container-lowest:rgb(250, 250, 250)";
       const barPage = document.createElement("div");
       const barHeader = document.createElement("div");
       barHeader.textContent = "# e2e";
@@ -4184,13 +4187,35 @@ ${sidebarGroup("", [
       newMessagesAnchor.style.cssText = "position:relative;z-index:10;height:0";
       const newMessagesSlot = document.createElement("div");
       const newMessagesStyle = document.createElement("style");
-      newMessagesStyle.textContent =
-        "[data-e2e-new-messages]{position:absolute;top:var(--gap-md,8px);width:100%;height:32px;box-sizing:border-box;border-radius:16px;backdrop-filter:blur(8px);box-shadow:0 2px 8px rgb(0 0 0 / .35)}";
+      newMessagesStyle.textContent = `
+        [data-e2e-new-messages] {
+          position: absolute;
+          top: var(--gap-md, 8px);
+          width: 100%;
+          height: 32px;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          gap: var(--gap-md, 8px);
+          padding: var(--gap-md, 8px);
+          border-radius: 16px;
+          backdrop-filter: blur(8px);
+          background-color: color-mix(in srgb, var(--md-sys-color-primary) 55%, transparent);
+          color: var(--md-sys-color-on-primary);
+          box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+        }
+        [data-e2e-new-messages] > md-ripple {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+        }
+      `;
       document.head.append(newMessagesStyle);
       const newMessagesPill = document.createElement("div");
       newMessagesPill.dataset.e2eNewMessages = "";
       const newMessagesRipple = document.createElement("md-ripple");
       const newMessagesText = document.createElement("span");
+      newMessagesText.style.flex = "1 1 auto";
       newMessagesText.textContent = "New messages";
       const newMessagesJump = document.createElement("span");
       newMessagesJump.textContent = "Jump to the beginning";
@@ -4243,6 +4268,8 @@ ${sidebarGroup("", [
           width: style.width,
           paddingLeft: style.paddingLeft,
           paddingRight: style.paddingRight,
+          backgroundColor: style.backgroundColor,
+          gap: style.gap,
           boxShadow: style.boxShadow,
           backdropFilter: style.backdropFilter,
           borderTopLeftRadius: style.borderTopLeftRadius,
@@ -4256,7 +4283,11 @@ ${sidebarGroup("", [
       const headerBoxBefore = barHeader.getBoundingClientRect();
       const mainBoxBefore = barMain.getBoundingClientRect();
       const newMessagesBoxBefore = newMessagesPill.getBoundingClientRect();
+      const newMessagesTextBoxBefore = newMessagesText.getBoundingClientRect();
+      const newMessagesJumpBoxBefore = newMessagesJump.getBoundingClientRect();
+      const newMessagesCloseBoxBefore = newMessagesCancel.getBoundingClientRect();
       const newMessagesStyleBefore = readBannerMetrics(newMessagesPill);
+      const newMessagesPrimary = getComputedStyle(appBody).getPropertyValue("--md-sys-color-primary").trim();
       (await waitFor(() => firstTrack.message.querySelector(".ap-cover"), 3000, 50))?.click();
       const barState = {
         shown: Boolean(await waitFor(() => nowBar() && !firstTrack.audio.paused, 5000, 50)),
@@ -4312,6 +4343,13 @@ ${sidebarGroup("", [
       barState.newMessagesNoCardEffects = [newMessagesStyleBefore, newMessagesStyleAfter].every(
         (style) => style.boxShadow === "none" && style.backdropFilter === "none",
       );
+      barState.newMessagesPadded =
+        newMessagesStyleBefore.paddingLeft === "16px" && newMessagesStyleBefore.paddingRight === "16px";
+      barState.newMessagesTextInset = Math.abs(newMessagesTextBoxBefore.left - newMessagesBoxBefore.left - 16) <= 0.5;
+      barState.newMessagesOpaque = [newMessagesStyleBefore, newMessagesStyleAfter].every(
+        (style) => style.backgroundColor === newMessagesPrimary,
+      );
+      barState.newMessagesCloseSeparated = newMessagesCloseBoxBefore.left - newMessagesJumpBoxBefore.right >= 14;
       barState.newMessagesPosition = {
         header: rectMetrics(headerBox),
         main: rectMetrics(mainBox),
@@ -4349,7 +4387,7 @@ ${sidebarGroup("", [
       nowBar()?.querySelector(":scope > .ap-edge")?.click();
       barState.closed = Boolean(await waitFor(() => !document.querySelector(".ap-now") && firstTrack.audio.paused, 3000, 50));
       await check(
-        "плашки канала: у заголовка без отступов, на всю ширину и без скруглений; плеер и переходы продолжают работать",
+        "плашки канала: без зазоров и скруглений; NewMessages непрозрачна, текст с отступом, элементы не накладываются; плеер работает",
         barState.shown &&
           barState.title === "e2e" &&
           barState.inChat &&
@@ -4362,6 +4400,10 @@ ${sidebarGroup("", [
           barState.newMessagesFillsChannelBefore &&
           barState.newMessagesSquareCornersBefore &&
           barState.newMessagesNoCardEffects &&
+          barState.newMessagesPadded &&
+          barState.newMessagesTextInset &&
+          barState.newMessagesOpaque &&
+          barState.newMessagesCloseSeparated &&
           barState.newMessagesTouchesMedia &&
           barState.newMessagesFillsChannelAfter &&
           barState.newMessagesSquareCornersAfter &&

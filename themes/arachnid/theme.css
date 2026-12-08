@@ -286,7 +286,29 @@
 
 .app_body > div:has(> div + div > main) > div:has(> main) >
   main > div:has(> div > div > md-ripple) > div > div {
+  padding-inline: var(--gap-lg, 16px) !important;
+  gap: var(--gap-md, 8px) !important;
+  background-color: var(--md-sys-color-primary) !important;
   backdrop-filter: none !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main > div:has(> div > div > md-ripple) > div > div > span:last-of-type {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main > div:has(> div > div > md-ripple) > div > div > :last-child {
+  display: flex;
+  flex: 0 0 16px !important;
+  align-items: center;
+  justify-content: center;
+  width: 16px !important;
+  min-width: 16px !important;
+  margin-inline-start: var(--gap-md, 8px) !important;
+  position: relative;
+  z-index: 1;
 }
 
 @media (max-width: 600px) {
