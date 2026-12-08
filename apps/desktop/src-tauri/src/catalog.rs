@@ -1425,10 +1425,8 @@ mod tests {
 
     #[test]
     fn cache_with_legacy_theme_id_is_invalidated_for_refresh() {
-        let dir = std::env::temp_dir().join(format!(
-            "arachnid-catalog-legacy-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("arachnid-catalog-legacy-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(CACHE_FILE);
