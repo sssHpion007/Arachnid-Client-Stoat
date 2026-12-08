@@ -2093,7 +2093,16 @@ ${sidebarGroup("", [
       const chatEditorProbe = document.createElement("div");
       chatEditorProbe.className = "cm-editor";
       chatComposerSurfaceProbe.append(chatEditorProbe);
-      chatComposerProbe.append(chatComposerSurfaceProbe);
+      const chatSendButtonProbe = document.createElement("button");
+      chatSendButtonProbe.type = "button";
+      chatSendButtonProbe.style.cssText =
+        "box-sizing:border-box;flex:0 0 48px;width:48px;height:56px;border-radius:28px;" +
+        "background-color:rgb(120 160 220);";
+      const chatSendSymbolProbe = document.createElement("span");
+      chatSendSymbolProbe.className = "material-symbols-outlined";
+      chatSendSymbolProbe.textContent = "send";
+      chatSendButtonProbe.append(chatSendSymbolProbe);
+      chatComposerProbe.append(chatComposerSurfaceProbe, chatSendButtonProbe);
       chatMainProbe.append(chatMessagesProbe, chatComposerProbe);
       const memberSidebarProbe = document.createElement("div");
       memberSidebarProbe.style.cssText = "width:160px;flex:0 0 160px;";
@@ -2115,6 +2124,7 @@ ${sidebarGroup("", [
         const memberSidebarStyle = getComputedStyle(memberSidebarProbe);
         const chatComposerStyle = getComputedStyle(chatComposerProbe);
         const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
+        const chatSendButtonStyle = getComputedStyle(chatSendButtonProbe);
         const searchButtonStyle = getComputedStyle(chatSearchProbe);
         const searchIconStyle = getComputedStyle(chatHeaderProbe, "::after");
         const actionGroupStyle = getComputedStyle(chatHeaderProbe, "::before");
@@ -2122,6 +2132,7 @@ ${sidebarGroup("", [
         const mainBox = chatMainProbe.getBoundingClientRect();
         const memberBox = memberSidebarProbe.getBoundingClientRect();
         const composerSurfaceBox = chatComposerSurfaceProbe.getBoundingClientRect();
+        const sendButtonBox = chatSendButtonProbe.getBoundingClientRect();
         const searchButtonBox = chatSearchProbe.getBoundingClientRect();
         return {
           hostPaddingLeft: getComputedStyle(chatFrameProbe).paddingLeft,
@@ -2214,6 +2225,16 @@ ${sidebarGroup("", [
           composerSeparator: chatComposerStyle.borderTopWidth,
           composerSurfaceRadius: chatComposerSurfaceStyle.borderTopLeftRadius,
           composerSurfaceBackground: chatComposerSurfaceStyle.backgroundColor,
+          sendButtonSize: [
+            Math.round(sendButtonBox.width * 100) / 100,
+            Math.round(sendButtonBox.height * 100) / 100,
+          ],
+          sendButtonRadii: [
+            chatSendButtonStyle.borderTopLeftRadius,
+            chatSendButtonStyle.borderTopRightRadius,
+            chatSendButtonStyle.borderBottomRightRadius,
+            chatSendButtonStyle.borderBottomLeftRadius,
+          ],
         };
       };
       const chatFrameMetrics = readChatFrameMetrics();
@@ -2328,7 +2349,10 @@ ${sidebarGroup("", [
         metrics.memberGap === 12 &&
         metrics.composerSeparator === "1px" &&
         metrics.composerSurfaceRadius === "0px" &&
-        metrics.composerSurfaceBackground === "rgba(0, 0, 0, 0)";
+        metrics.composerSurfaceBackground === "rgba(0, 0, 0, 0)" &&
+        metrics.sendButtonSize[0] === 48 &&
+        metrics.sendButtonSize[1] === 56 &&
+        metrics.sendButtonRadii.every((radius) => radius === "12px");
       const mobileActionsMatch =
         mobileActionMetrics.actionGroupSize[0] === 190 &&
         mobileActionMetrics.actionGroupSize[1] === 40 &&
@@ -2344,7 +2368,7 @@ ${sidebarGroup("", [
         mobileActionMetrics.searchIconVisible &&
         mobileActionMetrics.originalSearchIconHidden;
       await check(
-        "arachnid: компактная панель с обводкой и новым значком поиска",
+        "arachnid: компактные действия и скруглённый квадрат кнопки отправки",
         chatFrameMatches(chatFrameMetrics, "2", "3") &&
           chatFrameMatches(chatFrameNoBannerMetrics, "1", "2") &&
           mobileActionsMatch &&

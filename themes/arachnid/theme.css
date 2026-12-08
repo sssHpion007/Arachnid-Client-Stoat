@@ -259,6 +259,12 @@
   background: transparent !important;
 }
 
+/* Give the optional send action its own rounded-square silhouette, rather than
+   the one-sided pill radius from the stock composition button. */
+.app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) > button:has(> .material-symbols-outlined) {
+  border-radius: 12px !important;
+}
+
 @media (max-width: 600px) {
   .app_body > div:has(> div + div > main) {
     margin-left: var(--gap-lg);
