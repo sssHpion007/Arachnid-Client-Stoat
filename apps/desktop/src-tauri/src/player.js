@@ -580,6 +580,11 @@
     return hours ? `${hours}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
   }
 
+  /** Не заменять текстовый узел, если отображаемая секунда не изменилась. */
+  function setTextContent(element, value) {
+    if (element.textContent !== value) element.textContent = value;
+  }
+
   /** «1,5×» — с десятичным разделителем языка интерфейса */
   function speedValue(value) {
     let number;
@@ -1376,8 +1381,8 @@
     }
 
     function paintTime() {
-      now.textContent = time(video.currentTime);
-      total.textContent = `\u00a0/ ${time(video.duration)}`;
+      setTextContent(now, time(video.currentTime));
+      setTextContent(total, `\u00a0/ ${time(video.duration)}`);
       seek.paint();
     }
 
@@ -1686,8 +1691,8 @@
     let intent = !audio.paused;
 
     function paintTime() {
-      current.textContent = time(audio.currentTime);
-      total.textContent = Number.isFinite(audio.duration) ? time(audio.duration) : UNKNOWN_TIME;
+      setTextContent(current, time(audio.currentTime));
+      setTextContent(total, Number.isFinite(audio.duration) ? time(audio.duration) : UNKNOWN_TIME);
       seek.paint();
     }
     // Загрузка: аудио должно играть, а данных ещё нет (медленная сеть) — на
@@ -2049,10 +2054,11 @@
       const media = bound?.media;
       if (!media) return;
       const total = Number.isFinite(media.duration) ? time(media.duration) : UNKNOWN_TIME;
-      clock.textContent = `${time(media.currentTime)} / ${total}`;
+      setTextContent(clock, `${time(media.currentTime)} / ${total}`);
       bound.seek.paint();
     }
     function tick() {
+      if (!bound) return;
       paintTime();
       bound.frame = bound.media.paused ? 0 : requestAnimationFrame(tick);
     }
@@ -3375,14 +3381,27 @@
   }
 
   function onMutations(records) {
-    let removed = false;
+    let structureChanged = false;
+    let removedElement = false;
     for (const record of records) {
-      for (const node of record.addedNodes) scan(node);
-      if (record.removedNodes.length) removed = true;
+      for (const node of record.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        structureChanged = true;
+        scan(node);
+      }
+      for (const node of record.removedNodes) {
+        if (!(node instanceof Element)) continue;
+        structureChanged = true;
+        removedElement = true;
+        break;
+      }
     }
+    // textContent на каждом кадре заменяет Text-узел, но не меняет структуру
+    // сообщений. Не запускать из-за него обход всех плееров и поиск main.
+    if (!structureChanged) return;
     // играющий элемент for-web убрал (сменили канал) — играет дальше вне чата
-    if (removed && now.media && !now.media.isConnected && !now.closed) adopt();
-    if (removed && attached.size) sweep();
+    if (removedElement && now.media && !now.media.isConnected && !now.closed) adopt();
+    if (removedElement && attached.size) sweep();
     placeBar();
   }
 

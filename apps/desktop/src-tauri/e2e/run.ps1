@@ -158,7 +158,7 @@ if (-not (Test-Path $result)) {
 
 $checks = (Get-Content -Raw $result | ConvertFrom-Json).results
 $mediaProfile = $checks | Where-Object {
-  $_.name -eq "профиль WebView2 при воспроизведении и показе медиаплашки: кадры и замены текстовых узлов"
+  $_.name -eq "профиль WebView2 при воспроизведении и показе медиаплашки: кадры, замены текста и placeBar"
 } | Select-Object -Last 1
 if ($null -ne $mediaProfile) {
   $profileJson = $mediaProfile.details | ConvertTo-Json -Compress -Depth 5

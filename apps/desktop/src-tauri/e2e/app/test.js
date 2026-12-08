@@ -78,36 +78,52 @@
     });
     observer.observe(document.body, { childList: true, subtree: true });
 
+    let placeBarMainLookups = 0;
+    const originalQuerySelector = Document.prototype.querySelector;
+    Document.prototype.querySelector = function (selector, ...args) {
+      if (this === document && selector === ".app_body main") placeBarMainLookups++;
+      return originalQuerySelector.call(this, selector, ...args);
+    };
+
     const gaps = [];
     const started = performance.now();
     let previous = null;
     let handle = 0;
-    await new Promise((resolve) => {
-      function sample(timestamp) {
-        if (previous !== null) gaps.push(timestamp - previous);
-        previous = timestamp;
-        if (timestamp - started >= durationMs) resolve();
-        else handle = requestAnimationFrame(sample);
-      }
-      handle = requestAnimationFrame(sample);
-    });
-    cancelAnimationFrame(handle);
-    await sleep(0);
-    observer.disconnect();
+    try {
+      await new Promise((resolve) => {
+        function sample(timestamp) {
+          if (previous !== null) gaps.push(timestamp - previous);
+          previous = timestamp;
+          if (timestamp - started >= durationMs) resolve();
+          else handle = requestAnimationFrame(sample);
+        }
+        handle = requestAnimationFrame(sample);
+      });
+    } finally {
+      cancelAnimationFrame(handle);
+      await sleep(0);
+      observer.disconnect();
+      Document.prototype.querySelector = originalQuerySelector;
+    }
 
     const elapsedMs = performance.now() - started;
     const sortedGaps = [...gaps].sort((a, b) => a - b);
     const p95FrameGapMs = sortedGaps.length ? sortedGaps[Math.ceil(sortedGaps.length * 0.95) - 1] : null;
+    const animationFrames = gaps.length + 1;
+    const totalTextRecords = Object.values(textRecords).reduce((total, count) => total + count, 0);
     return {
       elapsedMs: Math.round(elapsedMs),
-      animationFrames: gaps.length + 1,
-      observedFps: Math.round(((gaps.length + 1) * 1000) / elapsedMs),
+      animationFrames,
+      observedFps: Math.round((animationFrames * 1000) / elapsedMs),
       p95FrameGapMs: p95FrameGapMs === null ? null : Math.round(p95FrameGapMs * 10) / 10,
       observerCallbacks,
       textRecords,
       textRecordsPerSecond: Object.fromEntries(
         Object.entries(textRecords).map(([name, count]) => [name, Math.round((count * 1000) / elapsedMs)]),
       ),
+      textRecordsPerFrame: Math.round((totalTextRecords / animationFrames) * 1000) / 1000,
+      placeBarMainLookups,
+      placeBarMainLookupsPerSecond: Math.round((placeBarMainLookups * 1000) / elapsedMs),
     };
   }
 
@@ -4476,8 +4492,12 @@ ${sidebarGroup("", [
         { measured: true },
       );
       await check(
-        "профиль WebView2 при воспроизведении и показе медиаплашки: кадры и замены текстовых узлов",
-        Boolean(barState.mediaProfile?.animationFrames),
+        "профиль WebView2 при воспроизведении и показе медиаплашки: кадры, замены текста и placeBar",
+        Boolean(
+          barState.mediaProfile?.animationFrames &&
+            Object.values(barState.mediaProfile.textRecordsPerSecond).every((count) => count < 5) &&
+            barState.mediaProfile.placeBarMainLookupsPerSecond < 5,
+        ),
         barState.mediaProfile,
         { measured: true },
       );
@@ -5066,7 +5086,7 @@ ${sidebarGroup("", [
         logins,
       );
       const mediaProfile = results.find(
-        (result) => result.name === "профиль WebView2 при воспроизведении и показе медиаплашки: кадры и замены текстовых узлов",
+        (result) => result.name === "профиль WebView2 при воспроизведении и показе медиаплашки: кадры, замены текста и placeBar",
       );
       if (mediaProfile) await log(`ИТОГ ПРОФИЛЯ МЕДИАПЛАШКИ: ${JSON.stringify(mediaProfile.details)}`);
       return finish();
