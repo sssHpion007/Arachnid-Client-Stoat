@@ -672,13 +672,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   /** Открытая сейчас шторка выбора: закрывается при открытии другой */
   let openSelect = null;
 
-  function getThemeMarkerValue(element, marker, legacyMarker) {
-    const styles = getComputedStyle(element);
-    return styles.getPropertyValue(marker).trim() || styles.getPropertyValue(legacyMarker).trim();
-  }
-
   const SETTINGS_DROPDOWN_SCROLL_MARKER = "--arachnid-theme-settings-dropdown-scroll";
-  const LEGACY_SETTINGS_DROPDOWN_SCROLL_MARKER = "--arachnid-mint-settings-dropdown-scroll";
 
   // for-web keeps CategoryButton.Select open-state per instance, so opening a
   // second overlay otherwise leaves the first one visible underneath it. Close
@@ -690,11 +684,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const overlay = dropdown.closest(".settings_overlay");
     if (
       !overlay ||
-      getThemeMarkerValue(
-        overlay,
-        SETTINGS_DROPDOWN_SCROLL_MARKER,
-        LEGACY_SETTINGS_DROPDOWN_SCROLL_MARKER,
-      ) !== "preserve"
+      getComputedStyle(overlay).getPropertyValue(SETTINGS_DROPDOWN_SCROLL_MARKER).trim() !== "preserve"
     ) {
       return;
     }
@@ -1041,17 +1031,12 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   const SETTINGS_ACTION_LAYOUT_MARKER = "--arachnid-theme-settings-action-layout";
-  const LEGACY_SETTINGS_ACTION_LAYOUT_MARKER = "--arachnid-mint-settings-action-layout";
 
   function usesThemeSettingsActionLayout(element) {
     const overlay = element?.closest(".settings_overlay");
     return Boolean(
       overlay &&
-        getThemeMarkerValue(
-          overlay,
-          SETTINGS_ACTION_LAYOUT_MARKER,
-          LEGACY_SETTINGS_ACTION_LAYOUT_MARKER,
-        ) === "below",
+        getComputedStyle(overlay).getPropertyValue(SETTINGS_ACTION_LAYOUT_MARKER).trim() === "below",
     );
   }
 
@@ -3072,11 +3057,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   function settingsHeaderEnabled(overlay) {
     return (
       desktopSettingsHeaderMedia.matches &&
-      getThemeMarkerValue(
-        overlay,
-        "--arachnid-theme-settings-header",
-        "--arachnid-mint-settings-header",
-      ) === "enabled"
+      getComputedStyle(overlay).getPropertyValue("--arachnid-theme-settings-header").trim() === "enabled"
     );
   }
 
