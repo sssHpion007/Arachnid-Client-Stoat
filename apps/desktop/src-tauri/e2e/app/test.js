@@ -2051,7 +2051,7 @@ ${sidebarGroup("", [
         "box-sizing:border-box;padding-left:12px;";
       const chatPageProbe = document.createElement("div");
       chatPageProbe.style.cssText =
-        "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;";
+        "box-sizing:border-box;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;";
       const viewAsBannerProbe = document.createElement("div");
       viewAsBannerProbe.style.cssText = "height:32px;flex:0 0 32px;";
       const chatHeaderProbe = document.createElement("div");
@@ -2060,8 +2060,7 @@ ${sidebarGroup("", [
         "margin:12px 12px 12px 0;border-radius:16px;background-color:rgb(220 0 0);";
       chatHeaderProbe.textContent = "# e2e — channel description";
       const chatContentProbe = document.createElement("div");
-      chatContentProbe.style.cssText =
-        "display:flex;flex:1 1 auto;flex-direction:row;min-width:0;min-height:0;";
+      chatContentProbe.style.cssText = "flex:1 1 auto;flex-direction:row;min-width:0;min-height:0;";
       const chatMainProbe = document.createElement("main");
       chatMainProbe.style.cssText =
         "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;overflow:hidden;" +
@@ -2081,63 +2080,149 @@ ${sidebarGroup("", [
       chatComposerProbe.append(chatComposerSurfaceProbe);
       chatMainProbe.append(chatMessagesProbe, chatComposerProbe);
       const memberSidebarProbe = document.createElement("div");
-      memberSidebarProbe.style.cssText = "flex:0 0 160px;";
+      memberSidebarProbe.style.cssText = "width:160px;flex:0 0 160px;";
       chatContentProbe.append(chatMainProbe, memberSidebarProbe);
       chatPageProbe.append(viewAsBannerProbe, chatHeaderProbe, chatContentProbe);
       chatFrameProbe.append(chatPageProbe);
       document.body.append(chatFrameProbe);
       await frame();
       await frame();
-      const chatFrameStyle = getComputedStyle(chatPageProbe);
-      const chatHeaderStyle = getComputedStyle(chatHeaderProbe);
-      const chatMainStyle = getComputedStyle(chatMainProbe);
-      const chatComposerStyle = getComputedStyle(chatComposerProbe);
-      const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
-      const chatFrameMetrics = {
-        hostPaddingLeft: getComputedStyle(chatFrameProbe).paddingLeft,
-        frameBorderWidth: chatFrameStyle.borderTopWidth,
-        frameBorderStyle: chatFrameStyle.borderTopStyle,
-        frameBorderColor: chatFrameStyle.borderTopColor,
-        frameRadius: chatFrameStyle.borderTopLeftRadius,
-        headerMargins: [
-          chatHeaderStyle.marginTop,
-          chatHeaderStyle.marginRight,
-          chatHeaderStyle.marginBottom,
-          chatHeaderStyle.marginLeft,
-        ],
-        headerRadius: chatHeaderStyle.borderTopLeftRadius,
-        headerSeparator: chatHeaderStyle.borderBottomWidth,
-        mainMargins: [
-          chatMainStyle.marginTop,
-          chatMainStyle.marginRight,
-          chatMainStyle.marginBottom,
-          chatMainStyle.marginLeft,
-        ],
-        mainRadius: chatMainStyle.borderTopLeftRadius,
-        mainBackground: chatMainStyle.backgroundColor,
-        composerSeparator: chatComposerStyle.borderTopWidth,
-        composerSurfaceRadius: chatComposerSurfaceStyle.borderTopLeftRadius,
-        composerSurfaceBackground: chatComposerSurfaceStyle.backgroundColor,
+      const readChatFrameMetrics = () => {
+        const chatPageStyle = getComputedStyle(chatPageProbe);
+        const chatContentStyle = getComputedStyle(chatContentProbe);
+        const chatHeaderStyle = getComputedStyle(chatHeaderProbe);
+        const chatMainStyle = getComputedStyle(chatMainProbe);
+        const memberSidebarStyle = getComputedStyle(memberSidebarProbe);
+        const chatComposerStyle = getComputedStyle(chatComposerProbe);
+        const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
+        const headerBox = chatHeaderProbe.getBoundingClientRect();
+        const mainBox = chatMainProbe.getBoundingClientRect();
+        const memberBox = memberSidebarProbe.getBoundingClientRect();
+        return {
+          hostPaddingLeft: getComputedStyle(chatFrameProbe).paddingLeft,
+          pageDisplay: chatPageStyle.display,
+          pageBorderWidth: chatPageStyle.borderTopWidth,
+          pageColumnGap: chatPageStyle.columnGap,
+          contentDisplay: chatContentStyle.display,
+          headerGridRow: chatHeaderStyle.gridRowStart,
+          headerGridColumn: chatHeaderStyle.gridColumnStart,
+          headerBorderWidths: [
+            chatHeaderStyle.borderTopWidth,
+            chatHeaderStyle.borderRightWidth,
+            chatHeaderStyle.borderBottomWidth,
+            chatHeaderStyle.borderLeftWidth,
+          ],
+          headerMargins: [
+            chatHeaderStyle.marginTop,
+            chatHeaderStyle.marginRight,
+            chatHeaderStyle.marginBottom,
+            chatHeaderStyle.marginLeft,
+          ],
+          headerRadii: [
+            chatHeaderStyle.borderTopLeftRadius,
+            chatHeaderStyle.borderTopRightRadius,
+          ],
+          mainGridRow: chatMainStyle.gridRowStart,
+          mainGridColumn: chatMainStyle.gridColumnStart,
+          mainBorderWidths: [
+            chatMainStyle.borderTopWidth,
+            chatMainStyle.borderRightWidth,
+            chatMainStyle.borderBottomWidth,
+            chatMainStyle.borderLeftWidth,
+          ],
+          mainMargins: [
+            chatMainStyle.marginTop,
+            chatMainStyle.marginRight,
+            chatMainStyle.marginBottom,
+            chatMainStyle.marginLeft,
+          ],
+          mainBottomRadii: [
+            chatMainStyle.borderBottomLeftRadius,
+            chatMainStyle.borderBottomRightRadius,
+          ],
+          mainBackground: chatMainStyle.backgroundColor,
+          memberGridRow: memberSidebarStyle.gridRowStart,
+          memberGridColumn: memberSidebarStyle.gridColumnStart,
+          memberBorderWidths: [
+            memberSidebarStyle.borderTopWidth,
+            memberSidebarStyle.borderRightWidth,
+            memberSidebarStyle.borderBottomWidth,
+            memberSidebarStyle.borderLeftWidth,
+          ],
+          memberBackground: memberSidebarStyle.backgroundColor,
+          headerAndMainAligned:
+            Math.abs(headerBox.left - mainBox.left) < 0.5 &&
+            Math.abs(headerBox.right - mainBox.right) < 0.5,
+          headerTouchesMain: Math.abs(headerBox.bottom - mainBox.top) < 0.5,
+          memberStartsBesideMain: Math.abs(memberBox.top - mainBox.top) < 0.5,
+          memberGap: Math.round((memberBox.left - mainBox.right) * 100) / 100,
+          composerSeparator: chatComposerStyle.borderTopWidth,
+          composerSurfaceRadius: chatComposerSurfaceStyle.borderTopLeftRadius,
+          composerSurfaceBackground: chatComposerSurfaceStyle.backgroundColor,
+        };
+      };
+      const chatFrameMetrics = readChatFrameMetrics();
+      viewAsBannerProbe.remove();
+      await frame();
+      await frame();
+      const chatFrameNoBannerMetrics = readChatFrameMetrics();
+      memberSidebarProbe.remove();
+      await frame();
+      await frame();
+      const noSidebarPageStyle = getComputedStyle(chatPageProbe);
+      const noSidebarPageBox = chatPageProbe.getBoundingClientRect();
+      const noSidebarHeaderBox = chatHeaderProbe.getBoundingClientRect();
+      const noSidebarMainBox = chatMainProbe.getBoundingClientRect();
+      const noSidebarMetrics = {
+        columnGap: noSidebarPageStyle.columnGap,
+        headerAndMainAligned:
+          Math.abs(noSidebarHeaderBox.left - noSidebarMainBox.left) < 0.5 &&
+          Math.abs(noSidebarHeaderBox.right - noSidebarMainBox.right) < 0.5,
+        headerAndMainFillPage:
+          Math.abs(noSidebarHeaderBox.left - noSidebarPageBox.left) < 0.5 &&
+          Math.abs(noSidebarHeaderBox.right - noSidebarPageBox.right) < 0.5,
       };
       chatFrameProbe.remove();
+      const chatFrameMatches = (metrics, headerRow, contentRow) =>
+        metrics.hostPaddingLeft === "0px" &&
+        metrics.pageDisplay === "grid" &&
+        metrics.pageBorderWidth === "0px" &&
+        metrics.pageColumnGap === "12px" &&
+        metrics.contentDisplay === "contents" &&
+        metrics.headerGridRow === headerRow &&
+        metrics.headerGridColumn === "1" &&
+        metrics.headerBorderWidths.every((width) => width === "1px") &&
+        metrics.headerMargins.every((margin) => margin === "0px") &&
+        metrics.headerRadii.every((radius) => radius === "18px") &&
+        metrics.mainGridRow === contentRow &&
+        metrics.mainGridColumn === "1" &&
+        metrics.mainBorderWidths.join() === "0px,1px,1px,1px" &&
+        metrics.mainMargins.every((margin) => margin === "0px") &&
+        metrics.mainBottomRadii.every((radius) => radius === "18px") &&
+        metrics.mainBackground === "rgb(250, 250, 250)" &&
+        metrics.memberGridRow === contentRow &&
+        metrics.memberGridColumn === "2" &&
+        metrics.memberBorderWidths.every((width) => width === "0px") &&
+        metrics.memberBackground === "rgba(0, 0, 0, 0)" &&
+        metrics.headerAndMainAligned &&
+        metrics.headerTouchesMain &&
+        metrics.memberStartsBesideMain &&
+        metrics.memberGap === 12 &&
+        metrics.composerSeparator === "1px" &&
+        metrics.composerSurfaceRadius === "0px" &&
+        metrics.composerSurfaceBackground === "rgba(0, 0, 0, 0)";
       await check(
-        "arachnid: заголовок, чат и поле ввода находятся " +
-          "в одной общей рамке",
-        chatFrameMetrics.hostPaddingLeft === "0px" &&
-          chatFrameMetrics.frameBorderWidth === "1px" &&
-          chatFrameMetrics.frameBorderStyle === "solid" &&
-          chatFrameMetrics.frameBorderColor !== "rgba(0, 0, 0, 0)" &&
-          chatFrameMetrics.frameRadius === "18px" &&
-          chatFrameMetrics.headerMargins.every((margin) => margin === "0px") &&
-          chatFrameMetrics.headerRadius === "0px" &&
-          chatFrameMetrics.headerSeparator === "1px" &&
-          chatFrameMetrics.mainMargins.every((margin) => margin === "0px") &&
-          chatFrameMetrics.mainRadius === "0px" &&
-          chatFrameMetrics.mainBackground === "rgba(0, 0, 0, 0)" &&
-          chatFrameMetrics.composerSeparator === "1px" &&
-          chatFrameMetrics.composerSurfaceRadius === "0px" &&
-          chatFrameMetrics.composerSurfaceBackground === "rgba(0, 0, 0, 0)",
-        chatFrameMetrics,
+        "arachnid: заголовок и чат в общей рамке, список участников отдельно",
+        chatFrameMatches(chatFrameMetrics, "2", "3") &&
+          chatFrameMatches(chatFrameNoBannerMetrics, "1", "2") &&
+          noSidebarMetrics.columnGap === "0px" &&
+          noSidebarMetrics.headerAndMainAligned &&
+          noSidebarMetrics.headerAndMainFillPage,
+        {
+          withViewAsBanner: chatFrameMetrics,
+          withoutViewAsBanner: chatFrameNoBannerMetrics,
+          withoutMemberSidebar: noSidebarMetrics,
+        },
         { measured: true },
       );
       // Measure the full mobile panel at the reported 272x1038 viewport. The

@@ -4,43 +4,81 @@
   padding-left: 0 !important;
 }
 
-/* The for-web TextChannel renders a channel header next to Content > main. The
-   optional ViewAsBanner can precede the header, so identify the two adjacent
-   components by their structure rather than generated Panda class names. */
+/* TextChannel renders Header beside Content > main + member sidebar. Flatten
+   Content into a two-column page grid so the header and chat share the first
+   column while the member list stays outside their frame. */
 .app_body > div:has(> div + div > main) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 0;
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
   margin: var(--gap-md);
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
-  border-radius: 18px;
-  background: var(--md-sys-color-surface-container-lowest);
+  overflow: visible;
+}
+
+.app_body > div:has(> div + div > main + div) {
+  column-gap: var(--gap-md);
+}
+
+/* ViewAsBanner is an optional first row above Header and Content. */
+.app_body > div:has(> div + div + div > main) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.app_body > div:has(> div + div + div > main) > div:first-child {
+  grid-column: 1;
+  grid-row: 1;
 }
 
 .app_body > div:has(> div + div > main) > div:has(+ div > main) {
+  grid-column: 1;
+  grid-row: 1;
   box-sizing: border-box;
   width: auto;
   margin: 0 !important;
   padding-inline: var(--gap-md);
-  border-radius: 0 !important;
-  border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
-  background: transparent !important;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
+  border-radius: 18px 18px 0 0 !important;
+  background: var(--md-sys-color-surface-container-lowest) !important;
+}
+
+.app_body > div:has(> div + div + div > main) > div:has(+ div > main) {
+  grid-row: 2;
 }
 
 .app_body > div:has(> div + div > main) > div:has(> main) {
-  min-width: 0;
-  min-height: 0;
+  display: contents !important;
 }
 
 .app_body > div:has(> div + div > main) > div:has(> main) > main {
+  grid-column: 1;
+  grid-row: 2;
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
   margin: 0 !important;
   padding-top: var(--gap-md);
-  border-radius: 0 !important;
-  background: transparent !important;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border-top: 0;
+  border-radius: 0 0 18px 18px !important;
+  background: var(--md-sys-color-surface-container-lowest) !important;
+}
+
+.app_body > div:has(> div + div + div > main) > div:has(> main) > main {
+  grid-row: 3;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) > div:not(main) {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.app_body > div:has(> div + div + div > main) > div:has(> main) > div:not(main) {
+  grid-row: 3;
 }
 
 /* Keep the composer in the same frame: the small separator distinguishes it
