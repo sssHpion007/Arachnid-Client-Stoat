@@ -70,6 +70,9 @@ pub const PLUGINS_DIR: &str = "plugins";
 const QUICK_CSS: &str = "quickcss.css";
 /// Выбранная тема, её настройки и включённые плагины.
 const STATE_FILE: &str = "extensions.json";
+/// Старый ID темы сохранён только для однократного переноса установок.
+const LEGACY_THEME_ID: &str = "mint-switch";
+const ARACHNID_THEME_ID: &str = "arachnid";
 /// Больше этого файл темы или плагина не читается: защита от случайно
 /// положенного архива или видео.
 const MAX_FILE_SIZE: u64 = 8 * 1024 * 1024;
@@ -219,6 +222,55 @@ impl Saved {
     fn granted(&self, id: &str, manifest: &PluginManifest) -> bool {
         self.network(id, manifest).len() == manifest.network.len()
     }
+}
+
+/// Перенести установленную тему и её сохранённый выбор со старого ID.
+fn migrate_theme_id(dir: &Path, saved: &mut Saved) -> bool {
+    let themes = dir.join(THEMES_DIR);
+    let legacy = themes.join(LEGACY_THEME_ID);
+    let current = themes.join(ARACHNID_THEME_ID);
+    if legacy.exists() {
+        let target = if current.exists() {
+            // Новая папка уже установлена: убираем старый ID из списка тем,
+            // сохраняя пользовательскую копию в скрытой резервной папке.
+            let mut suffix = 0u32;
+            loop {
+                let name = if suffix == 0 {
+                    format!(".legacy-{LEGACY_THEME_ID}")
+                } else {
+                    format!(".legacy-{LEGACY_THEME_ID}-{suffix}")
+                };
+                let backup = themes.join(name);
+                if !backup.exists() {
+                    break backup;
+                }
+                suffix += 1;
+            }
+        } else {
+            current
+        };
+        if let Err(error) = rename_retrying(&legacy, &target) {
+            tracing::warn!(%error, "не удалось переименовать старую папку темы");
+            return false;
+        }
+    }
+
+    let mut changed = false;
+    if saved.theme.as_deref() == Some(LEGACY_THEME_ID) {
+        saved.theme = Some(ARACHNID_THEME_ID.to_owned());
+        changed = true;
+    }
+    if let Some(legacy_settings) = saved.theme_settings.remove(LEGACY_THEME_ID) {
+        let current_settings = saved
+            .theme_settings
+            .entry(ARACHNID_THEME_ID.to_owned())
+            .or_default();
+        for (name, value) in legacy_settings {
+            current_settings.entry(name).or_insert(value);
+        }
+        changed = true;
+    }
+    changed
 }
 
 // ─────────────────────────────── встроенные ───────────────────────────────
@@ -528,7 +580,13 @@ pub struct Extensions {
 impl Extensions {
     /// Прочитать `extensions.json` из каталога данных.
     pub fn new(dir: PathBuf, app_url: Url) -> Self {
-        let saved = Saved::load(&dir.join(STATE_FILE));
+        let state_path = dir.join(STATE_FILE);
+        let mut saved = Saved::load(&state_path);
+        if migrate_theme_id(&dir, &mut saved) {
+            if let Err(error) = write_atomically(&state_path, &saved) {
+                tracing::warn!(%error, "не удалось сохранить новый ID темы");
+            }
+        }
         let storage = Arc::new(Storage::new(dir.join(plugin_host::DATA_DIR)));
         Self {
             dir,
@@ -2439,24 +2497,24 @@ mod tests {
             std::fs::create_dir_all(folder).unwrap();
             std::fs::write(
                 folder.join(manifest::THEME_MANIFEST),
-                format!("name = \"Mint Switches\"\nversion = \"{version}\"\n"),
+                format!("name = \"Arachnid\"\nversion = \"{version}\"\n"),
             )
             .unwrap();
             std::fs::write(folder.join("theme.css"), css).unwrap();
         };
-        write(&themes.join("mint-switch"), "1.0.0", ".old{color:red}");
+        write(&themes.join("arachnid"), "1.0.0", ".old{color:red}");
         let extensions = extensions(&dir);
-        assert!(extensions.set_theme(Some("mint-switch")));
+        assert!(extensions.set_theme(Some("arachnid")));
 
-        let staging = themes.join(".download-mint-switch");
+        let staging = themes.join(".download-arachnid");
         write(&staging, "1.1.0", ".new{color:green}");
-        extensions.replace_theme("mint-switch", &staging).unwrap();
+        extensions.replace_theme("arachnid", &staging).unwrap();
 
         assert!(!staging.exists());
-        assert!(!themes.join(".old-mint-switch").exists());
-        assert_eq!(extensions.active_theme().as_deref(), Some("mint-switch"));
+        assert!(!themes.join(".old-arachnid").exists());
+        assert_eq!(extensions.active_theme().as_deref(), Some("arachnid"));
         assert_eq!(
-            extensions.theme_folder_versions().get("mint-switch"),
+            extensions.theme_folder_versions().get("arachnid"),
             Some(&Some("1.1.0".to_owned()))
         );
         assert!(
@@ -2465,6 +2523,95 @@ mod tests {
                 .iter()
                 .any(|style| style.css.contains(".new{color:green}"))
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn legacy_theme_id_migrates_folder_selection_and_settings() {
+        let dir = temp_dir("theme-id-migration");
+        let themes = dir.join(THEMES_DIR);
+        let legacy_folder = themes.join(LEGACY_THEME_ID);
+        std::fs::create_dir_all(&legacy_folder).unwrap();
+        std::fs::write(
+            legacy_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Arachnid\"\nversion = \"1.6.33\"\n",
+        )
+        .unwrap();
+        std::fs::write(legacy_folder.join("theme.css"), "body { color: green; }").unwrap();
+
+        let saved = Saved {
+            theme: Some(LEGACY_THEME_ID.to_owned()),
+            theme_settings: BTreeMap::from([(
+                LEGACY_THEME_ID.to_owned(),
+                BTreeMap::from([("accent".to_owned(), "green".to_owned())]),
+            )]),
+            ..Saved::default()
+        };
+        let state_path = dir.join(STATE_FILE);
+        std::fs::write(&state_path, serde_json::to_string(&saved).unwrap()).unwrap();
+
+        let extensions = extensions(&dir);
+        let current_folder = themes.join(ARACHNID_THEME_ID);
+        assert!(!legacy_folder.exists());
+        assert!(current_folder.join(manifest::THEME_MANIFEST).is_file());
+        assert_eq!(
+            extensions.active_theme().as_deref(),
+            Some(ARACHNID_THEME_ID)
+        );
+        assert_eq!(
+            extensions
+                .saved()
+                .theme_settings
+                .get(ARACHNID_THEME_ID)
+                .and_then(|settings| settings.get("accent"))
+                .map(String::as_str),
+            Some("green")
+        );
+        let persisted: Saved =
+            serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
+        assert_eq!(persisted.theme.as_deref(), Some(ARACHNID_THEME_ID));
+        assert!(!persisted.theme_settings.contains_key(LEGACY_THEME_ID));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn legacy_theme_folder_is_hidden_as_backup_when_new_id_exists() {
+        let dir = temp_dir("theme-id-collision");
+        let themes = dir.join(THEMES_DIR);
+        let legacy_folder = themes.join(LEGACY_THEME_ID);
+        std::fs::create_dir_all(&legacy_folder).unwrap();
+        std::fs::write(
+            legacy_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Arachnid\"\nversion = \"1.6.32\"\n",
+        )
+        .unwrap();
+        std::fs::write(legacy_folder.join("theme.css"), ".legacy { color: red; }").unwrap();
+        let current_folder = themes.join(ARACHNID_THEME_ID);
+        std::fs::create_dir_all(&current_folder).unwrap();
+        std::fs::write(
+            current_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Arachnid\"\nversion = \"1.6.33\"\n",
+        )
+        .unwrap();
+        std::fs::write(current_folder.join("theme.css"), ".current { color: green; }").unwrap();
+        let state_path = dir.join(STATE_FILE);
+        let saved = Saved {
+            theme: Some(LEGACY_THEME_ID.to_owned()),
+            ..Saved::default()
+        };
+        std::fs::write(&state_path, serde_json::to_string(&saved).unwrap()).unwrap();
+
+        let extensions = extensions(&dir);
+        let backup = themes.join(format!(".legacy-{LEGACY_THEME_ID}"));
+        assert!(!legacy_folder.exists());
+        assert!(backup.join("theme.css").is_file());
+        assert!(
+            !extensions
+                .list(Kind::Theme)
+                .iter()
+                .any(|entry| entry.name == LEGACY_THEME_ID)
+        );
+        assert_eq!(extensions.active_theme().as_deref(), Some(ARACHNID_THEME_ID));
         std::fs::remove_dir_all(&dir).ok();
     }
 

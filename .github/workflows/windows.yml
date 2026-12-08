@@ -1,7 +1,7 @@
 name: windows
 
 # Быстрая сборка только под Windows: portable ArachnidClient.exe вместе с
-# темой mint-switch, установленной рядом с EXE в themes/mint-switch.
+# темой arachnid, установленной рядом с EXE в themes/arachnid.
 # Без тегов, без релизов, без macOS/Linux — чтобы проверка изменений занимала
 # минуты, а не полчаса.
 #
@@ -46,24 +46,24 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: ../../../.github/scripts/annotate.sh npx --yes "@tauri-apps/cli@2" build --no-bundle --features portable
 
-      - name: Portable-клиент и тема mint-switch
+      - name: Portable-клиент и тема arachnid
         shell: bash
         run: |
           mkdir -p dist/themes
           cp target/release/arachnid-client.exe "dist/ArachnidClient.exe"
-          cp -R themes/mint-switch dist/themes/mint-switch
+          cp -R themes/arachnid dist/themes/arachnid
           cat > dist/README.txt <<'EOF'
           Arachnid Client for Windows — portable test build.
 
-          Keep themes/mint-switch next to ArachnidClient.exe. This is the exact
-          mint-switch theme bundled with this build and exercised by its WebView2 E2E test.
+          Keep themes/arachnid next to ArachnidClient.exe. This is the exact
+          arachnid theme bundled with this build and exercised by its WebView2 E2E test.
           EOF
           ls -la dist
-          ls -la dist/themes/mint-switch
+          ls -la dist/themes/arachnid
 
       - uses: actions/upload-artifact@v4
         with:
-          name: arachnid-client-windows-x86_64-mint-switch
+          name: arachnid-client-windows-x86_64-arachnid
           path: dist/
           if-no-files-found: error
           retention-days: 30
@@ -82,7 +82,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: arachnid-client-windows-x86_64-mint-switch
+          name: arachnid-client-windows-x86_64-arachnid
           path: artifact
 
       - name: localforage для тестовой страницы

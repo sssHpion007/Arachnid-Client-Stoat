@@ -34,15 +34,15 @@ Copy-Item -Recurse -Path (Join-Path $here "plugins") -Destination (Join-Path $da
 # Windows-артефакт содержит portable EXE и именно ту папку темы, с которой
 # собран тестовый билд. Не подменяем её копией из исходников репозитория.
 $exePath = (Resolve-Path -LiteralPath $Exe).Path
-$artifactTheme = Join-Path (Split-Path -Parent $exePath) "themes\mint-switch"
+$artifactTheme = Join-Path (Split-Path -Parent $exePath) "themes\arachnid"
 $artifactCss = Join-Path $artifactTheme "theme.css"
 if (-not (Test-Path -LiteralPath (Join-Path $artifactTheme "theme.toml")) -or
     -not (Test-Path -LiteralPath $artifactCss)) {
-  throw "В артефакте рядом с ArachnidClient.exe отсутствует themes/mint-switch/theme.toml или theme.css"
+  throw "В артефакте рядом с ArachnidClient.exe отсутствует themes/arachnid/theme.toml или theme.css"
 }
 
 $themes = Join-Path $data "themes"
-$installedTheme = Join-Path $themes "mint-switch"
+$installedTheme = Join-Path $themes "arachnid"
 New-Item -ItemType Directory -Force -Path $themes | Out-Null
 Copy-Item -Recurse -Force -LiteralPath $artifactTheme -Destination $themes
 $installedCss = Join-Path $installedTheme "theme.css"
@@ -88,10 +88,10 @@ Write-Host "E2E data directory: $data"
 Write-Host "E2E logs directory: $out"
 Write-Host "Theme artifact directory: $artifactTheme"
 Write-Host "Theme installed directory: $installedTheme"
-Write-Host "mint-switch theme.css SHA-256 (artifact):  $artifactCssHash"
-Write-Host "mint-switch theme.css SHA-256 (installed): $installedCssHash"
-Write-Host "mint-switch theme tree SHA-256 (artifact):  $artifactThemeHash"
-Write-Host "mint-switch theme tree SHA-256 (installed): $installedThemeHash"
+Write-Host "arachnid theme.css SHA-256 (artifact):  $artifactCssHash"
+Write-Host "arachnid theme.css SHA-256 (installed): $installedCssHash"
+Write-Host "arachnid theme tree SHA-256 (artifact):  $artifactThemeHash"
+Write-Host "arachnid theme tree SHA-256 (installed): $installedThemeHash"
 if ($artifactCssHash -ne $installedCssHash -or $artifactThemeHash -ne $installedThemeHash) {
   throw "Хеши темы не совпадают: CSS artifact=$artifactCssHash installed=$installedCssHash; tree artifact=$artifactThemeHash installed=$installedThemeHash; data=$data; logs=$out; uploaded logs=$logs"
 }
