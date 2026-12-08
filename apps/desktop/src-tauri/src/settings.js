@@ -2027,11 +2027,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     // темы вроде mint-switch используют семантические цвета интерфейса.
     appearance.colours?.removeAttribute("data-arachnid-hidden");
 
-    const details = active
-      ? [active.description, [active.author && text.author(active.author), active.version && text.version(active.version)].filter(Boolean).join(" · ")]
-          .filter(Boolean)
-          .join("\n")
-      : null;
+    const details = active?.version ? text.version(active.version) : null;
 
     setChildren(
       appearance.picker,

@@ -1980,9 +1980,25 @@ ${sidebarGroup("", [
       settingsColumn.append(pageTitle, appearancePage);
       const appearanceActions = await waitFor(() => settingsPage.querySelector('[data-arachnid-appearance="actions"]'), 3000, 50);
       const activeThemeShown = await waitFor(
-        () => appearancePage.querySelector('[data-arachnid-appearance="picker"]')?.textContent.includes("Rounded Switches"),
+        () => appearancePage.querySelector('[data-arachnid-appearance="picker"]')?.textContent.includes("Arachnid"),
         3000,
         50,
+      );
+      const expectedThemeVersion = window.__arachnidI18n.text("settings").version("1.6.33");
+      const themeDetailsSelector = '[data-arachnid-appearance="picker"] > .arachnid-label';
+      const themeVersionOnly = await waitFor(
+        () => appearancePage.querySelector(themeDetailsSelector)?.textContent.trim() === expectedThemeVersion,
+        3000,
+        50,
+      );
+      await check(
+        "тема Arachnid в настройках показывает только версию",
+        activeThemeShown && themeVersionOnly,
+        {
+          activeThemeShown,
+          themeDetails: appearancePage.querySelector(themeDetailsSelector)?.textContent.trim() ?? null,
+          expectedThemeVersion,
+        },
       );
       const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:mint-switch"]'), 3000, 50);
       const [installedThemeCss, themeProvenance, activeStyles] = await Promise.all([
