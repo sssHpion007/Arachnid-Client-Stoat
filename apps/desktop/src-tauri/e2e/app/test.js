@@ -52,6 +52,65 @@
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
+  /**
+   * Профиль во время реального воспроизведения в WebView2: частота кадров и
+   * childList-замены текстовых узлов аудиокарточки и верхней медиаплашки.
+   * MutationObserver плеера тоже слушает весь body и раньше обрабатывал эти
+   * замены как структурные удаления.
+   */
+  async function mediaFrameProfile(media, durationMs = 1200) {
+    const card = media.closest(".ap-audio-card");
+    const audioTimes = card ? [...card.querySelectorAll(".ap-audio .ap-time")] : [];
+    const bannerTime = document.querySelector(".ap-now .ap-now-text .ap-time");
+    const targets = new Map([
+      ...(audioTimes[0] ? [[audioTimes[0], "audioCurrent"]] : []),
+      ...(audioTimes[1] ? [[audioTimes[1], "audioTotal"]] : []),
+      ...(bannerTime ? [[bannerTime, "bannerClock"]] : []),
+    ]);
+    const textRecords = { audioCurrent: 0, audioTotal: 0, bannerClock: 0 };
+    let observerCallbacks = 0;
+    const observer = new MutationObserver((records) => {
+      observerCallbacks++;
+      for (const record of records) {
+        const target = targets.get(record.target);
+        if (record.type === "childList" && target) textRecords[target]++;
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    const gaps = [];
+    const started = performance.now();
+    let previous = null;
+    let handle = 0;
+    await new Promise((resolve) => {
+      function sample(timestamp) {
+        if (previous !== null) gaps.push(timestamp - previous);
+        previous = timestamp;
+        if (timestamp - started >= durationMs) resolve();
+        else handle = requestAnimationFrame(sample);
+      }
+      handle = requestAnimationFrame(sample);
+    });
+    cancelAnimationFrame(handle);
+    await sleep(0);
+    observer.disconnect();
+
+    const elapsedMs = performance.now() - started;
+    const sortedGaps = [...gaps].sort((a, b) => a - b);
+    const p95FrameGapMs = sortedGaps.length ? sortedGaps[Math.ceil(sortedGaps.length * 0.95) - 1] : null;
+    return {
+      elapsedMs: Math.round(elapsedMs),
+      animationFrames: gaps.length + 1,
+      observedFps: Math.round(((gaps.length + 1) * 1000) / elapsedMs),
+      p95FrameGapMs: p95FrameGapMs === null ? null : Math.round(p95FrameGapMs * 10) / 10,
+      observerCallbacks,
+      textRecords,
+      textRecordsPerSecond: Object.fromEntries(
+        Object.entries(textRecords).map(([name, count]) => [name, Math.round((count * 1000) / elapsedMs)]),
+      ),
+    };
+  }
+
   const results = JSON.parse(localStorage.getItem(RESULTS) || "[]");
   const step = Number(localStorage.getItem(STEP) || "0");
 
@@ -4293,6 +4352,15 @@ ${sidebarGroup("", [
         shown: Boolean(await waitFor(() => nowBar() && !firstTrack.audio.paused, 5000, 50)),
         title: await waitFor(() => (nowBar()?.querySelector(".ap-now-title")?.textContent === "e2e" ? "e2e" : null), 3000, 50),
       };
+      const mediaProfile = barState.shown ? await mediaFrameProfile(firstTrack.audio) : null;
+      if (mediaProfile) {
+        await check(
+          "профиль медиаплашки во время воспроизведения: WebView2 кадры и замены текстовых узлов",
+          mediaProfile.animationFrames > 0,
+          mediaProfile,
+          { measured: true },
+        );
+      }
       await sleep(220); // дать завершиться входной анимации .ap-now
       const mediaAtHeader = Boolean(
         await waitFor(() => {
