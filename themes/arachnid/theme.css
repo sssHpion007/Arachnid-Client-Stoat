@@ -50,9 +50,47 @@
   background: var(--md-sys-color-surface-container-lowest) !important;
 }
 
+/* Give the chat actions one shared surface; the native buttons stay separate
+   so Stoat keeps their existing labels, hit areas, and actions. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> button)::before,
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  inset-inline-end: calc(var(--gap-md) - 8px);
+  width: 56px;
+  height: 48px;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+  border-radius: 16px;
+  background: var(--md-sys-color-surface-container-high);
+  pointer-events: none;
+}
+
+/* Search + n icon buttons: 40px targets, 10px gaps, 8px tray inset. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(1))::before { width: 106px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(2))::before { width: 156px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(3))::before { width: 206px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(4))::before { width: 256px; }
+
+/* On phone, Search is a native IconButton instead of the desktop input. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2))::before { width: 106px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(3))::before { width: 156px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(4))::before { width: 206px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(5))::before { width: 256px; }
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > button {
+  position: relative;
+  z-index: 1;
+}
+
 /* Collapse the desktop SearchBox to a 40px icon-button footprint; its search
    behavior can be revisited separately without changing the header layout. */
 .app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."] {
+  position: relative;
+  z-index: 1;
   box-sizing: border-box;
   flex: 0 0 40px;
   width: 40px !important;
@@ -103,7 +141,7 @@
   transform: translateY(-50%);
   place-items: center;
   color: var(--md-sys-color-on-surface-variant);
-  font-family: "Material Symbols Outlined";
+  font-family: "Material Symbols Rounded";
   font-size: 20px;
   font-weight: 400;
   line-height: 1;
@@ -127,7 +165,6 @@
   min-width: 0;
   min-height: 0;
   margin: 0 !important;
-  padding-top: var(--gap-md);
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
   border-top: 0;
   border-radius: 0 0 18px 18px !important;
