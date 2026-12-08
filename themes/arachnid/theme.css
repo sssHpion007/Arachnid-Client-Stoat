@@ -44,42 +44,44 @@
   max-height: 56px !important;
   margin: 0 !important;
   padding-inline: var(--gap-md);
+  --arachnid-search-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='10.5'%20cy='10.5'%20r='6.25'%20fill='none'%20stroke='black'%20stroke-width='2'/%3E%3Cpath%20d='m15.2%2015.2%204.3%204.3'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'/%3E%3C/svg%3E");
   border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
   border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
   border-radius: 18px 18px 0 0 !important;
   background: var(--md-sys-color-surface-container-lowest) !important;
 }
 
-/* Keep all channel actions in one tonal rail, inset 27px from the header edge.
-   The divider sits in the final 10px gap, immediately before Search. */
+/* A slim, outline-only action rail, inset 27px from the header edge. The rail
+   fill matches the header; its stroke is reused for the divider before Search. */
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> button)::before,
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::before {
+  --arachnid-action-divider-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 58%, transparent);
   content: "";
   position: absolute;
   z-index: 0;
   top: 50%;
   inset-inline-end: calc(var(--gap-md) + 14px);
-  width: 56px;
-  height: 44px;
+  width: 52px;
+  height: 40px;
   transform: translateY(-50%);
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
-  border-radius: 13px;
-  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid var(--arachnid-action-divider-color);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-lowest);
   pointer-events: none;
 }
 
-/* Search + n icon buttons: 40px targets, 10px gaps, 8px inside the rail. */
-.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(1))::before { width: 106px; }
-.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(2))::before { width: 156px; }
-.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(3))::before { width: 206px; }
-.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(4))::before { width: 256px; }
+/* Search + n icon buttons: 36px controls, 10px gaps, 8px inside the rail. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(1))::before { width: 98px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(2))::before { width: 144px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(3))::before { width: 190px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(4))::before { width: 236px; }
 
 /* On phone, Search is a native IconButton instead of the desktop input. */
-.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2))::before { width: 106px; }
-.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(3))::before { width: 156px; }
-.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(4))::before { width: 206px; }
-.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(5))::before { width: 256px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2))::before { width: 98px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(3))::before { width: 144px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(4))::before { width: 190px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(5))::before { width: 236px; }
 
 /* Separate Search slightly inside the shared rail; Spacer absorbs this margin
    so the entire group shifts left without changing the chat title. */
@@ -95,31 +97,43 @@
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::before,
 .app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2))::before {
   background-image: linear-gradient(
-    color-mix(in srgb, var(--md-sys-color-outline-variant) 58%, transparent),
-    color-mix(in srgb, var(--md-sys-color-outline-variant) 58%, transparent)
+    var(--arachnid-action-divider-color),
+    var(--arachnid-action-divider-color)
   );
-  background-position: right 53px center;
+  background-position: calc(100% - 49px) center;
   background-repeat: no-repeat;
-  background-size: 1px 20px;
+  background-size: 1px 18px;
 }
 
 .app_body > div:has(> div + div > main) > div:has(+ div > main) > button {
   position: relative;
   z-index: 1;
+  box-sizing: border-box;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 !important;
 }
 
-/* Collapse the desktop SearchBox to a 40px icon-button footprint; its search
-   behavior can be revisited separately without changing the header layout. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > button .material-symbols-outlined {
+  font-size: 20px !important;
+  line-height: 1 !important;
+}
+
+/* Use a compact 36px desktop SearchBox target; its search behavior stays intact. */
 .app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."] {
   position: relative;
   z-index: 1;
   box-sizing: border-box;
-  flex: 0 0 40px;
-  width: 40px !important;
-  min-width: 40px;
-  height: 40px !important;
-  min-height: 40px;
-  max-height: 40px;
+  flex: 0 0 36px;
+  width: 36px !important;
+  min-width: 36px;
+  height: 36px !important;
+  min-height: 36px;
+  max-height: 36px;
   padding: 0 !important;
   border: 0 !important;
   border-radius: var(--borderRadius-full) !important;
@@ -151,24 +165,51 @@
   outline-offset: -2px;
 }
 
+/* Draw the same rounded Material-style magnifier on desktop and phone. The
+   SVG mask avoids depending on a font family that may not be loaded. */
 .app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::after {
-  content: "search";
+  content: "";
   position: absolute;
   z-index: 1;
   top: 50%;
-  inset-inline-end: calc(var(--gap-md) + 32px);
-  display: grid;
-  width: 20px;
-  height: 20px;
+  inset-inline-end: calc(var(--gap-md) + 31px);
+  width: 18px;
+  height: 18px;
   transform: translateY(-50%);
-  place-items: center;
-  color: var(--md-sys-color-on-surface-variant);
-  font-family: "Material Symbols Rounded";
-  font-size: 20px;
-  font-weight: 400;
-  line-height: 1;
-  font-feature-settings: "liga";
-  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+  background-color: var(--md-sys-color-on-surface-variant);
+  -webkit-mask-image: var(--arachnid-search-icon-mask);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-image: var(--arachnid-search-icon-mask);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  pointer-events: none;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2)) > button:last-of-type > .material-symbols-outlined {
+  display: none !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2)) > button:last-of-type::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  background-color: var(--md-sys-color-on-surface-variant);
+  -webkit-mask-image: var(--arachnid-search-icon-mask);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-image: var(--arachnid-search-icon-mask);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
   pointer-events: none;
 }
 

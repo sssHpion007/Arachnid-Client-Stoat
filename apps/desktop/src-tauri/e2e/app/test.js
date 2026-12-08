@@ -2103,6 +2103,10 @@ ${sidebarGroup("", [
       document.body.append(chatFrameProbe);
       await frame();
       await frame();
+      const hasSvgMask = (style) =>
+        [style.getPropertyValue("mask-image"), style.getPropertyValue("-webkit-mask-image")].some(
+          (image) => image.includes("data:image/svg+xml"),
+        );
       const readChatFrameMetrics = () => {
         const chatPageStyle = getComputedStyle(chatPageProbe);
         const chatContentStyle = getComputedStyle(chatContentProbe);
@@ -2153,6 +2157,7 @@ ${sidebarGroup("", [
           ],
           actionGroupRadius: actionGroupStyle.borderTopLeftRadius,
           actionGroupBackground: actionGroupStyle.backgroundColor,
+          actionGroupBorderWidth: actionGroupStyle.borderTopWidth,
           actionGroupEndInset:
             Number.parseFloat(actionGroupStyle.right) +
             Number.parseFloat(chatHeaderStyle.borderRightWidth),
@@ -2170,9 +2175,7 @@ ${sidebarGroup("", [
             searchButtonStyle.borderTopRightRadius,
           ],
           searchButtonCursor: searchButtonStyle.cursor,
-          searchButtonIconVisible:
-            searchIconStyle.content.includes("search") &&
-            searchIconStyle.fontFamily.includes("Material Symbols Rounded"),
+          searchButtonIconVisible: hasSvgMask(searchIconStyle),
           mainGridRow: chatMainStyle.gridRowStart,
           mainGridColumn: chatMainStyle.gridColumnStart,
           mainBorderWidths: [
@@ -2239,6 +2242,10 @@ ${sidebarGroup("", [
       mobileSearchProbe.setAttribute("aria-label", "mobile search probe");
       mobileSearchProbe.style.cssText =
         "box-sizing:border-box;flex:0 0 40px;width:40px;height:40px;padding:0;border:0;";
+      const mobileSearchSymbolProbe = document.createElement("span");
+      mobileSearchSymbolProbe.className = "material-symbols-outlined";
+      mobileSearchSymbolProbe.textContent = "search";
+      mobileSearchProbe.append(mobileSearchSymbolProbe);
       chatSearchProbe.replaceWith(mobileSearchProbe);
       await frame();
       await frame();
@@ -2247,12 +2254,16 @@ ${sidebarGroup("", [
       const mobileHeaderBox = chatHeaderProbe.getBoundingClientRect();
       const mobileSearchButtonStyle = getComputedStyle(mobileSearchProbe);
       const mobileSearchButtonBox = mobileSearchProbe.getBoundingClientRect();
+      const mobileSearchIconStyle = getComputedStyle(mobileSearchProbe, "::after");
+      const mobileSearchSymbolStyle = getComputedStyle(mobileSearchSymbolProbe);
       const mobileActionMetrics = {
         actionGroupSize: [
           Number.parseFloat(mobileActionGroupStyle.width),
           Number.parseFloat(mobileActionGroupStyle.height),
         ],
         actionGroupRadius: mobileActionGroupStyle.borderTopLeftRadius,
+        actionGroupBackground: mobileActionGroupStyle.backgroundColor,
+        actionGroupBorderWidth: mobileActionGroupStyle.borderTopWidth,
         actionGroupEndInset:
           Number.parseFloat(mobileActionGroupStyle.right) +
           Number.parseFloat(mobileHeaderStyle.borderRightWidth),
@@ -2260,7 +2271,13 @@ ${sidebarGroup("", [
           mobileActionGroupStyle.backgroundImage.includes("linear-gradient"),
         searchButtonEndInset:
           Math.round((mobileHeaderBox.right - mobileSearchButtonBox.right) * 100) / 100,
+        searchButtonSize: [
+          Math.round(mobileSearchButtonBox.width * 100) / 100,
+          Math.round(mobileSearchButtonBox.height * 100) / 100,
+        ],
         searchButtonMarginEnd: mobileSearchButtonStyle.marginInlineEnd,
+        searchIconVisible: hasSvgMask(mobileSearchIconStyle),
+        originalSearchIconHidden: mobileSearchSymbolStyle.display === "none",
       };
       mobileSearchProbe.replaceWith(chatSearchProbe);
       await frame();
@@ -2280,16 +2297,17 @@ ${sidebarGroup("", [
         metrics.headerHeight === 56 &&
         metrics.composerSurfaceHeight === 56 &&
         metrics.headerMatchesComposerSurface &&
-        metrics.actionGroupSize[0] === 206 &&
-        metrics.actionGroupSize[1] === 44 &&
-        metrics.actionGroupRadius === "13px" &&
-        metrics.actionGroupBackground === "rgb(230, 230, 230)" &&
+        metrics.actionGroupSize[0] === 190 &&
+        metrics.actionGroupSize[1] === 40 &&
+        metrics.actionGroupRadius === "12px" &&
+        metrics.actionGroupBackground === "rgb(250, 250, 250)" &&
+        metrics.actionGroupBorderWidth === "1px" &&
         metrics.actionGroupEndInset === 27 &&
         metrics.actionGroupDividerVisible &&
         metrics.searchButtonEndInset === 35 &&
-        metrics.searchIconRightInset === 44 &&
-        metrics.searchButtonSize[0] === 40 &&
-        metrics.searchButtonSize[1] === 40 &&
+        metrics.searchIconRightInset === 43 &&
+        metrics.searchButtonSize[0] === 36 &&
+        metrics.searchButtonSize[1] === 36 &&
         metrics.searchButtonRadius.every((radius) => Number.parseFloat(radius) >= 20) &&
         metrics.searchButtonCursor === "pointer" &&
         metrics.searchButtonIconVisible &&
@@ -2312,15 +2330,21 @@ ${sidebarGroup("", [
         metrics.composerSurfaceRadius === "0px" &&
         metrics.composerSurfaceBackground === "rgba(0, 0, 0, 0)";
       const mobileActionsMatch =
-        mobileActionMetrics.actionGroupSize[0] === 206 &&
-        mobileActionMetrics.actionGroupSize[1] === 44 &&
-        mobileActionMetrics.actionGroupRadius === "13px" &&
+        mobileActionMetrics.actionGroupSize[0] === 190 &&
+        mobileActionMetrics.actionGroupSize[1] === 40 &&
+        mobileActionMetrics.actionGroupRadius === "12px" &&
+        mobileActionMetrics.actionGroupBackground === "rgb(250, 250, 250)" &&
+        mobileActionMetrics.actionGroupBorderWidth === "1px" &&
         mobileActionMetrics.actionGroupEndInset === 27 &&
         mobileActionMetrics.actionGroupDividerVisible &&
         mobileActionMetrics.searchButtonEndInset === 35 &&
-        mobileActionMetrics.searchButtonMarginEnd === "22px";
+        mobileActionMetrics.searchButtonSize[0] === 36 &&
+        mobileActionMetrics.searchButtonSize[1] === 36 &&
+        mobileActionMetrics.searchButtonMarginEnd === "22px" &&
+        mobileActionMetrics.searchIconVisible &&
+        mobileActionMetrics.originalSearchIconHidden;
       await check(
-        "arachnid: тональная панель действий с отступом 27px и разделителем поиска",
+        "arachnid: компактная панель с обводкой и новым значком поиска",
         chatFrameMatches(chatFrameMetrics, "2", "3") &&
           chatFrameMatches(chatFrameNoBannerMetrics, "1", "2") &&
           mobileActionsMatch &&
