@@ -4236,6 +4236,11 @@ ${sidebarGroup("", [
         const style = getComputedStyle(element);
         return {
           top: style.top,
+          left: style.left,
+          right: style.right,
+          width: style.width,
+          paddingLeft: style.paddingLeft,
+          paddingRight: style.paddingRight,
           boxShadow: style.boxShadow,
           backdropFilter: style.backdropFilter,
           borderTopLeftRadius: style.borderTopLeftRadius,
@@ -4267,6 +4272,9 @@ ${sidebarGroup("", [
       const mediaStyle = bar ? readBannerMetrics(bar) : null;
       const headerBox = barHeader.getBoundingClientRect();
       const mainBox = barMain.getBoundingClientRect();
+      const mainStyle = getComputedStyle(barMain);
+      const mediaAnchorBox = bar?.parentElement?.getBoundingClientRect();
+      const newMessagesAnchorBox = newMessagesAnchor.getBoundingClientRect();
       const newMessagesBoxAfter = newMessagesPill.getBoundingClientRect();
       const newMessagesStyleAfter = readBannerMetrics(newMessagesPill);
       const squareCorners = (style) =>
@@ -4278,6 +4286,14 @@ ${sidebarGroup("", [
         );
       const fillsWidth = (box, reference) =>
         Boolean(box && reference && Math.abs(box.left - reference.left) <= 0.5 && Math.abs(box.right - reference.right) <= 0.5);
+      const rectMetrics = (box) =>
+        box && {
+          left: Math.round(box.left * 100) / 100,
+          right: Math.round(box.right * 100) / 100,
+          top: Math.round(box.top * 100) / 100,
+          bottom: Math.round(box.bottom * 100) / 100,
+          width: Math.round(box.width * 100) / 100,
+        };
       barState.inChat = Boolean(barBox && barBox.left >= mainBox.left - 0.5 && barBox.right <= mainBox.right + 0.5 && barBox.width > 0);
       barState.notShifted = Math.abs(chatList.getBoundingClientRect().top - listTop) < 0.5;
       barState.mediaAtHeader = Boolean(
@@ -4295,15 +4311,25 @@ ${sidebarGroup("", [
         (style) => style.boxShadow === "none" && style.backdropFilter === "none",
       );
       barState.newMessagesPosition = {
-        before: newMessagesBoxBefore.top,
-        after: newMessagesBoxAfter.top,
-        beforeTop: newMessagesStyleBefore.top,
-        afterTop: newMessagesStyleAfter.top,
-        headerBottom: headerBox.bottom,
-        playerTop: barBox?.top ?? null,
-        playerBottom: barBox?.bottom ?? null,
-        playerWidth: barBox?.width ?? null,
-        unreadWidth: newMessagesBoxAfter.width,
+        header: rectMetrics(headerBox),
+        main: rectMetrics(mainBox),
+        mainPadding: [mainStyle.paddingLeft, mainStyle.paddingRight],
+        mainBorders: [mainStyle.borderLeftWidth, mainStyle.borderRightWidth],
+        mediaAnchor: rectMetrics(mediaAnchorBox),
+        unreadAnchor: rectMetrics(newMessagesAnchorBox),
+        media: rectMetrics(barBox),
+        mediaStyle: mediaStyle && {
+          top: mediaStyle.top,
+          left: mediaStyle.left,
+          right: mediaStyle.right,
+          width: mediaStyle.width,
+          paddingLeft: mediaStyle.paddingLeft,
+          paddingRight: mediaStyle.paddingRight,
+        },
+        unreadBefore: rectMetrics(newMessagesBoxBefore),
+        unreadBeforeStyle: newMessagesStyleBefore,
+        unreadAfter: rectMetrics(newMessagesBoxAfter),
+        unreadAfterStyle: newMessagesStyleAfter,
       };
       barState.newMessagesTouchesMedia = Boolean(
         barBox && Math.abs(newMessagesBoxAfter.top - barBox.bottom) <= 0.5,
