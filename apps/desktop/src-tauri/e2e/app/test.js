@@ -2191,10 +2191,10 @@ ${sidebarGroup("", [
       chatJumpToBottomProbe.anchor.style.zIndex = "30";
 
       const chatComposerProbe = document.createElement("div");
-      // Seed the old Arachnid-only top inset; the active theme must reset it.
+      // Keep the upstream bottom margin as a baseline; the theme supplies the
+      // restored top inset and removes the lower gap.
       chatComposerProbe.style.cssText =
-        "display:flex;flex:0 0 auto;gap:var(--gap-md);padding-top:var(--gap-sm);" +
-        "margin:0 0 12px 0;";
+        "display:flex;flex:0 0 auto;gap:var(--gap-md);margin:0 0 12px 0;";
       const chatComposerSurfaceProbe = document.createElement("div");
       // Keep a taller cross-axis than the 40px controls so bottom alignment
       // would produce measurable offsets instead of a false-positive center.
@@ -2376,7 +2376,15 @@ ${sidebarGroup("", [
           memberStartsBesideMain: Math.abs(memberBox.top - mainBox.top) < 0.5,
           memberGap: Math.round((memberBox.left - mainBox.right) * 100) / 100,
           composerSeparator: chatComposerStyle.borderTopWidth,
+          composerHeight: Math.round(composerBox.height * 100) / 100,
           composerPaddingTop: chatComposerStyle.paddingTop,
+          composerMarginBottom: chatComposerStyle.marginBottom,
+          composerBottomGap:
+            Math.round(
+              (mainBox.bottom - Number.parseFloat(chatMainStyle.borderBottomWidth) -
+                composerSurfaceBox.bottom) *
+                100,
+            ) / 100,
           jumpToComposerGap:
             Math.round((composerBox.top - jumpToBottomBox.bottom) * 100) / 100,
           jumpToInputGap:
@@ -2570,16 +2578,19 @@ ${sidebarGroup("", [
       );
       const composerGeometryMatches = (metrics) =>
         metrics.jumpToComposerGap === 0 &&
-        metrics.jumpToInputGap === 1 &&
+        metrics.jumpToInputGap === 9 &&
         metrics.jumpToBottomMargin === "0px" &&
         metrics.newMessagesMargin === "7px" &&
-        metrics.composerPaddingTop === "0px" &&
+        metrics.composerHeight === 65 &&
+        metrics.composerPaddingTop === "8px" &&
+        metrics.composerMarginBottom === "0px" &&
+        metrics.composerBottomGap === 0 &&
         metrics.composerAlignItems === "center" &&
         metrics.composerSurfaceAlignItems === "center" &&
         metrics.composerControlAlignItems.every((value) => value === "center") &&
         metrics.composerControlCenterOffsets.every((offset) => Math.abs(offset) < 0.5);
       await check(
-        "arachnid: нижняя JumpToBottom касается composer; элементы поля ввода выровнены по центру",
+        "arachnid: composer прежней высоты, без нижнего зазора; элементы поля ввода по центру",
         composerGeometryMatches(chatFrameMetrics) &&
           composerGeometryMatches(chatFrameNoBannerMetrics) &&
           newMessagesMarginWithoutJumpWithMedia === "7px" &&
