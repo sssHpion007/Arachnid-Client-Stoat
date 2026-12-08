@@ -4352,15 +4352,6 @@ ${sidebarGroup("", [
         shown: Boolean(await waitFor(() => nowBar() && !firstTrack.audio.paused, 5000, 50)),
         title: await waitFor(() => (nowBar()?.querySelector(".ap-now-title")?.textContent === "e2e" ? "e2e" : null), 3000, 50),
       };
-      const mediaProfile = barState.shown ? await mediaFrameProfile(firstTrack.audio) : null;
-      if (mediaProfile) {
-        await check(
-          "профиль медиаплашки во время воспроизведения: WebView2 кадры и замены текстовых узлов",
-          mediaProfile.animationFrames > 0,
-          mediaProfile,
-          { measured: true },
-        );
-      }
       await sleep(220); // дать завершиться входной анимации .ap-now
       const mediaAtHeader = Boolean(
         await waitFor(() => {
@@ -4444,6 +4435,9 @@ ${sidebarGroup("", [
       );
       barState.newMessagesFillsChannelAfter = fillsWidth(newMessagesBoxAfter, mainBox);
       barState.newMessagesSquareCornersAfter = squareCorners(newMessagesStyleAfter);
+      // Capture performance only after geometry checks: running for a second
+      // must not affect the earlier no-layout-shift measurement.
+      barState.mediaProfile = barState.shown ? await mediaFrameProfile(firstTrack.audio) : null;
       chatList.replaceChildren();
       barState.kept = Boolean(
         await waitFor(() => firstTrack.audio.parentElement?.classList.contains("ap-keep") && !firstTrack.audio.paused && nowBar(), 3000, 50),
@@ -4479,6 +4473,12 @@ ${sidebarGroup("", [
           barState.returned &&
           barState.closed,
         barState,
+        { measured: true },
+      );
+      await check(
+        "профиль WebView2 при воспроизведении и показе медиаплашки: кадры и замены текстовых узлов",
+        Boolean(barState.mediaProfile?.animationFrames),
+        barState.mediaProfile,
         { measured: true },
       );
 
