@@ -250,7 +250,7 @@
 /* NewMessages precedes the message list; JumpToBottom follows it and sits
    immediately before the composer when no previews are present. */
 .app_body > div:has(> div + div > main) > div:has(> main) > main >
-  div:not(:first-child):has(> div > div > md-ripple):has(+ div:has(.cm-editor))
+  div:not(:first-child):has(> div > div > md-ripple):has(+ div .cm-editor)
   > div > div {
   margin-bottom: 0 !important;
 }
