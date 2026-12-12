@@ -9,6 +9,7 @@
   const SEARCH = 'input[placeholder="Search messages..."]';
   const SEARCH_FIELD = "data-arachnid-channel-search-field";
   const SEARCH_INPUT = "data-arachnid-channel-search-input";
+  const SEARCH_CLOSE = "data-arachnid-channel-search-close";
   const SEARCH_SIDEBAR = "data-arachnid-search-sidebar";
   const MEMBER_SIDEBAR = "data-arachnid-member-sidebar";
   const MEMBER_HEADING = "data-arachnid-member-heading";
@@ -132,7 +133,28 @@
     input.setAttribute(SEARCH_INPUT, "");
     const headerInput = headerSearchInput(ctx);
     input.value = headerInput?.value === OPEN_QUERY ? "" : (headerInput?.value ?? "");
-    row.append(input);
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.setAttribute(SEARCH_CLOSE, "");
+    close.setAttribute("aria-label", "Close search");
+    close.title = "Close search";
+    const closeIcon = document.createElement("span");
+    closeIcon.className = "material-symbols-outlined";
+    closeIcon.textContent = "close";
+    close.append(closeIcon);
+    row.append(input, close);
+
+    close.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (inputTimer) clearTimeout(inputTimer);
+      inputTimer = 0;
+      openRequested = false;
+      allowEmptySearch = false;
+      pendingFocus = false;
+      const current = headerSearchInput(ctx);
+      if (current) setHeaderQuery(current, "");
+    });
 
     input.addEventListener("input", () => {
       if (inputTimer) clearTimeout(inputTimer);

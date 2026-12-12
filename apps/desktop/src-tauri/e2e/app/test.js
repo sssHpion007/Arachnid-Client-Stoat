@@ -2425,6 +2425,7 @@ ${sidebarGroup("", [
           mainPaddingTop: chatMainStyle.paddingTop,
           mainPanelHeight: Math.round(mainBox.height * 100) / 100,
           memberGridRow: memberSidebarStyle.gridRowStart,
+          memberGridRowEnd: memberSidebarStyle.gridRowEnd,
           memberGridColumn: memberSidebarStyle.gridColumnStart,
           memberBorderWidths: [
             memberSidebarStyle.borderTopWidth,
@@ -2441,16 +2442,22 @@ ${sidebarGroup("", [
           memberBackground: memberSidebarStyle.backgroundColor,
           memberPanelWidth: Math.round(memberBox.width * 100) / 100,
           memberPanelHeight: Math.round(memberBox.height * 100) / 100,
+          memberPanelTopDelta: Math.round((memberBox.top - headerBox.top) * 100) / 100,
+          memberPanelBottomDelta: Math.round((memberBox.bottom - mainBox.bottom) * 100) / 100,
+          memberPanelHeightMatchesHeaderAndMain:
+            Math.abs(memberBox.height - headerBox.height - mainBox.height) < 0.5,
           memberContentTop: memberContentStyle.top,
           memberContentTopOffset: Math.round((memberContentBox.top - memberBox.top) * 100) / 100,
           memberHeadingTopOffset: Math.round((memberHeadingBox.top - memberBox.top) * 100) / 100,
+          memberHeadingTopFromHeader: Math.round((memberHeadingBox.top - headerBox.top) * 100) / 100,
           memberPanelMarked: memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar"),
           memberHeadingMarked: memberHeadingProbe.hasAttribute("data-arachnid-member-heading"),
           headerAndMainAligned:
             Math.abs(headerBox.left - mainBox.left) < 0.5 &&
             Math.abs(headerBox.right - mainBox.right) < 0.5,
           headerTouchesMain: Math.abs(headerBox.bottom - mainBox.top) < 0.5,
-          memberStartsBesideMain: Math.abs(memberBox.top - mainBox.top) < 0.5,
+          memberStartsBesideHeader: Math.abs(memberBox.top - headerBox.top) < 0.5,
+          memberEndsBesideMain: Math.abs(memberBox.bottom - mainBox.bottom) < 0.5,
           memberGap: Math.round((memberBox.left - mainBox.right) * 100) / 100,
           composerSeparator: chatComposerStyle.borderTopWidth,
           composerHeight: Math.round(composerBox.height * 100) / 100,
@@ -2553,16 +2560,31 @@ ${sidebarGroup("", [
       channelSearchInput = memberSidebarProbe.querySelector("[data-arachnid-channel-search-input]");
       const searchPanelStyle = getComputedStyle(memberSidebarProbe);
       const searchPanelBox = memberSidebarProbe.getBoundingClientRect();
+      const searchHeaderBox = chatHeaderProbe.getBoundingClientRect();
+      const searchMainBox = chatMainProbe.getBoundingClientRect();
       const searchFieldBox = channelSearchInput?.closest("[data-arachnid-channel-search-field]")?.getBoundingClientRect();
       const searchInputBox = channelSearchInput?.getBoundingClientRect();
+      const searchCloseButton = memberSidebarProbe.querySelector("[data-arachnid-channel-search-close]");
+      const searchCloseStyle = searchCloseButton ? getComputedStyle(searchCloseButton) : null;
+      const searchCloseBox = searchCloseButton?.getBoundingClientRect();
+      const searchResultsBox = searchResultsProbe?.getBoundingClientRect();
       const searchGeometry = {
         state: channelSearchState.state,
         query: channelSearchState.query,
         result: searchResultsProbe?.textContent,
         panelWidth: Math.round(searchPanelBox.width * 100) / 100,
         panelHeight: Math.round(searchPanelBox.height * 100) / 100,
-        panelTopDelta: Math.round((searchPanelBox.top - chatMainProbe.getBoundingClientRect().top) * 100) / 100,
-        panelGap: Math.round((searchPanelBox.left - chatMainProbe.getBoundingClientRect().right) * 100) / 100,
+        panelTopDelta: Math.round((searchPanelBox.top - searchHeaderBox.top) * 100) / 100,
+        panelBottomDelta: Math.round((searchPanelBox.bottom - searchMainBox.bottom) * 100) / 100,
+        panelHeightMatchesHeaderAndMain:
+          Math.abs(searchPanelBox.height - searchHeaderBox.height - searchMainBox.height) < 0.5,
+        resultsTopInset: searchResultsBox
+          ? Math.round((searchResultsBox.top - searchPanelBox.top) * 100) / 100
+          : null,
+        resultsTopDeltaFromHeader: searchResultsBox
+          ? Math.round((searchResultsBox.top - searchHeaderBox.top) * 100) / 100
+          : null,
+        panelGap: Math.round((searchPanelBox.left - searchMainBox.right) * 100) / 100,
         panelBorderWidths: [
           searchPanelStyle.borderTopWidth,
           searchPanelStyle.borderRightWidth,
@@ -2577,6 +2599,30 @@ ${sidebarGroup("", [
           ? [Math.round(searchInputBox.width * 100) / 100, Math.round(searchInputBox.height * 100) / 100]
           : null,
         inputInSearchPanel: channelSearchInput?.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe,
+        resultsInSearchPanel: searchResultsProbe?.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe,
+        resultsTopMovesWithPanel:
+          searchResultsBox !== null &&
+          searchResultsBox !== undefined &&
+          Math.abs(
+            searchResultsBox.top - searchPanelBox.top -
+              (searchResultsBox.top - searchHeaderBox.top),
+          ) < 0.5,
+        resultsVisibleBeforeMainBottom:
+          searchResultsBox !== null &&
+          searchResultsBox !== undefined &&
+          searchResultsBox.top < searchMainBox.bottom,
+        closeButtonVisible:
+          Boolean(searchCloseButton) &&
+          searchCloseStyle?.display === "flex" &&
+          Boolean(searchCloseBox?.width && searchCloseBox?.height),
+        closeButtonSize: searchCloseBox
+          ? [Math.round(searchCloseBox.width * 100) / 100, Math.round(searchCloseBox.height * 100) / 100]
+          : null,
+        closeButtonBorderWidth: searchCloseStyle?.borderTopWidth ?? null,
+        closeButtonRadius: searchCloseStyle?.borderTopLeftRadius ?? null,
+        closeButtonCursor: searchCloseStyle?.cursor ?? null,
+        closeButtonLabel: searchCloseButton?.getAttribute("aria-label") ?? null,
+        closeIconText: searchCloseButton?.querySelector(".material-symbols-outlined")?.textContent.trim() ?? null,
       };
       await check(
         "поиск: запрос из поля панели передаётся поиску и обновляет результаты",
@@ -2584,10 +2630,11 @@ ${sidebarGroup("", [
         { ...searchGeometry, forwarded: sidebarQueryUpdated },
       );
       await check(
-        "поиск: отдельная панель выровнена рядом с чатом, поле имеет реальную геометрию",
+        "поиск: панель, поле и результаты подняты к строке заголовка; крестик видим",
         searchGeometry.panelWidth === 360 &&
-          Math.abs(searchGeometry.panelHeight - chatMainProbe.getBoundingClientRect().height) < 0.5 &&
+          searchGeometry.panelHeightMatchesHeaderAndMain &&
           Math.abs(searchGeometry.panelTopDelta) < 0.5 &&
+          Math.abs(searchGeometry.panelBottomDelta) < 0.5 &&
           searchGeometry.panelGap === 12 &&
           searchGeometry.panelBorderWidths.every((width) => width === "1px") &&
           searchGeometry.panelRadius === "18px" &&
@@ -2596,23 +2643,40 @@ ${sidebarGroup("", [
           searchGeometry.inputTopInset === 13 &&
           searchGeometry.inputSize?.[0] >= 280 &&
           searchGeometry.inputSize?.[1] === 40 &&
-          searchGeometry.inputInSearchPanel,
+          searchGeometry.inputInSearchPanel &&
+          searchGeometry.resultsInSearchPanel &&
+          searchGeometry.resultsTopMovesWithPanel &&
+          Math.abs(searchGeometry.resultsTopDeltaFromHeader - searchGeometry.resultsTopInset) < 0.5 &&
+          searchGeometry.resultsTopInset < 160 &&
+          searchGeometry.resultsVisibleBeforeMainBottom &&
+          searchGeometry.resultsTopInset > searchGeometry.inputTopInset + searchGeometry.inputSize[1] &&
+          searchGeometry.closeButtonVisible &&
+          searchGeometry.closeButtonSize?.[0] === 40 &&
+          searchGeometry.closeButtonSize?.[1] === 40 &&
+          searchGeometry.closeButtonBorderWidth === "1px" &&
+          searchGeometry.closeButtonRadius === "12px" &&
+          searchGeometry.closeButtonCursor === "pointer" &&
+          searchGeometry.closeButtonLabel === "Close search" &&
+          searchGeometry.closeIconText === "close",
         searchGeometry,
         { measured: true },
       );
 
-      chatSearchProbe.value = "";
-      chatSearchProbe.dispatchEvent(new Event("change", { bubbles: true }));
+      searchCloseButton?.click();
       const membersRestored = await waitFor(
         () =>
           channelSearchState.state === "default" &&
+          channelSearchState.query === "" &&
+          chatSearchProbe.value === "" &&
           memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar") &&
           !memberSidebarProbe.querySelector("[data-arachnid-channel-search-field]"),
         3000,
         25,
       );
-      await check("поиск: очистка штатного запроса возвращает список участников", membersRestored, {
+      await check("поиск: видимый крестик закрывает меню и возвращает список участников", membersRestored, {
         state: channelSearchState.state,
+        query: channelSearchState.query,
+        headerQuery: chatSearchProbe.value,
         memberPanelMarked: memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar"),
         searchFieldPresent: Boolean(memberSidebarProbe.querySelector("[data-arachnid-channel-search-field]")),
       });
@@ -2728,13 +2792,15 @@ ${sidebarGroup("", [
         metrics.mainBottomRadii.every((radius) => radius === "18px") &&
         metrics.mainBackground === "rgb(250, 250, 250)" &&
         metrics.mainPaddingTop === "0px" &&
-        metrics.memberGridRow === contentRow &&
+        metrics.memberGridRow === headerRow &&
         metrics.memberGridColumn === "2" &&
         metrics.memberBorderWidths.every((width) => width === "1px") &&
         metrics.memberRadii.every((radius) => radius === "18px") &&
         metrics.memberBackground === "rgb(250, 250, 250)" &&
         metrics.memberPanelWidth === 160 &&
-        Math.abs(metrics.memberPanelHeight - metrics.mainPanelHeight) < 0.5 &&
+        metrics.memberPanelHeightMatchesHeaderAndMain &&
+        Math.abs(metrics.memberPanelTopDelta) < 0.5 &&
+        Math.abs(metrics.memberPanelBottomDelta) < 0.5 &&
         metrics.memberContentTop === "-4px" &&
         metrics.memberContentTopOffset === -3 &&
         metrics.memberHeadingTopOffset === 9 &&
@@ -2742,7 +2808,8 @@ ${sidebarGroup("", [
         metrics.memberHeadingMarked &&
         metrics.headerAndMainAligned &&
         metrics.headerTouchesMain &&
-        metrics.memberStartsBesideMain &&
+        metrics.memberStartsBesideHeader &&
+        metrics.memberEndsBesideMain &&
         metrics.memberGap === 12 &&
         metrics.composerSeparator === "1px" &&
         metrics.composerSurfaceRadius === "0px" &&
@@ -2764,6 +2831,28 @@ ${sidebarGroup("", [
         mobileActionMetrics.searchButtonMarginEnd === "22px" &&
         mobileActionMetrics.searchIconVisible &&
         mobileActionMetrics.originalSearchIconHidden;
+      const memberSidebarContentMatches = (metrics, headerRow) =>
+        metrics.memberGridRow === headerRow &&
+        metrics.memberGridColumn === "2" &&
+        metrics.memberPanelWidth === 160 &&
+        metrics.memberPanelHeightMatchesHeaderAndMain &&
+        Math.abs(metrics.memberPanelTopDelta) < 0.5 &&
+        Math.abs(metrics.memberPanelBottomDelta) < 0.5 &&
+        metrics.memberContentTop === "-4px" &&
+        metrics.memberContentTopOffset === -3 &&
+        metrics.memberHeadingTopOffset === 9 &&
+        metrics.memberHeadingTopFromHeader === 9 &&
+        metrics.memberPanelMarked &&
+        metrics.memberHeadingMarked &&
+        metrics.memberStartsBesideHeader &&
+        metrics.memberEndsBesideMain;
+      await check(
+        "участники: список поднят к строке заголовка, содержимое панели перемещено вместе с рамкой",
+        memberSidebarContentMatches(chatFrameMetrics, "2") &&
+          memberSidebarContentMatches(chatFrameNoBannerMetrics, "1"),
+        { withViewAsBanner: chatFrameMetrics, withoutViewAsBanner: chatFrameNoBannerMetrics },
+        { measured: true },
+      );
       await check(
         "arachnid: компактные действия и скруглённый квадрат кнопки отправки",
         chatFrameMatches(chatFrameMetrics, "2", "3") &&
