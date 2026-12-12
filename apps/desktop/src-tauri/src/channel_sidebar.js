@@ -10,9 +10,12 @@
   const SEARCH_FIELD = "data-arachnid-channel-search-field";
   const SEARCH_INPUT = "data-arachnid-channel-search-input";
   const SEARCH_CLOSE = "data-arachnid-channel-search-close";
+  const SEARCH_TITLE = "data-arachnid-search-title";
+  const SEARCH_SORT_ROW = "data-arachnid-search-sort";
   const SEARCH_SIDEBAR = "data-arachnid-search-sidebar";
   const MEMBER_SIDEBAR = "data-arachnid-member-sidebar";
   const MEMBER_HEADING = "data-arachnid-member-heading";
+  const MEMBER_LIST = "data-arachnid-member-list";
   // Непустой невидимый запрос нужен только чтобы перевести sidebarState
   // в штатное состояние `search`; видимое поле при этом остаётся пустым.
   const OPEN_QUERY = "\u200b";
@@ -65,16 +68,16 @@
     return ctx.main.nextElementSibling;
   }
 
-  function hasSearchSortRow(root) {
-    return [...root.querySelectorAll("div")].some((row) => {
+  function findSearchSortRow(root) {
+    return [...root.querySelectorAll("div")].find((row) => {
       const children = [...row.children];
       return children.length === 3 && children.every((child) => child.tagName === "BUTTON");
-    });
+    }) ?? null;
   }
 
   function isSearchSidebar(ctx, root) {
     if (!root) return false;
-    if (hasSearchSortRow(root)) return true;
+    if (findSearchSortRow(root)) return true;
 
     const input = headerSearchInput(ctx);
     return (
@@ -181,21 +184,30 @@
   }
 
   function markPanel(root, search) {
+    const sortRow = search ? findSearchSortRow(root) : null;
+    const title = sortRow?.previousElementSibling ?? null;
+    root.querySelectorAll(`[${SEARCH_SORT_ROW}]`).forEach((item) => {
+      if (item !== sortRow) item.removeAttribute(SEARCH_SORT_ROW);
+    });
+    root.querySelectorAll(`[${SEARCH_TITLE}]`).forEach((item) => {
+      if (item !== title) item.removeAttribute(SEARCH_TITLE);
+    });
+    root.querySelectorAll(`[${MEMBER_HEADING}], [${MEMBER_LIST}]`).forEach((item) => {
+      item.removeAttribute(MEMBER_HEADING);
+      item.removeAttribute(MEMBER_LIST);
+    });
+
     if (search) {
       root.setAttribute(SEARCH_SIDEBAR, "");
       root.removeAttribute(MEMBER_SIDEBAR);
-      root.querySelectorAll(`[${MEMBER_HEADING}]`).forEach((item) =>
-        item.removeAttribute(MEMBER_HEADING),
-      );
+      sortRow?.setAttribute(SEARCH_SORT_ROW, "");
+      title?.setAttribute(SEARCH_TITLE, "");
       return;
     }
 
     root.removeAttribute(SEARCH_SIDEBAR);
     if (root.style.width.trim() === "360px") {
       root.removeAttribute(MEMBER_SIDEBAR);
-      root.querySelectorAll(`[${MEMBER_HEADING}]`).forEach((item) =>
-        item.removeAttribute(MEMBER_HEADING),
-      );
       return;
     }
 
@@ -203,6 +215,7 @@
     const heading = root.firstElementChild?.firstElementChild;
     if (heading && getComputedStyle(heading).marginTop === "12px") {
       heading.setAttribute(MEMBER_HEADING, "");
+      heading.nextElementSibling?.setAttribute(MEMBER_LIST, "");
     }
   }
 

@@ -2124,8 +2124,11 @@ ${sidebarGroup("", [
         "position:fixed;left:-10000px;top:0;display:flex;width:800px;height:600px;" +
         "--gap-sm:8px;--gap-md:12px;--gap-lg:16px;" +
         "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
+        "--md-sys-color-on-surface:rgb(30 30 30);" +
         "--md-sys-color-on-surface-variant:rgb(120 120 120);" +
         "--md-sys-color-primary:rgb(120 160 220);" +
+        "--md-sys-color-on-primary:rgb(250 250 250);" +
+        "--md-sys-color-surface:rgb(250 250 250);" +
         "--md-sys-color-surface-container-high:rgb(230 230 230);" +
         "--md-sys-color-surface-container-lowest:rgb(250 250 250);" +
         "--borderRadius-full:999px;box-sizing:border-box;padding-left:12px;";
@@ -2247,14 +2250,21 @@ ${sidebarGroup("", [
         chatComposerProbe,
       );
       const memberSidebarProbe = document.createElement("div");
-      memberSidebarProbe.style.cssText = "box-sizing:border-box;width:160px;flex:0 0 160px;";
+      memberSidebarProbe.style.cssText =
+        "box-sizing:border-box;width:160px;flex:0 0 160px;overflow-y:auto;";
       const memberContentProbe = document.createElement("div");
       memberContentProbe.style.cssText =
         "box-sizing:border-box;width:100%;min-height:100%;display:flex;flex-direction:column;";
       const memberHeadingProbe = document.createElement("div");
-      memberHeadingProbe.style.cssText = "margin-top:12px;margin-left:14px;";
-      memberHeadingProbe.textContent = "Online — 1";
-      memberContentProbe.append(memberHeadingProbe);
+      memberHeadingProbe.style.cssText = "margin-top:12px;margin-left:14px;margin-bottom:-12px;";
+      memberHeadingProbe.textContent = "3 members online";
+      const memberListProbe = document.createElement("div");
+      memberListProbe.style.cssText = "box-sizing:border-box;width:100%;padding-top:28px;";
+      const memberCategoryProbe = document.createElement("div");
+      memberCategoryProbe.style.cssText = "height:18px;line-height:18px;";
+      memberCategoryProbe.textContent = "Online — 1";
+      memberListProbe.append(memberCategoryProbe);
+      memberContentProbe.append(memberHeadingProbe, memberListProbe);
       memberSidebarProbe.append(memberContentProbe);
 
       // Exercise the injected document-level click bridge against the same
@@ -2285,14 +2295,16 @@ ${sidebarGroup("", [
         sidebarTitle.textContent = "Search Results";
         const sortRow = document.createElement("div");
         sortRow.style.cssText = "display:flex;gap:4px;";
-        for (const label of ["Relevance", "Latest", "Oldest"]) {
+        for (const [index, label] of ["Актуальные", "Последние", "Старые"].entries()) {
           const button = document.createElement("button");
           button.type = "button";
           button.textContent = label;
+          if (index === 1) button.setAttribute("aria-pressed", "true");
           sortRow.append(button);
         }
         const searchResults = document.createElement("div");
         searchResults.dataset.e2eSearchResults = "";
+        searchResults.style.minHeight = "700px";
         searchResults.textContent = `Result for: ${query}`;
         searchResultsProbe = searchResults;
         wideSidebar.append(sidebarTitle, sortRow, searchResults);
@@ -2320,6 +2332,7 @@ ${sidebarGroup("", [
         const chatMainStyle = getComputedStyle(chatMainProbe);
         const memberSidebarStyle = getComputedStyle(memberSidebarProbe);
         const memberContentStyle = getComputedStyle(memberContentProbe);
+        const memberListStyle = getComputedStyle(memberListProbe);
         const chatComposerStyle = getComputedStyle(chatComposerProbe);
         const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
         const chatNewMessagesStyle = getComputedStyle(chatNewMessagesProbe.pill);
@@ -2335,6 +2348,8 @@ ${sidebarGroup("", [
         const memberBox = memberSidebarProbe.getBoundingClientRect();
         const memberContentBox = memberContentProbe.getBoundingClientRect();
         const memberHeadingBox = memberHeadingProbe.getBoundingClientRect();
+        const memberListBox = memberListProbe.getBoundingClientRect();
+        const memberCategoryBox = memberCategoryProbe.getBoundingClientRect();
         const composerBox = chatComposerProbe.getBoundingClientRect();
         const composerSurfaceBox = chatComposerSurfaceProbe.getBoundingClientRect();
         const jumpToBottomBox = chatJumpToBottomProbe.pill.getBoundingClientRect();
@@ -2450,8 +2465,12 @@ ${sidebarGroup("", [
           memberContentTopOffset: Math.round((memberContentBox.top - memberBox.top) * 100) / 100,
           memberHeadingTopOffset: Math.round((memberHeadingBox.top - memberBox.top) * 100) / 100,
           memberHeadingTopFromHeader: Math.round((memberHeadingBox.top - headerBox.top) * 100) / 100,
+          memberListMarginTop: memberListStyle.marginTop,
+          memberListGapAfterHeading: Math.round((memberListBox.top - memberHeadingBox.bottom) * 100) / 100,
+          memberCategoryTopAfterHeading: Math.round((memberCategoryBox.top - memberHeadingBox.top) * 100) / 100,
           memberPanelMarked: memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar"),
           memberHeadingMarked: memberHeadingProbe.hasAttribute("data-arachnid-member-heading"),
+          memberListMarked: memberListProbe.hasAttribute("data-arachnid-member-list"),
           headerAndMainAligned:
             Math.abs(headerBox.left - mainBox.left) < 0.5 &&
             Math.abs(headerBox.right - mainBox.right) < 0.5,
@@ -2567,7 +2586,26 @@ ${sidebarGroup("", [
       const searchCloseButton = memberSidebarProbe.querySelector("[data-arachnid-channel-search-close]");
       const searchCloseStyle = searchCloseButton ? getComputedStyle(searchCloseButton) : null;
       const searchCloseBox = searchCloseButton?.getBoundingClientRect();
+      const searchTitleProbe = memberSidebarProbe.querySelector("[data-arachnid-search-title]");
+      const searchTitleStyle = searchTitleProbe ? getComputedStyle(searchTitleProbe) : null;
+      const searchTitleBox = searchTitleProbe?.getBoundingClientRect();
+      const searchSortProbe = memberSidebarProbe.querySelector("[data-arachnid-search-sort]");
+      const searchSortStyle = searchSortProbe ? getComputedStyle(searchSortProbe) : null;
+      const searchSortBox = searchSortProbe?.getBoundingClientRect();
+      const searchSortTrackStyle = searchSortProbe ? getComputedStyle(searchSortProbe, "::before") : null;
+      const searchSortButtons = searchSortProbe ? [...searchSortProbe.children] : [];
+      const searchSortButtonBoxes = searchSortButtons.map((button) => button.getBoundingClientRect());
+      const searchSortActiveIndex = searchSortButtons.findIndex(
+        (button) => button.getAttribute("aria-pressed") === "true",
+      );
+      const searchSortActiveStyle = searchSortActiveIndex >= 0
+        ? getComputedStyle(searchSortButtons[searchSortActiveIndex])
+        : null;
+      const searchWideStyle = searchSortProbe?.parentElement
+        ? getComputedStyle(searchSortProbe.parentElement)
+        : null;
       const searchResultsBox = searchResultsProbe?.getBoundingClientRect();
+      const searchPanelCenter = (searchPanelBox.left + searchPanelBox.right) / 2;
       const searchGeometry = {
         state: channelSearchState.state,
         query: channelSearchState.query,
@@ -2593,6 +2631,31 @@ ${sidebarGroup("", [
         ],
         panelRadius: searchPanelStyle.borderTopLeftRadius,
         panelBackground: searchPanelStyle.backgroundColor,
+        scrollbarGutter: searchPanelStyle.scrollbarGutter,
+        scrollHeight: memberSidebarProbe.scrollHeight,
+        clientHeight: memberSidebarProbe.clientHeight,
+        widePaddingRight: searchWideStyle?.paddingRight ?? null,
+        fieldCenterOffset: searchFieldBox
+          ? Math.round(((searchFieldBox.left + searchFieldBox.right) / 2 - searchPanelCenter) * 100) / 100
+          : null,
+        titleCenterOffset: searchTitleBox
+          ? Math.round(((searchTitleBox.left + searchTitleBox.right) / 2 - searchPanelCenter) * 100) / 100
+          : null,
+        titleTextAlign: searchTitleStyle?.textAlign ?? null,
+        sortCenterOffset: searchSortBox
+          ? Math.round(((searchSortBox.left + searchSortBox.right) / 2 - searchPanelCenter) * 100) / 100
+          : null,
+        sortMarked: Boolean(searchSortProbe),
+        sortDisplay: searchSortStyle?.display ?? null,
+        sortHeight: searchSortBox ? Math.round(searchSortBox.height * 100) / 100 : null,
+        sortRadius: searchSortStyle?.borderTopLeftRadius ?? null,
+        sortBackground: searchSortStyle?.backgroundColor ?? null,
+        sortTrackBackground: searchSortTrackStyle?.backgroundColor ?? null,
+        sortActiveIndex: searchSortActiveIndex,
+        sortActiveColor: searchSortActiveStyle?.color ?? null,
+        sortButtonLabels: searchSortButtons.map((button) => button.textContent.trim()),
+        sortButtonHeights: searchSortButtonBoxes.map((box) => Math.round(box.height * 100) / 100),
+        sortButtonWidths: searchSortButtonBoxes.map((box) => Math.round(box.width * 100) / 100),
         fieldTopInset: searchFieldBox ? Math.round((searchFieldBox.top - searchPanelBox.top) * 100) / 100 : null,
         inputTopInset: searchInputBox ? Math.round((searchInputBox.top - searchPanelBox.top) * 100) / 100 : null,
         inputSize: searchInputBox
@@ -2630,7 +2693,7 @@ ${sidebarGroup("", [
         { ...searchGeometry, forwarded: sidebarQueryUpdated },
       );
       await check(
-        "поиск: панель, поле и результаты подняты к строке заголовка; крестик видим",
+        "поиск: сортировка и содержимое центрированы с учётом скроллбара; крестик видим",
         searchGeometry.panelWidth === 360 &&
           searchGeometry.panelHeightMatchesHeaderAndMain &&
           Math.abs(searchGeometry.panelTopDelta) < 0.5 &&
@@ -2639,9 +2702,26 @@ ${sidebarGroup("", [
           searchGeometry.panelBorderWidths.every((width) => width === "1px") &&
           searchGeometry.panelRadius === "18px" &&
           searchGeometry.panelBackground === "rgb(250, 250, 250)" &&
+          searchGeometry.scrollbarGutter === "stable both-edges" &&
+          searchGeometry.scrollHeight > searchGeometry.clientHeight &&
+          searchGeometry.widePaddingRight === "0px" &&
+          Math.abs(searchGeometry.fieldCenterOffset) < 0.5 &&
+          Math.abs(searchGeometry.titleCenterOffset) < 0.5 &&
+          searchGeometry.titleTextAlign === "center" &&
+          Math.abs(searchGeometry.sortCenterOffset) < 0.5 &&
+          searchGeometry.sortMarked &&
+          searchGeometry.sortDisplay === "grid" &&
+          searchGeometry.sortHeight === 56 &&
+          searchGeometry.sortRadius === "18px" &&
+          searchGeometry.sortTrackBackground === "rgb(120, 160, 220)" &&
+          searchGeometry.sortActiveIndex === 1 &&
+          searchGeometry.sortActiveColor === "rgb(250, 250, 250)" &&
+          searchGeometry.sortButtonLabels.join() === "Актуальные,Последние,Старые" &&
+          searchGeometry.sortButtonHeights.every((height) => height === 46) &&
+          Math.max(...searchGeometry.sortButtonWidths) - Math.min(...searchGeometry.sortButtonWidths) < 0.5 &&
           searchGeometry.fieldTopInset === 1 &&
           searchGeometry.inputTopInset === 13 &&
-          searchGeometry.inputSize?.[0] >= 280 &&
+          searchGeometry.inputSize?.[0] >= 240 &&
           searchGeometry.inputSize?.[1] === 40 &&
           searchGeometry.inputInSearchPanel &&
           searchGeometry.resultsInSearchPanel &&
@@ -2804,8 +2884,12 @@ ${sidebarGroup("", [
         metrics.memberContentTop === "-4px" &&
         metrics.memberContentTopOffset === -3 &&
         metrics.memberHeadingTopOffset === 9 &&
+        metrics.memberListMarginTop === "12px" &&
+        Math.abs(metrics.memberListGapAfterHeading) < 0.5 &&
+        metrics.memberCategoryTopAfterHeading >= 40 &&
         metrics.memberPanelMarked &&
         metrics.memberHeadingMarked &&
+        metrics.memberListMarked &&
         metrics.headerAndMainAligned &&
         metrics.headerTouchesMain &&
         metrics.memberStartsBesideHeader &&
@@ -2842,12 +2926,16 @@ ${sidebarGroup("", [
         metrics.memberContentTopOffset === -3 &&
         metrics.memberHeadingTopOffset === 9 &&
         metrics.memberHeadingTopFromHeader === 9 &&
+        metrics.memberListMarginTop === "12px" &&
+        Math.abs(metrics.memberListGapAfterHeading) < 0.5 &&
+        metrics.memberCategoryTopAfterHeading >= 40 &&
         metrics.memberPanelMarked &&
         metrics.memberHeadingMarked &&
+        metrics.memberListMarked &&
         metrics.memberStartsBesideHeader &&
         metrics.memberEndsBesideMain;
       await check(
-        "участники: список поднят к строке заголовка, содержимое панели перемещено вместе с рамкой",
+        "участники: счётчик у заголовка, список начинается ниже с проверенным отступом",
         memberSidebarContentMatches(chatFrameMetrics, "2") &&
           memberSidebarContentMatches(chatFrameNoBannerMetrics, "1"),
         { withViewAsBanner: chatFrameMetrics, withoutViewAsBanner: chatFrameNoBannerMetrics },
