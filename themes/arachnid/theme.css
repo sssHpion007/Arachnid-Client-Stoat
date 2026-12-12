@@ -564,6 +564,112 @@
   }
 }
 
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar] a[href*="/channel/"] {
+  border-radius: 14px !important;
+}
+
+/* Invert the selected channel's existing Material container pair: use its
+   current text color for the button and its current fill for the label/icon. */
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-active-channel] {
+  --color: var(--md-sys-color-primary-container) !important;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-on-primary-container) !important;
+  color: var(--md-sys-color-primary-container) !important;
+  fill: var(--md-sys-color-primary-container) !important;
+}
+
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-active-channel] .material-symbols-outlined {
+  color: var(--md-sys-color-primary-container) !important;
+  fill: var(--md-sys-color-primary-container) !important;
+}
+
+/* Give the channel list and server splash matching card containers. Keep the
+   sidebar's outer width unchanged so the chat and its toggle stay on the same grid. */
+@media (min-width: 601px) {
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] {
+    box-sizing: border-box;
+    width: calc(
+      var(--layout-width-channel-sidebar, 240px) -
+      var(--gap-md, 8px)
+    ) !important;
+    margin-block: var(--gap-md, 8px) !important;
+    margin-inline-start: var(--gap-md, 8px) !important;
+    margin-inline-end: 0 !important;
+    display: flex;
+    gap: var(--gap-md, 8px);
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    overflow: visible !important;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] > div:first-child:not([data-arachnid-server-banner]),
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] {
+    box-sizing: border-box;
+    margin: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: 18px !important;
+    background-color: var(--md-sys-color-surface-container-lowest) !important;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-channel-list] {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: 18px !important;
+    background: var(--md-sys-color-surface-container-lowest) !important;
+    overflow: hidden;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] > div > a {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner]:hover > div > a {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* The toggle remains part of HeaderIcon for Solid's click handler, but its
+     chevron is pinned to the sidebar's right edge and vertically centered. */
+  [data-arachnid-sidebar-toggle] > svg:first-child {
+    position: fixed !important;
+    z-index: 10020;
+    top: var(--arachnid-sidebar-toggle-y, 50%);
+    left: var(
+      --arachnid-sidebar-toggle-x,
+      calc(var(--layout-width-server-sidebar, 56px) + var(--layout-width-channel-sidebar, 240px))
+    );
+    box-sizing: border-box;
+    width: 36px !important;
+    height: 36px !important;
+    padding: 7px;
+    transform: translate(-50%, -50%);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
+    border-radius: 12px;
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-surface-variant);
+    fill: currentColor;
+    cursor: pointer;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.16));
+  }
+
+  [data-arachnid-sidebar-toggle] > svg:first-child:hover {
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
 /* Keep related cards airy, while options inside a popover stay compact. */
 .settings_overlay,
 #floating {

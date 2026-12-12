@@ -16,6 +16,11 @@
   const MEMBER_SIDEBAR = "data-arachnid-member-sidebar";
   const MEMBER_HEADING = "data-arachnid-member-heading";
   const MEMBER_LIST = "data-arachnid-member-list";
+  const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
+  const SERVER_BANNER = "data-arachnid-server-banner";
+  const CHANNEL_LIST = "data-arachnid-channel-list";
+  const ACTIVE_CHANNEL = "data-arachnid-active-channel";
+  const SIDEBAR_TOGGLE = "data-arachnid-sidebar-toggle";
   // Непустой невидимый запрос нужен только чтобы перевести sidebarState
   // в штатное состояние `search`; видимое поле при этом остаётся пустым.
   const OPEN_QUERY = "\u200b";
@@ -27,6 +32,11 @@
   let contentObserver = null;
   let sidebarObserver = null;
   let documentObserver = null;
+  let navigationObserver = null;
+  let navigationResizeObserver = null;
+  let navigationRoot = null;
+  let navigationPanel = null;
+  let navigationPanelOffset = null;
   let pendingFocus = false;
   let allowEmptySearch = false;
   let openRequested = false;
@@ -219,9 +229,123 @@
     }
   }
 
+  function normalizedRoute(pathname = window.location.pathname) {
+    let path = pathname.replace(/\/+$/, "") || "/";
+    if (path === "/app") return "/";
+    if (path.startsWith("/app/")) path = path.slice(4) || "/";
+    return path;
+  }
+
+  function findSidebarToggle(header) {
+    return [...(header?.children ?? [])].find((child) =>
+      child.firstElementChild?.localName === "svg" &&
+      child.firstElementChild.nextElementSibling?.classList.contains("material-symbols-outlined"),
+    ) ?? null;
+  }
+
+  function mark(element, attribute, active) {
+    if (!element) return;
+    if (active && !element.hasAttribute(attribute)) element.setAttribute(attribute, "");
+    else if (!active && element.hasAttribute(attribute)) element.removeAttribute(attribute);
+  }
+
+  function updateSidebarTogglePosition(mainBar, panel) {
+    if (!mainBar) return;
+    const mainRect = mainBar.getBoundingClientRect();
+    const style = getComputedStyle(mainBar);
+    const railWidth = mainBar.firstElementChild?.getBoundingClientRect().width || 56;
+    const panelWidth = Number.parseFloat(style.getPropertyValue("--layout-width-channel-sidebar")) || 240;
+    const panelRect = panel?.getBoundingClientRect();
+    if (panelRect) navigationPanelOffset = panelRect.right - mainRect.left;
+    const panelOffset = navigationPanelOffset ?? railWidth + panelWidth;
+    const x = panelRect ? panelRect.right : mainRect.left + panelOffset;
+    const y = panelRect
+      ? panelRect.top + panelRect.height / 2
+      : mainRect.top + mainRect.height / 2;
+
+    document.documentElement.style.setProperty("--arachnid-sidebar-toggle-x", `${x}px`);
+    document.documentElement.style.setProperty("--arachnid-sidebar-toggle-y", `${y}px`);
+  }
+
+  function syncNavigation() {
+    if (!enabled) return;
+    const mainBar = document.querySelector(".main_bar");
+    if (mainBar !== navigationRoot) {
+      navigationObserver?.disconnect();
+      navigationResizeObserver?.disconnect();
+      navigationObserver = null;
+      navigationResizeObserver = null;
+      navigationRoot = mainBar;
+      navigationPanel = null;
+      navigationPanelOffset = null;
+
+      if (mainBar) {
+        navigationObserver = new MutationObserver(syncNavigation);
+        navigationObserver.observe(mainBar, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class", "href", "style"],
+        });
+        if (typeof ResizeObserver !== "undefined") {
+          navigationResizeObserver = new ResizeObserver(syncNavigation);
+          navigationResizeObserver.observe(mainBar);
+        }
+      }
+    }
+
+    const panel = mainBar?.querySelector(".channel_bar.server") ?? null;
+    if (panel !== navigationPanel) {
+      if (navigationPanel) navigationResizeObserver?.unobserve(navigationPanel);
+      navigationPanel = panel;
+      if (panel) navigationResizeObserver?.observe(panel);
+    }
+
+    for (const item of document.querySelectorAll(`[${SERVER_SIDEBAR}]`)) {
+      mark(item, SERVER_SIDEBAR, item === panel);
+    }
+    if (panel) {
+      panel.setAttribute(SERVER_SIDEBAR, "");
+      const banner = panel.firstElementChild;
+      const background = `${banner?.style.background ?? ""} ${banner?.style.backgroundImage ?? ""}`;
+      for (const item of panel.querySelectorAll(`[${SERVER_BANNER}]`)) {
+        mark(item, SERVER_BANNER, item === banner && /url\(/i.test(background));
+      }
+      mark(banner, SERVER_BANNER, /url\(/i.test(background));
+
+      const channelList = panel.lastElementChild;
+      for (const item of panel.querySelectorAll(`[${CHANNEL_LIST}]`)) {
+        mark(item, CHANNEL_LIST, item === channelList);
+      }
+      mark(channelList, CHANNEL_LIST, Boolean(channelList));
+
+      const currentPath = normalizedRoute();
+      for (const link of panel.querySelectorAll('a[href*="/channel/"]')) {
+        let linkPath = "";
+        try {
+          linkPath = normalizedRoute(new URL(link.href, window.location.href).pathname);
+        } catch {
+          // Ignore malformed or non-navigation links.
+        }
+        mark(link, ACTIVE_CHANNEL, linkPath === currentPath);
+      }
+    }
+
+    const serverRoute = /^\/server\/[^/]+(?:\/|$)/.test(normalizedRoute());
+    const toggle = serverRoute && context?.header?.isConnected
+      ? findSidebarToggle(context.header)
+      : null;
+    for (const item of document.querySelectorAll(`[${SIDEBAR_TOGGLE}]`)) {
+      mark(item, SIDEBAR_TOGGLE, item === toggle);
+    }
+    mark(toggle, SIDEBAR_TOGGLE, Boolean(toggle));
+    updateSidebarTogglePosition(mainBar, panel);
+  }
+
   function sync(ctx) {
     if (!enabled || context?.content !== ctx.content) return;
     ctx.headerInput = headerSearchInput(ctx);
+    syncNavigation();
     const root = findSidebar(ctx);
     if (root !== sidebar) {
       stopWatchingSidebar();
@@ -347,7 +471,10 @@
     if (enabled) return;
     enabled = true;
     document.addEventListener("click", onClick, true);
+    window.addEventListener("resize", syncNavigation);
+    window.addEventListener("popstate", syncNavigation);
     documentObserver = new MutationObserver((records) => {
+      syncNavigation();
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (node.nodeType !== Node.ELEMENT_NODE) continue;
@@ -370,14 +497,35 @@
     });
     documentObserver.observe(document.documentElement, { childList: true, subtree: true });
     inspectSearchInputs(document.documentElement);
+    syncNavigation();
   }
 
   function deactivate() {
     if (!enabled) return;
     enabled = false;
     document.removeEventListener("click", onClick, true);
+    window.removeEventListener("resize", syncNavigation);
+    window.removeEventListener("popstate", syncNavigation);
     documentObserver?.disconnect();
     documentObserver = null;
+    navigationObserver?.disconnect();
+    navigationObserver = null;
+    navigationResizeObserver?.disconnect();
+    navigationResizeObserver = null;
+    navigationRoot = null;
+    navigationPanel = null;
+    navigationPanelOffset = null;
+    for (const [selector, attribute] of [
+      [SERVER_SIDEBAR, SERVER_SIDEBAR],
+      [SERVER_BANNER, SERVER_BANNER],
+      [CHANNEL_LIST, CHANNEL_LIST],
+      [ACTIVE_CHANNEL, ACTIVE_CHANNEL],
+      [SIDEBAR_TOGGLE, SIDEBAR_TOGGLE],
+    ]) {
+      document.querySelectorAll(`[${selector}]`).forEach((element) => element.removeAttribute(attribute));
+    }
+    document.documentElement.style.removeProperty("--arachnid-sidebar-toggle-x");
+    document.documentElement.style.removeProperty("--arachnid-sidebar-toggle-y");
     contentObserver?.disconnect();
     contentObserver = null;
     stopWatchingSidebar();
