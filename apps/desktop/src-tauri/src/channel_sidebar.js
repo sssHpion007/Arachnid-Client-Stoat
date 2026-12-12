@@ -19,6 +19,7 @@
   const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
   const SERVER_BANNER = "data-arachnid-server-banner";
   const CHANNEL_LIST = "data-arachnid-channel-list";
+  const CHANNEL_GROUP = "data-arachnid-channel-group";
   const ACTIVE_CHANNEL = "data-arachnid-active-channel";
   const SIDEBAR_TOGGLE = "data-arachnid-sidebar-toggle";
   // Непустой невидимый запрос нужен только чтобы перевести sidebarState
@@ -36,7 +37,6 @@
   let navigationResizeObserver = null;
   let navigationRoot = null;
   let navigationPanel = null;
-  let navigationPanelOffset = null;
   let pendingFocus = false;
   let allowEmptySearch = false;
   let openRequested = false;
@@ -249,17 +249,39 @@
     else if (!active && element.hasAttribute(attribute)) element.removeAttribute(attribute);
   }
 
+  function findChannelGroups(channelList) {
+    // The default CategorySection is a direct child of the scroller; the
+    // reorder zone contains the remaining sections. Each section owns a
+    // channel-level drop zone, unlike the channel rows themselves.
+    const scroller = channelList?.lastElementChild;
+    if (!scroller) return new Set();
+
+    const groups = new Set();
+    const hasChannelZone = (element) =>
+      [...element.children].some((child) => child.hasAttribute("data-drop-zone"));
+
+    for (const child of scroller.children) {
+      if (child.hasAttribute("data-drop-zone")) {
+        for (const group of child.children) {
+          if (hasChannelZone(group)) groups.add(group);
+        }
+      } else if (hasChannelZone(child)) {
+        groups.add(child);
+      }
+    }
+
+    return groups;
+  }
+
   function updateSidebarTogglePosition(mainBar, panel) {
     if (!mainBar) return;
+
     const mainRect = mainBar.getBoundingClientRect();
-    const style = getComputedStyle(mainBar);
-    const railWidth = mainBar.firstElementChild?.getBoundingClientRect().width || 56;
-    const panelWidth = Number.parseFloat(style.getPropertyValue("--layout-width-channel-sidebar")) || 240;
+    const railRect = mainBar.firstElementChild?.getBoundingClientRect();
     const panelRect = panel?.getBoundingClientRect();
-    if (panelRect) navigationPanelOffset = panelRect.right - mainRect.left;
-    const panelOffset = navigationPanelOffset ?? railWidth + panelWidth;
-    const x = panelRect ? panelRect.right : mainRect.left + panelOffset;
-    const y = panelRect
+    const panelVisible = panelRect && panelRect.width > 0 && panelRect.height > 0;
+    const x = panelVisible ? panelRect.right : (railRect?.right ?? mainRect.left + 56);
+    const y = panelVisible
       ? panelRect.top + panelRect.height / 2
       : mainRect.top + mainRect.height / 2;
 
@@ -277,7 +299,6 @@
       navigationResizeObserver = null;
       navigationRoot = mainBar;
       navigationPanel = null;
-      navigationPanelOffset = null;
 
       if (mainBar) {
         navigationObserver = new MutationObserver(syncNavigation);
@@ -318,6 +339,12 @@
         mark(item, CHANNEL_LIST, item === channelList);
       }
       mark(channelList, CHANNEL_LIST, Boolean(channelList));
+
+      const channelGroups = findChannelGroups(channelList);
+      for (const item of panel.querySelectorAll(`[${CHANNEL_GROUP}]`)) {
+        mark(item, CHANNEL_GROUP, channelGroups.has(item));
+      }
+      for (const group of channelGroups) mark(group, CHANNEL_GROUP, true);
 
       const currentPath = normalizedRoute();
       for (const link of panel.querySelectorAll('a[href*="/channel/"]')) {
@@ -514,11 +541,11 @@
     navigationResizeObserver = null;
     navigationRoot = null;
     navigationPanel = null;
-    navigationPanelOffset = null;
     for (const [selector, attribute] of [
       [SERVER_SIDEBAR, SERVER_SIDEBAR],
       [SERVER_BANNER, SERVER_BANNER],
       [CHANNEL_LIST, CHANNEL_LIST],
+      [CHANNEL_GROUP, CHANNEL_GROUP],
       [ACTIVE_CHANNEL, ACTIVE_CHANNEL],
       [SIDEBAR_TOGGLE, SIDEBAR_TOGGLE],
     ]) {

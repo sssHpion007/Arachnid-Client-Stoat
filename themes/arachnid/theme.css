@@ -1,7 +1,10 @@
 /* Arachnid's rounded-square controls: order and state colors belong to this theme. */
 
+/* Let the parent gutter show around the new cards instead of retaining the
+   full-width surface from Content's former sidebar layout. */
 .app_body:has(> div > div + div > main) {
   padding-left: 0 !important;
+  background: transparent !important;
 }
 
 /* Flatten Content into a two-column grid: the header and chat share the first
@@ -601,6 +604,8 @@
     gap: var(--gap-md, 8px);
     border: 0 !important;
     border-radius: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
     background: transparent !important;
     overflow: visible !important;
   }
@@ -627,6 +632,44 @@
     overflow: hidden;
   }
 
+  /* CategorySection supplies its own surface; let the list card remain the only layer. */
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+    [data-arachnid-channel-group] {
+    background: transparent !important;
+  }
+
+  /* Replace Header's short content-row gradient with a full-height hover scrim. */
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner]::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.68), transparent 72%);
+    opacity: 0;
+    transition: opacity 150ms ease;
+    pointer-events: none;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner]:hover::before {
+    opacity: 1;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] > div {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
+  }
+
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner] > div > a {
     opacity: 0;
@@ -646,15 +689,17 @@
     position: fixed !important;
     z-index: 10020;
     top: var(--arachnid-sidebar-toggle-y, 50%);
-    left: var(
-      --arachnid-sidebar-toggle-x,
-      calc(var(--layout-width-server-sidebar, 56px) + var(--layout-width-channel-sidebar, 240px))
+    left: calc(
+      var(
+        --arachnid-sidebar-toggle-x,
+        calc(var(--layout-width-server-sidebar, 56px) + var(--layout-width-channel-sidebar, 240px))
+      ) + 1px
     );
     box-sizing: border-box;
-    width: 36px !important;
+    width: 24px !important;
     height: 36px !important;
-    padding: 7px;
-    transform: translate(-50%, -50%);
+    padding: 7px 1px;
+    transform: translateY(-50%);
     border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
     border-radius: 12px;
     background: var(--md-sys-color-surface-container-lowest);
