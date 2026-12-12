@@ -1,8 +1,8 @@
 name: windows
 
-# Быстрая сборка только под Windows: тот же одиночный файл
-# ArachnidClient.exe, что в релизе (portable: данные рядом с ним). Без
-# тегов, без релизов, без macOS/Linux — чтобы проверка изменений занимала
+# Быстрая сборка только под Windows: portable ArachnidClient.exe вместе с
+# темой arachnid, установленной рядом с EXE в themes/arachnid.
+# Без тегов, без релизов, без macOS/Linux — чтобы проверка изменений занимала
 # минуты, а не полчаса.
 #
 # Тестовая сборка делается прямо из рабочей ветки (arena/…), без слияния в
@@ -46,24 +46,32 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: ../../../.github/scripts/annotate.sh npx --yes "@tauri-apps/cli@2" build --no-bundle --features portable
 
-      - name: ArachnidClient.exe
+      - name: Portable-клиент и тема arachnid
         shell: bash
         run: |
-          mkdir -p dist
+          mkdir -p dist/themes
           cp target/release/arachnid-client.exe "dist/ArachnidClient.exe"
+          cp -R themes/arachnid dist/themes/arachnid
+          cat > dist/README.txt <<'EOF'
+          Arachnid Client for Windows — portable test build.
+
+          Keep themes/arachnid next to ArachnidClient.exe. This is the exact
+          arachnid theme bundled with this build and exercised by its WebView2 E2E test.
+          EOF
           ls -la dist
+          ls -la dist/themes/arachnid
 
       - uses: actions/upload-artifact@v4
         with:
-          name: arachnid-client-windows-x86_64
-          path: dist/ArachnidClient.exe
+          name: arachnid-client-windows-x86_64-arachnid
+          path: dist/
           if-no-files-found: error
           retention-days: 30
 
   # Собранный exe в настоящем WebView2: тестовая страница вместо stoat.chat
-  # (apps/desktop/src-tauri/e2e) проверяет встроенный Twemoji (в том числе
-  # под service worker, как у for-web), значение набора эмодзи по умолчанию в
-  # хранилище for-web, шторку выбора набора и скачивание/удаление набора.
+  # (apps/desktop/src-tauri/e2e) проверяет встроенный Twemoji, наборы эмодзи,
+  # штатное account-sync избранного GIF и добавление по ссылке,
+  # а также остальные встроенные плагины и интерфейс клиента.
   e2e:
     name: проверка в WebView2
     needs: build
@@ -74,7 +82,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: arachnid-client-windows-x86_64
+          name: arachnid-client-windows-x86_64-arachnid
           path: artifact
 
       - name: localforage для тестовой страницы

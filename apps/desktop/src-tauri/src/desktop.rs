@@ -47,6 +47,9 @@ const WEBVIEW_DIR: &str = "webview";
 /// Мост `window.native` / `window.desktopConfig` для веб-клиента.
 const BRIDGE_SCRIPT: &str = include_str!("bridge.js");
 
+/// Кнопка поиска открывает штатную панель, а поле запроса находится внутри неё.
+const CHANNEL_SIDEBAR_SCRIPT: &str = include_str!("channel_sidebar.js");
+
 /// Переводы подписей клиента и плагинов (`window.__arachnidI18n`);
 /// выполняется до моста.
 const I18N_SCRIPT: &str = include_str!("i18n.js");
@@ -512,6 +515,7 @@ pub fn create_main_window(
         .initialization_script(i18n_script())
         .initialization_script(bridge_script(&config, instance))
         .initialization_script(SETTINGS_SCRIPT)
+        .initialization_script(CHANNEL_SIDEBAR_SCRIPT)
         .initialization_script(DEFAULTS_SCRIPT)
         .initialization_script(EMOJI_PACKS_SCRIPT)
         // как `will-navigate` в Stoat for Desktop: окно не уходит с клиента

@@ -24,15 +24,14 @@
 //    удаляется кнопками шторки; эмодзи в реакциях крупнее и по центру
 //    плашки, плашка той же высоты; значки ролей видны целиком, во всю
 //    высоту и с шириной по пропорциям картинки; заголовок группы участников
-//    помещается в строку списка, с зазором до карточки участника;
-// 4. избранные GIF: клиент находит GIF по ссылке на файл и на страницу с
-//    og:image (и файл, который сайт отдаёт браузеру страницей, как Tenor),
-//    страницу без GIF не принимает; окно GIF получает плитку
-//    «Избранное», кнопка «+» добавляет GIF по ссылке с описанием и превью
-//    WebP, поиск идёт по словам описания, перетаскивание меняет порядок,
-//    щелчок отправляет ссылку через API Stoat в открытый канал, в
-//    результатах Gifbox избранного нет, а их видео не играют сами; меню
-//    избранного убирает GIF вместе с превью; раздел «Плагины» без «null»,
+//    помещается в строку списка, с зазором до карточки участника; поиск
+//    открывает боковую панель по клику, передаёт ей запрос и проверяет
+//    геометрию отдельных панелей участников и поиска в WebView2;
+// 4. избранные GIF: чтение и запись официального account-sync `favourites`,
+//    проверка конфликта и сохранности эмодзи; штатная категория Stoat открывает
+//    расширенный поиск, добавление по ссылке, reorder, описание, отправку и
+//    удаление через API; в результатах Gifbox избранного нет, а их видео не
+//    играют сами; раздел «Плагины» без «null»,
 //    у «Quality of Life» — шестерёнка и окно настроек, настройки действуют
 //    сразу (улучшенный медиаплеер и панель воспроизведения, избранное в
 //    окне GIF, окно сразу на избранном, исправления интерфейса, в том числе
@@ -54,6 +53,81 @@
   const emoji = (pack, code) => `https://static.stoat.chat/emoji/${pack}/${code}.svg?v=1`;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  /**
+   * Профиль во время реального воспроизведения в WebView2: частота кадров и
+   * childList-замены текстовых узлов аудиокарточки и верхней медиаплашки.
+   * MutationObserver плеера тоже слушает весь body и раньше обрабатывал эти
+   * замены как структурные удаления.
+   */
+  async function mediaFrameProfile(media, durationMs = 1200) {
+    const card = media.closest(".ap-audio-card");
+    const audioTimes = card ? [...card.querySelectorAll(".ap-audio .ap-time")] : [];
+    const bannerTime = document.querySelector(".ap-now .ap-now-text .ap-time");
+    const targets = new Map([
+      ...(audioTimes[0] ? [[audioTimes[0], "audioCurrent"]] : []),
+      ...(audioTimes[1] ? [[audioTimes[1], "audioTotal"]] : []),
+      ...(bannerTime ? [[bannerTime, "bannerClock"]] : []),
+    ]);
+    const textRecords = { audioCurrent: 0, audioTotal: 0, bannerClock: 0 };
+    let observerCallbacks = 0;
+    const observer = new MutationObserver((records) => {
+      observerCallbacks++;
+      for (const record of records) {
+        const target = targets.get(record.target);
+        if (record.type === "childList" && target) textRecords[target]++;
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    let placeBarMainLookups = 0;
+    const originalQuerySelector = Document.prototype.querySelector;
+    Document.prototype.querySelector = function (selector, ...args) {
+      if (this === document && selector === ".app_body main") placeBarMainLookups++;
+      return originalQuerySelector.call(this, selector, ...args);
+    };
+
+    const gaps = [];
+    const started = performance.now();
+    let previous = null;
+    let handle = 0;
+    try {
+      await new Promise((resolve) => {
+        function sample(timestamp) {
+          if (previous !== null) gaps.push(timestamp - previous);
+          previous = timestamp;
+          if (timestamp - started >= durationMs) resolve();
+          else handle = requestAnimationFrame(sample);
+        }
+        handle = requestAnimationFrame(sample);
+      });
+    } finally {
+      cancelAnimationFrame(handle);
+      await sleep(0);
+      observer.disconnect();
+      Document.prototype.querySelector = originalQuerySelector;
+    }
+
+    const elapsedMs = performance.now() - started;
+    const sortedGaps = [...gaps].sort((a, b) => a - b);
+    const p95FrameGapMs = sortedGaps.length ? sortedGaps[Math.ceil(sortedGaps.length * 0.95) - 1] : null;
+    const animationFrames = gaps.length + 1;
+    const totalTextRecords = Object.values(textRecords).reduce((total, count) => total + count, 0);
+    return {
+      elapsedMs: Math.round(elapsedMs),
+      animationFrames,
+      observedFps: Math.round((animationFrames * 1000) / elapsedMs),
+      p95FrameGapMs: p95FrameGapMs === null ? null : Math.round(p95FrameGapMs * 10) / 10,
+      observerCallbacks,
+      textRecords,
+      textRecordsPerSecond: Object.fromEntries(
+        Object.entries(textRecords).map(([name, count]) => [name, Math.round((count * 1000) / elapsedMs)]),
+      ),
+      textRecordsPerFrame: Math.round((totalTextRecords / animationFrames) * 1000) / 1000,
+      placeBarMainLookups,
+      placeBarMainLookupsPerSecond: Math.round((placeBarMainLookups * 1000) / elapsedMs),
+    };
+  }
 
   const results = JSON.parse(localStorage.getItem(RESULTS) || "[]");
   const step = Number(localStorage.getItem(STEP) || "0");
@@ -132,6 +206,211 @@
       const value = await condition();
       if (value || Date.now() > end) return value;
       await sleep(interval);
+    }
+  }
+  async function measureInlineHeadingActions(sourceElement, headingSelector, actionsSelector) {
+    const probe = document.createElement("div");
+    probe.style.cssText =
+      "box-sizing:border-box;position:fixed;left:-10000px;top:0;width:700px;visibility:hidden;pointer-events:none;";
+    const clone = sourceElement.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    probe.append(clone);
+    document.body.append(probe);
+    await frame();
+    const heading = clone.matches(headingSelector) ? clone : clone.querySelector(headingSelector);
+    const actions = clone.matches(actionsSelector) ? clone : clone.querySelector(actionsSelector);
+    const headingBox = heading?.getBoundingClientRect();
+    const actionsBox = actions?.getBoundingClientRect();
+    const headerBox = clone.getBoundingClientRect();
+    const buttons = [...(actions?.querySelectorAll(".arachnid-button") ?? [])];
+    const buttonRows = new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
+    const metrics = {
+      display: getComputedStyle(clone).display,
+      actionsInHeading: actions?.parentElement === clone,
+      headingAndActionsCentered: Boolean(
+        headingBox && actionsBox &&
+          Math.abs(headingBox.top + headingBox.height / 2 - (actionsBox.top + actionsBox.height / 2)) <= 1,
+      ),
+      actionsAfterHeading: Boolean(headingBox && actionsBox && actionsBox.left >= headingBox.right),
+      actionsRightAligned: Boolean(actionsBox && Math.abs(headerBox.right - actionsBox.right) <= 1),
+      buttonCount: buttons.length,
+      buttonRows: buttonRows.size,
+    };
+    probe.remove();
+    return metrics;
+  }
+  async function translatorControlsProbe() {
+    const response = await fetch("/e2e/translator.js", { cache: "no-store" });
+    if (!response.ok) throw new Error(`Не удалось загрузить E2E-копию переводчика: ${response.status}`);
+    const source = await response.text();
+    const isolated = document.createElement("iframe");
+    isolated.title = "Translator UI probe";
+    isolated.style.cssText = "position:fixed;left:-10000px;top:0;width:700px;height:500px;visibility:hidden;pointer-events:none";
+    document.body.append(isolated);
+
+    try {
+      const view = isolated.contentWindow;
+      const page = isolated.contentDocument;
+      const floating = page.createElement("div");
+      floating.id = "floating";
+      page.body.append(floating);
+      const names = { translate: "Translate", original: "Show Original", mark: "(translated)", source: "Source language" };
+      let translationRequests = 0;
+      view.__translatorProbe = {
+        language: "ru",
+        settings: { service: "google", language: "ru" },
+        t: (key) => names[key] ?? key,
+        fetch: async () => {
+          translationRequests += 1;
+          return { status: 200, body: JSON.stringify([["Привет, мир."], ["en"]]), headers: {} };
+        },
+        onLanguageChange: () => {},
+      };
+      view.eval(`(function (plugin) {\n${source}\n})(window.__translatorProbe);`);
+
+      const paths = { reply: "M10 9V5l-7 7", unread: "M22 6.98V16", copy: "M16 1H4c-1.1" };
+      const icon = (name, legacy) => {
+        if (!legacy) {
+          const symbol = page.createElement("span");
+          symbol.className = "material-symbols-outlined";
+          symbol.setAttribute("aria-hidden", "true");
+          symbol.style.display = "block";
+          symbol.textContent = ({ unread: "mark_chat_unread", copy: "content_copy" })[name] ?? name;
+          return symbol;
+        }
+        const svg = page.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        if (name === "mood") {
+          const circle = page.createElementNS("http://www.w3.org/2000/svg", "circle");
+          circle.setAttribute("cx", "15.5");
+          svg.append(circle);
+        } else {
+          const path = page.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", paths[name] ?? "M0 0");
+          svg.append(path);
+        }
+        return svg;
+      };
+      const message = (id, legacy) => {
+        const root = page.createElement("div");
+        root.id = id;
+        const toolbar = page.createElement("div");
+        toolbar.className = "Toolbar";
+        for (const name of ["reply", "mood", "more_vert"]) {
+          const control = page.createElement("div");
+          control.className = `e2e-toolbar-${name}`;
+          control.append(page.createElement("md-ripple"), icon(name, legacy));
+          toolbar.append(control);
+        }
+        const box = page.createElement("div");
+        box.style.wordBreak = "break-word";
+        const paragraph = page.createElement("p");
+        paragraph.textContent = "Hello from Stoat.";
+        box.append(paragraph);
+        root.append(toolbar, box);
+        page.body.append(root);
+        return { root, toolbar, paragraph, legacy };
+      };
+      const openMenu = (item) => {
+        const menu = page.createElement("div");
+        const menuItem = (name, label) => {
+          const link = page.createElement("a");
+          link.append(icon(name, item.legacy));
+          const text = page.createElement("span");
+          text.textContent = label;
+          link.append(text);
+          return link;
+        };
+        const reply = menuItem("reply", "Reply");
+        const unread = menuItem("unread", "Mark as unread");
+        const copy = menuItem("copy", "Copy text");
+        menu.append(reply, unread, copy, page.createElement("div"));
+        const wrapper = page.createElement("div");
+        wrapper.append(menu);
+        item.paragraph.addEventListener(
+          "contextmenu",
+          (event) => {
+            event.preventDefault();
+            floating.append(wrapper);
+          },
+          { once: true },
+        );
+        item.paragraph.dispatchEvent(
+          new view.MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
+        );
+        return { menu, copy, wrapper };
+      };
+      const checkLayout = async (item) => {
+        item.paragraph.dispatchEvent(new view.Event("pointerover", { bubbles: true }));
+        const button = await waitFor(
+          () => item.toolbar.querySelector(":scope > .arachnid-translator-tool"),
+          1500,
+          25,
+        );
+        const reaction = [...item.toolbar.children].find((child) =>
+          item.legacy
+            ? child.querySelector("svg circle[cx='15.5']")
+            : child.querySelector('[class*="material-symbols-"]')?.textContent.trim() === "mood",
+        );
+        const toolbarPlaced = Boolean(button && reaction && button.previousElementSibling === reaction);
+        const toolbarIcon = button?.querySelector('[class*="material-symbols-"], svg path');
+        const toolbarIconName = toolbarIcon?.textContent.trim() || toolbarIcon?.getAttribute("d") || null;
+        let translationWorked = false;
+        if (!item.legacy && button) {
+          button.click();
+          const translated = await waitFor(
+            () => item.paragraph.firstChild?.data === "Привет, мир." && item.paragraph.querySelector(".arachnid-translator-mark"),
+            1500,
+            25,
+          );
+          const translatedLabel = button.getAttribute("aria-label");
+          button.click();
+          const restored = await waitFor(
+            () => item.paragraph.firstChild?.data === "Hello from Stoat." && !item.paragraph.querySelector(".arachnid-translator-mark"),
+            1500,
+            25,
+          );
+          translationWorked = Boolean(translated && restored && translatedLabel === "Show Original" && translationRequests === 1);
+        }
+        const context = openMenu(item);
+        const action = await waitFor(() => context.menu.querySelector(".arachnid-translator-item"), 1500, 25);
+        const actionIcon = action?.querySelector('[class*="material-symbols-"], svg path');
+        const actionIconName = actionIcon?.textContent.trim() || actionIcon?.getAttribute("d") || null;
+        const contextMenuPlaced = Boolean(
+          action &&
+            action.previousElementSibling === context.copy &&
+            [...action.querySelectorAll("span")].some(
+              (span) => span.getAttribute("aria-hidden") !== "true" && span.textContent === "Translate",
+            ),
+        );
+        let contextActionWorked = false;
+        if (action) {
+          action.click();
+          const translatedFromMenu = await waitFor(
+            () => item.paragraph.firstChild?.data === "Привет, мир." && item.paragraph.querySelector(".arachnid-translator-mark"),
+            1500,
+            25,
+          );
+          if (translatedFromMenu) {
+            action.click();
+            const restoredFromMenu = await waitFor(
+              () => item.paragraph.firstChild?.data === "Hello from Stoat." && !item.paragraph.querySelector(".arachnid-translator-mark"),
+              1500,
+              25,
+            );
+            contextActionWorked = Boolean(restoredFromMenu);
+          }
+        }
+        context.wrapper.remove();
+        return { button: Boolean(button), toolbarPlaced, toolbarIconName, translationWorked, contextMenuPlaced, contextActionWorked, actionIconName };
+      };
+
+      const current = await checkLayout(message("01J2E2E0000000000000000001", false));
+      const legacy = await checkLayout(message("01J2E2E0000000000000000002", true));
+      return { current, legacy };
+    } finally {
+      isolated.remove();
     }
   }
   const settings = () => localforage.getItem("settings");
@@ -403,7 +682,7 @@
     const grid = document.createElement("div");
     grid.setAttribute("role", "list");
     grid.style.cssText = "display:grid;grid-template-columns:repeat(2,1fr)";
-    for (const title of ["Trending GIFs", "cat"]) {
+    for (const title of ["Trending GIFs", "Favourites", "cat"]) {
       const tile = document.createElement("div");
       tile.setAttribute("role", "listitem");
       tile.textContent = title;
@@ -1206,22 +1485,67 @@
       const origin = location.origin;
       const gif = `${origin}/e2e/cat.gif`;
       const page = `${origin}/e2e/page`;
-      const favorites = async () => (await invoke("favorite_gifs_list")).favorites;
+      const accountUrl = "https://account.example/favorite-cat";
+      const account = { session: { token: "e2e-session", userId: "01J2E2E0000000000000000001" } };
+      const syncState = async () => (await (await fetch("/e2e/favourites")).json());
+      const favorites = async () => (await syncState()).data.gifs;
       const failed = (error) => ({ failed: error });
 
-      // по умолчанию превью загружаются из интернета; здесь проверяются
-      // превью на компьютере
-      const previewsDefault = (await pluginInfo("builtin:qol"))?.values.gif_previews;
-      await check("превью избранных GIF по умолчанию — из интернета", previewsDefault === "remote", previewsDefault);
-      await invoke("extensions_set_plugin_value", { file: "builtin:qol", name: "gif_previews", value: "local" });
-      await sleep(500); // значение доходит до страницы вызовом из клиента
-
-      const listing = await invoke("favorite_gifs_list");
+      const unauthenticated = await syncState();
       await check(
-        "избранные GIF: сначала пусто, превью — из файлов клиента",
-        listing.favorites.length === 0 && listing.base.endsWith("/favorite-gifs/"),
-        listing,
+        "без входа избранное аккаунта не читается",
+        unauthenticated.data.gifs.length === 1 &&
+          unauthenticated.reads === 0 &&
+          unauthenticated.data.gifs[0].url === accountUrl,
+        { official: unauthenticated.data.gifs, reads: unauthenticated.reads },
       );
+      await check(
+        "исходное избранное эмодзи сохранено в account-sync",
+        unauthenticated.data.emojis.favourites.length === 1 &&
+          unauthenticated.data.emojis.favourites[0].id === "thumbsup",
+        unauthenticated.data.emojis,
+      );
+
+      const picker = gifPicker();
+      document.getElementById("floating").append(picker.base);
+      const nativeCategory = await waitFor(
+        () =>
+          [...picker.grid.querySelectorAll(':scope > [role="listitem"]')].find((tile) =>
+            ["favourites", "favorites", "избранное"].includes(tile.textContent.trim().toLocaleLowerCase()),
+          ),
+        5000,
+        50,
+      );
+      // The picker MutationObserver installs its capture handler in the next
+      // animation frame; wait for enhancement before the first category click.
+      const pickerEnhanced = await waitFor(() => picker.input.dataset.arachnidGifs !== undefined, 3000, 25);
+      if (!pickerEnhanced) throw new Error("GIF picker was not enhanced before category click");
+      await check(
+        "плагин использует штатную категорию Stoat «Favourites», не добавляя вторую плитку",
+        nativeCategory && !picker.grid.querySelector(".arachnid-gifs-category"),
+        { label: nativeCategory?.textContent, injected: picker.grid.querySelectorAll(".arachnid-gifs-category").length },
+      );
+      nativeCategory?.click();
+      const view = picker.container.querySelector(":scope > .arachnid-gifs-view");
+      const signedOutPickerState = await syncState();
+      await check(
+        "штатная категория открывает улучшенное избранное без входа в аккаунт",
+        view &&
+          !view.hidden &&
+          getComputedStyle(picker.stack).display === "none" &&
+          signedOutPickerState.reads === 0 &&
+          view.querySelectorAll(".arachnid-gifs-tile").length === 0 &&
+          !view.querySelector(".arachnid-gifs-empty").hidden,
+        {
+          view: Boolean(view),
+          hidden: view?.hidden,
+          syncReads: signedOutPickerState.reads,
+          tiles: view?.querySelectorAll(".arachnid-gifs-tile").length ?? -1,
+        },
+      );
+
+      // Разбор ссылки выполняется клиентом как для старых вариантов: прямой
+      // файл, Open Graph, страница без медиа и сервер, отдающий HTML браузеру.
       const direct = await invoke("favorite_gifs_resolve", { url: gif }).catch(failed);
       await check("ссылка на GIF: файл — она сама", direct.media === gif && direct.kind === "image", direct);
       const found = await invoke("favorite_gifs_resolve", { url: page }).catch(failed);
@@ -1231,7 +1555,6 @@
         (error) => error,
       );
       await check("страница без GIF не принимается", typeof plain?.message === "string" && !plain.value, plain);
-      // как media1.tenor.com/m/…: тому, кто предпочитает HTML, — страница
       const negotiated = `${origin}/e2e/negotiated.gif`;
       const asMedia = await invoke("favorite_gifs_resolve", { url: negotiated }).catch(failed);
       const bytes = await invoke("favorite_gifs_download", { url: negotiated }).then(
@@ -1239,29 +1562,57 @@
         (error) => ({ failed: error }),
       );
       await check(
-        "ссылка на GIF, которую сайт отдаёт браузеру страницей, — запрошена как файл",
+        "ссылка на GIF, которую сайт отдаёт браузеру страницей, запрашивается как файл",
         asMedia.media === negotiated && asMedia.kind === "image" && bytes === "GIF8",
         { asMedia, bytes },
       );
 
-      const picker = gifPicker();
-      document.getElementById("floating").append(picker.base);
-      const category = await waitFor(() => picker.grid.querySelector(":scope > .arachnid-gifs-category"), 5000, 50);
+      // Вход: штатная категория снова читает favourites.gifs аккаунта.
+      const grid = view.querySelector(".arachnid-gifs-grid");
+      const tileOf = (url) => [...grid.querySelectorAll(".arachnid-gifs-tile")].find((tile) => tile.favorite?.url === url);
+      view.querySelector(".arachnid-gifs-bar > :first-child").click();
+      localStorage.setItem("auth", JSON.stringify(account));
+      nativeCategory.click();
+      const initialSync = await waitFor(async () => {
+        const state = await syncState();
+        return state.reads > 0 && state.data.gifs.length === 1 && tileOf(accountUrl) ? state : null;
+      }, 8000, 50);
       await check(
-        "окно GIF: «Избранное» — первая плитка категорий",
-        category && picker.grid.firstElementChild === category,
-        picker.grid.firstElementChild?.className,
+        "родная плитка показывает GIF из аккаунтного favourites.gifs",
+        Boolean(initialSync) && Boolean(tileOf(accountUrl)),
+        { loaded: Boolean(initialSync), nativeCategory: nativeCategory.textContent, tile: tileOf(accountUrl)?.favorite?.url },
       );
-      category?.click();
-      const view = picker.container.querySelector(":scope > .arachnid-gifs-view");
       await check(
-        "плитка открывает избранное вместо окна Gifbox",
-        view && !view.hidden && getComputedStyle(picker.stack).display === "none",
-        { view: Boolean(view), hidden: view?.hidden },
+        "чтение аккаунтного избранного не меняет избранные эмодзи",
+        JSON.stringify(initialSync?.data.emojis.favourites) === JSON.stringify(unauthenticated.data.emojis.favourites),
+        initialSync?.data.emojis.favourites,
       );
 
-      // «+»: ссылка, описание, превью
-      async function addByLink(url, description) {
+      // После выхода данные скрываются; при повторном входе читаются из аккаунта.
+      localStorage.removeItem("auth");
+      const signedOut = await waitFor(
+        () => grid.querySelectorAll(".arachnid-gifs-tile").length === 0 && !view.querySelector(".arachnid-gifs-empty").hidden,
+        5000,
+        50,
+      );
+      const persistedWhileSignedOut = await syncState();
+      localStorage.setItem("auth", JSON.stringify(account));
+      const restored = await waitFor(
+        async () => tileOf(accountUrl) && (await favorites()).length === 1 ? await syncState() : null,
+        8000,
+        50,
+      );
+      await check(
+        "избранное не остаётся привязанным к прошлому входу и читается заново после входа",
+        Boolean(signedOut) &&
+          persistedWhileSignedOut.data.gifs.length === 1 &&
+          Boolean(restored) &&
+          Boolean(tileOf(accountUrl)),
+        { signedOut, storedUrls: persistedWhileSignedOut.data.gifs.map((item) => item.url), restored: Boolean(restored) },
+      );
+
+      // «+»: ссылка на страницу или сам файл, описание — официальное поле name.
+      async function addByLink(url, description, { expectFailure = false } = {}) {
         view.querySelector(".arachnid-gifs-bar > :last-child").click();
         const dialog = await waitFor(() => document.querySelector(".arachnid-gifs-dialog"), 2000, 50);
         const [link, about] = dialog.querySelectorAll(".arachnid-gifs-field");
@@ -1272,67 +1623,126 @@
         await waitFor(() => !confirm.disabled || dialog.querySelector("[data-error]"), 20000, 100);
         const state = {
           ready: !confirm.disabled,
-          shown: Boolean(dialog.querySelector(".arachnid-gifs-dialog-preview img")),
+          shown: Boolean(dialog.querySelector(".arachnid-gifs-dialog-preview img, .arachnid-gifs-dialog-preview video")),
           status: dialog.querySelector(".arachnid-gifs-dialog-preview").textContent,
         };
+        const attemptsBefore = (await syncState()).attempts.length;
         confirm.click();
-        await waitFor(() => !dialog.isConnected, 10000, 50);
+        if (expectFailure) {
+          state.sync = await waitFor(async () => {
+            const current = await syncState();
+            return (
+              current.attempts.length > attemptsBefore &&
+              current.attempts.at(-1)?.status === 500 &&
+              dialog.isConnected &&
+              !confirm.disabled &&
+              document.querySelector(".arachnid-gifs-snackbar")
+            )
+              ? current
+              : null;
+          }, 8000, 50);
+          dialog.querySelector(".arachnid-gifs-dialog-actions > :first-child")?.click();
+        }
+        state.closed = Boolean(await waitFor(() => !dialog.isConnected, 10000, 50));
         return state;
       }
       const first = await addByLink(page, "Рыжий кот машет лапой");
-      await check("окно «+»: по ссылке на страницу видна сама GIF", first.ready && first.shown, first);
+      await check("окно «+»: по ссылке на страницу видна сама GIF", first.ready && first.shown && first.closed, first);
       const one = await waitFor(async () => {
         const list = await favorites();
-        return list.length === 1 && list[0].preview > 0 ? list : null;
-      }, 10000);
-      const cat = one?.[0];
+        return list.find((item) => item.url === page && item.name === "Рыжий кот машет лапой") ? list : null;
+      }, 10000, 50);
+      const cat = one?.find((item) => item.url === page);
       await check(
-        "GIF добавлена: ссылка, файл, размеры, описание и превью",
-        cat?.url === page &&
-          cat.media === gif &&
-          cat.kind === "image" &&
-          cat.width === 60 &&
-          cat.height === 40 &&
-          cat.description === "Рыжий кот машет лапой",
+        "GIF добавлена в account-sync: исходная ссылка, превью, подпись и дата",
+        Boolean(cat) &&
+          cat.preview === gif &&
+          cat.image === true &&
+          cat.name === "Рыжий кот машет лапой" &&
+          Number.isFinite(Date.parse(cat.favouritedAt)),
         cat,
       );
-      const previewSrc = cat ? `${listing.base}${cat.id}.webp?v=${cat.preview}` : "";
-      const preview = await fetch(previewSrc).then(
-        async (response) => ({
-          status: response.status,
-          type: response.headers.get("content-type"),
-          size: (await response.arrayBuffer()).byteLength,
-        }),
-        (error) => ({ error: String(error) }),
-      );
       await check(
-        "превью — WebP в несколько килобайт",
-        preview.status === 200 && preview.type === "image/webp" && preview.size > 0 && preview.size < 16384,
-        preview,
-        { measured: true },
+        "добавление GIF сохраняет account-sync избранное эмодзи",
+        JSON.stringify((await syncState()).data.emojis) === JSON.stringify(initialSync.data.emojis),
+        { emojis: (await syncState()).data.emojis, gifs: (await favorites()).length },
       );
 
       const second = await addByLink(`${gif}?pes`, "Пёс");
-      await check("окно «+»: ссылка прямо на GIF", second.ready && second.shown, second);
+      await check("окно «+»: ссылка прямо на GIF", second.ready && second.shown && second.closed, second);
       const two = await waitFor(async () => {
         const list = await favorites();
-        return list.length === 2 && list.every((item) => item.preview > 0) ? list : null;
-      }, 10000);
-      await check("новая GIF — первой", two?.[0].url === `${gif}?pes` && two[1].url === page, two);
+        return list.length === 3 && list[0].url === `${gif}?pes` && list[1].url === page ? list : null;
+      }, 10000, 50);
+      await check("новые GIF в аккаунтном списке — первыми", Boolean(two), two?.map((item) => item.url));
 
-      const grid = view.querySelector(".arachnid-gifs-grid");
-      const tileOf = (id) => grid.querySelector(`.arachnid-gifs-tile[data-id="${id}"]`);
-      await waitFor(() => grid.querySelectorAll(".arachnid-gifs-tile").length === 2, 3000, 50);
-      const still = tileOf(cat.id)?.querySelector(".arachnid-gifs-still");
-      await waitFor(() => still?.complete, 3000, 50);
-      await check("плитка показывает превью", still?.naturalWidth === 60, still?.naturalWidth);
+      // Ошибка API оставляет account-sync список без нового элемента.
+      const writesBeforeFailedAdd = (await syncState()).writes.length;
+      await fetch("/e2e/favourites/fail-next", { method: "POST" });
+      const failedAdd = await addByLink(`${gif}?failed`, "Retry after failure", { expectFailure: true });
+      await check(
+        "сбой записи не добавляет GIF и оставляет форму доступной",
+        failedAdd.ready &&
+          failedAdd.shown &&
+          failedAdd.closed &&
+          Boolean(failedAdd.sync) &&
+          failedAdd.sync.attempts.at(-1)?.status === 500 &&
+          failedAdd.sync.writes.length === writesBeforeFailedAdd &&
+          failedAdd.sync.data.gifs.length === 3 &&
+          !failedAdd.sync.data.gifs.some((item) => item.url === `${gif}?failed`),
+        { ready: failedAdd.ready, closed: failedAdd.closed, state: failedAdd.sync },
+      );
+
+      // Конфликт с другим клиентом перечитывает настройки и сохраняет emoji.
+      const conflictUrl = `${gif}?conflict`;
+      const attemptsBeforeConflict = (await syncState()).attempts.length;
+      await fetch("/e2e/favourites/conflict-next", { method: "POST" });
+      const conflictAdd = await addByLink(conflictUrl, "Conflict retry");
+      const conflictState = await waitFor(async () => {
+        const state = await syncState();
+        return state.attempts.length >= attemptsBeforeConflict + 2 && state.data.gifs.some((item) => item.url === conflictUrl)
+          ? state
+          : null;
+      }, 10000, 50);
+      const retryStatuses = conflictState?.attempts.slice(attemptsBeforeConflict).map((attempt) => attempt.status);
+      const conflictWrite = conflictState?.writes.at(-1);
+      await check(
+        "после конфликта повторная запись сохраняет эмодзи и GIF аккаунта",
+        conflictAdd.ready &&
+          conflictAdd.shown &&
+          conflictAdd.closed &&
+          Boolean(conflictState) &&
+          retryStatuses?.join() === "409,204" &&
+          conflictState.data.gifs.length === 4 &&
+          conflictState.data.gifs.some((item) => item.url === accountUrl && item.name === "Official account caption") &&
+          conflictState.data.emojis.favourites.some((item) => item.id === "thumbsup") &&
+          conflictState.data.emojis.favourites.some((item) => item.id === "star_struck") &&
+          conflictWrite?.token === "e2e-session" &&
+          /^[0-9A-HJKMNP-TV-Z]{26}$/.test(conflictWrite?.idempotency ?? ""),
+        { retryStatuses, urls: conflictState?.data.gifs.map((item) => item.url), emojis: conflictState?.data.emojis.favourites },
+      );
+      const emojisAfterSync = JSON.stringify(conflictState?.data.emojis);
+
+      const tileByUrl = (url) => tileOf(url);
+      await waitFor(() => tileByUrl(page) && tileByUrl(`${gif}?pes`), 5000, 50);
+      const still = tileByUrl(page)?.querySelector(".arachnid-gifs-still");
+      const stillReady = await waitFor(
+        () => still && (still.tagName === "CANVAS" ? still.width > 0 : still.complete),
+        5000,
+        50,
+      );
+      await check(
+        "родной раздел избранного отображает кадр из официального preview",
+        Boolean(stillReady) && (still?.tagName === "CANVAS" ? still.width === 60 : still.naturalWidth === 60),
+        { tag: still?.tagName, width: still?.width, naturalWidth: still?.naturalWidth },
+      );
 
       const search = view.querySelector(".arachnid-gifs-bar .arachnid-gifs-field");
       const searchFor = async (value) => {
         search.value = value;
         search.dispatchEvent(new Event("input", { bubbles: true }));
         await frame();
-        return Array.from(grid.querySelectorAll(".arachnid-gifs-tile"), (tile) => tile.dataset.id);
+        return Array.from(grid.querySelectorAll(".arachnid-gifs-tile"), (tile) => tile.favorite?.url);
       };
       const byWords = await searchFor("лапой КОТ");
       const byLink = await searchFor("pes");
@@ -1341,11 +1751,13 @@
       await searchFor("");
       await check(
         "поиск: каждое слово — в описании или ссылке",
-        byWords.join() === cat.id && byLink.join() === two[0].id && none.length === 0 && emptyShown,
+        byWords.join() === page && byLink.join() === `${gif}?pes` && none.length === 0 && emptyShown,
         { byWords, byLink, none, emptyShown },
       );
 
-      // перетаскивание: первую GIF — на место второй
+      // Перетаскивание меняет порядок официального массива `gifs`. Перед ним
+      // `conflictUrl` добавлен в начало, поэтому проверяем перестановку относительно
+      // фактического списка, а не ожидаем, что GIF окажется первым в аккаунте.
       const pointer = (target, type, x, y) =>
         target.dispatchEvent(
           new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, isPrimary: true, clientX: x, clientY: y }),
@@ -1354,26 +1766,74 @@
         const rect = element.getBoundingClientRect();
         return [rect.left + rect.width / 2, rect.top + rect.height / 2];
       };
-      const [fromX, fromY] = center(tileOf(cat.id));
-      const [toX, toY] = center(tileOf(two[0].id));
-      pointer(tileOf(cat.id), "pointerdown", fromX, fromY);
-      pointer(document.body, "pointermove", (fromX + toX) / 2, (fromY + toY) / 2);
+      const beforeDrag = (await favorites()).map((item) => item.url);
+      const fromIndex = beforeDrag.indexOf(page);
+      const targetIndex = beforeDrag.indexOf(`${gif}?pes`);
+      const expectedAfterDrag = beforeDrag.slice();
+      expectedAfterDrag.splice(fromIndex, 1);
+      expectedAfterDrag.splice(targetIndex, 0, page);
+      const [fromX, fromY] = center(tileByUrl(page));
+      const [toX, toY] = center(tileByUrl(`${gif}?pes`));
+      const dragErrors = [];
+      const onDragError = (event) => dragErrors.push(event.error?.stack ?? event.message);
+      const onDragRejection = (event) => dragErrors.push(event.reason?.stack ?? String(event.reason));
+      addEventListener("error", onDragError);
+      addEventListener("unhandledrejection", onDragRejection);
+      pointer(tileByUrl(page), "pointerdown", fromX, fromY);
+      pointer(document.body, "pointermove", fromX + 8, fromY + 8);
       pointer(document.body, "pointermove", toX, toY);
       pointer(document.body, "pointerup", toX, toY);
-      const moved = await waitFor(async () => {
-        const list = await favorites();
-        return list[0]?.id === cat.id ? list : null;
-      }, 3000);
-      await check("перетаскивание меняет порядок", moved, (await favorites()).map((item) => item.url));
+      const moveState = await waitFor(async () => {
+        const current = await syncState();
+        return JSON.stringify(current.data.gifs.map((item) => item.url)) === JSON.stringify(expectedAfterDrag) ? current : null;
+      }, 5000, 50);
+      removeEventListener("error", onDragError);
+      removeEventListener("unhandledrejection", onDragRejection);
+      const moved = moveState?.data.gifs;
+      const moveAttempt = moveState?.attempts.at(-1);
+      await check(
+        "перетаскивание меняет порядок account-sync favourites.gifs",
+        Boolean(moved) &&
+          moveAttempt?.status === 204 &&
+          moveAttempt.bodyKeys?.join() === "favourites" &&
+          moveAttempt.timestampInBody === false,
+        {
+          before: beforeDrag,
+          expected: expectedAfterDrag,
+          actual: moved?.map((item) => item.url),
+          attempt: moveAttempt,
+        },
+      );
+      await check("перетаскивание GIF не вызывает исключений JavaScript", dragErrors.length === 0, dragErrors);
 
-      // щелчок отправляет ссылку в открытый канал
+      // Изменение описания записывается в совместимое официальное поле `name`.
+      const [describeX, describeY] = center(tileByUrl(page));
+      tileByUrl(page).dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: describeX, clientY: describeY }),
+      );
+      const describeMenu = document.querySelector(".arachnid-gifs-menu");
+      describeMenu?.querySelectorAll(".arachnid-gifs-menu-item")[2]?.click();
+      const describeDialog = await waitFor(() => document.querySelector(".arachnid-gifs-dialog"), 2000, 50);
+      const description = describeDialog?.querySelector(".arachnid-gifs-field");
+      if (description) {
+        description.value = "Кот — новое описание";
+        description.dispatchEvent(new Event("input", { bubbles: true }));
+        describeDialog.querySelector(".arachnid-gifs-dialog-actions > :last-child")?.click();
+      }
+      const described = await waitFor(async () => (await favorites()).find((item) => item.url === page)?.name === "Кот — новое описание", 8000, 50);
+      await check(
+        "изменение описания сохраняется в официальном name",
+        Boolean(described) && !describeDialog?.isConnected,
+        (await favorites()).find((item) => item.url === page),
+      );
+
+      // Щелчок отправляет исходную ссылку в открытый канал.
       const channel = "01J2E2E0000000000000000000";
       history.pushState(null, "", `/app/channel/${channel}`);
-      localStorage.setItem("auth", JSON.stringify({ session: { token: "e2e-session" } }));
       await frame();
-      const [sendX, sendY] = center(tileOf(cat.id));
-      pointer(tileOf(cat.id), "pointerdown", sendX, sendY);
-      pointer(tileOf(cat.id), "pointerup", sendX, sendY);
+      const [sendX, sendY] = center(tileByUrl(page));
+      pointer(tileByUrl(page), "pointerdown", sendX, sendY);
+      pointer(tileByUrl(page), "pointerup", sendX, sendY);
       const sent = await waitFor(async () => {
         const list = await (await fetch("/e2e/sent")).json();
         return list.length > 0 ? list : null;
@@ -1389,12 +1849,9 @@
           /^[0-9A-HJKMNP-TV-Z]{26}$/.test(message.idempotency ?? ""),
         sent,
       );
-      const counted = await waitFor(async () => (await favorites()).find((item) => item.id === cat.id)?.sent === 1, 3000);
-      await check("отправка засчитана", counted, await favorites());
-      localStorage.removeItem("auth");
       history.pushState(null, "", "/app/");
 
-      // избранное ищется только в избранном: в результатах Gifbox его нет
+      // Избранное в picker не попадает в результаты Gifbox.
       view.querySelector(".arachnid-gifs-bar > :first-child").click();
       await check("«Назад» возвращает окно Gifbox", view.hidden && getComputedStyle(picker.stack).display !== "none");
       const masonry = picker.search("кот");
@@ -1410,26 +1867,38 @@
         { video: Boolean(video), autoplay: video?.autoplay, tiles: picker.stack.querySelectorAll(".arachnid-gifs-tile").length },
       );
 
-      // меню избранного: «Убрать из избранного» — последний пункт
+      // Контекстное меню удаляет избранное на сервере, а не только из окна.
       picker.input.value = "";
       picker.categories();
       await frame();
-      category.click();
-      await waitFor(() => tileOf(two[0].id), 3000, 50);
-      const [menuX, menuY] = center(tileOf(two[0].id));
-      tileOf(two[0].id).dispatchEvent(
+      nativeCategory.click();
+      await waitFor(() => tileByUrl(`${gif}?pes`), 3000, 50);
+      const [menuX, menuY] = center(tileByUrl(`${gif}?pes`));
+      tileByUrl(`${gif}?pes`).dispatchEvent(
         new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: menuX, clientY: menuY }),
       );
       const favoritesMenu = document.querySelector(".arachnid-gifs-menu");
       const items = favoritesMenu ? favoritesMenu.querySelectorAll(".arachnid-gifs-menu-item") : [];
-      await check("меню избранного: пять пунктов", items.length === 5, items.length);
+      await check("меню избранного: пять действий", items.length === 5, items.length);
       items[items.length - 1]?.click();
-      const left = await waitFor(async () => {
-        const list = await favorites();
-        return list.length === 1 ? list : null;
-      }, 3000);
-      const gone = await fetch(`${listing.base}${two[0].id}.webp`).then((response) => response.status);
-      await check("GIF убрана вместе с превью", left?.[0].id === cat.id && gone === 404, { left, gone });
+      const removed = await waitFor(async () => {
+        const state = await syncState();
+        return !state.data.gifs.some((item) => item.url === `${gif}?pes`) ? state : null;
+      }, 8000, 50);
+      await check(
+        "GIF удалена из account-sync, остальные ссылки и избранные эмодзи сохранены",
+        Boolean(removed) &&
+          removed.data.gifs.length === 3 &&
+          removed.data.gifs.some((item) => item.url === page) &&
+          removed.data.gifs.some((item) => item.url === accountUrl) &&
+          removed.data.gifs.some((item) => item.url === conflictUrl) &&
+          JSON.stringify(removed.data.emojis) === emojisAfterSync,
+        removed && { urls: removed.data.gifs.map((item) => item.url), emojis: removed.data.emojis },
+      );
+
+      // До общих проверок интерфейса возвращаем тестовую страницу в исходное состояние.
+      localStorage.removeItem("auth");
+      history.pushState(null, "", "/app/");
 
       // раздел «Плагины» в настройках, как их строит for-web
       // (UserSettings.tsx, Sidebar.tsx): группы с заголовками — «Настройки
@@ -1445,8 +1914,21 @@
         `<div class="e2e-group">${title ? `<span class="e2e-group-title">${title}</span>` : ""}<div class="e2e-list">${links.join("")}</div></div>`;
       const svgIcon = '<svg viewBox="0 0 24 24"><path d="M0 0"/></svg>';
       const settingsPage = document.createElement("div");
+      settingsPage.className = "settings_overlay";
+      settingsPage.style.cssText = "position:fixed;left:-10000px;top:0;margin:0;animation:none!important;";
+      const settingCardThemeTokens = {
+        "--md-sys-color-secondary-container": "rgb(64, 71, 85)",
+        "--md-sys-color-on-secondary-container": "rgb(236, 238, 244)",
+      };
+      for (const [name, value] of Object.entries(settingCardThemeTokens)) {
+        document.body.style.setProperty(name, value);
+        settingsPage.style.setProperty(name, value);
+      }
       settingsPage.innerHTML = `<div class="settings_sidebar"><div><div class="content"><div class="e2e-column">
-<div class="e2e-prepend">${sidebarLink("arrow_back", "Back")}<div></div></div>
+<div class="e2e-prepend">
+<a class="button back" aria-hidden="true" style="display:none"><span class="material-symbols-outlined">arrow_back</span><div><span>Back</span></div></a>
+<a class="button e2e-account-card" aria-selected="false" style="display:flex;align-items:center"><span class="e2e-ripple" aria-hidden="true"></span><div class="e2e-account-title" style="display:flex;align-items:center;gap:8px;min-width:0"><svg viewBox="0 0 32 32" width="36" height="36"><circle cx="16" cy="16" r="16"/></svg><div class="e2e-account-content" style="display:flex;flex-direction:column"><span>Sample User</span>My Account</div></div></a>
+<div></div></div>
 ${sidebarGroup("User Settings", [sidebarLink(svgIcon, "Profile"), sidebarLink(svgIcon, "Sessions")])}
 ${sidebarGroup("Stoat", [sidebarLink(svgIcon, "My Bots"), sidebarLink(svgIcon, "Feedback")])}
 ${sidebarGroup("Client Settings", [
@@ -1464,8 +1946,37 @@ ${sidebarGroup("", [
   sidebarLink("logout", "Log Out"),
 ])}
 <div class="e2e-append"><span>Stoat for Desktop 1.3.0</span></div>
-</div></div></div></div><div><div class="settings_cont"><div></div></div></div>`;
+</div></div></div></div><div class="e2e-settings-content"><div class="settings_cont"><div class="e2e-main-column"></div></div><div class="e2e-action-rail"><div class="close"><button type="button"><span class="material-symbols-outlined">close</span></button></div><div class="e2e-floating-actions"></div></div></div>`;
+      const headerSidebar = settingsPage.querySelector(".settings_sidebar");
+      const headerSidebarViewport = headerSidebar.firstElementChild;
+      const sidebarContent = headerSidebar.querySelector(".content");
+      const sidebarColumn = sidebarContent.firstElementChild;
+      const headerContent = settingsPage.querySelector(".settings_sidebar + div");
+      const headerScrollPane = settingsPage.querySelector(".settings_cont");
+      const headerMainColumn = settingsPage.querySelector(".e2e-main-column");
+      const headerActionRail = settingsPage.querySelector(".e2e-action-rail");
+      headerSidebar.style.cssText = "box-sizing:border-box;display:flex;flex:1 0 218px;padding-left:8px;justify-content:flex-end;min-width:0;";
+      headerSidebarViewport.style.cssText = "box-sizing:border-box;height:100%;overflow:auto;";
+      sidebarContent.style.cssText = "box-sizing:border-box;min-width:230px;max-width:300px;min-height:100%;padding:74px 0 8px;display:flex;flex-direction:column;gap:2px;";
+      sidebarColumn.style.cssText = "box-sizing:border-box;display:flex;flex-direction:column;gap:16px;min-height:1000px;";
+      settingsPage.querySelector(".e2e-prepend").style.cssText = "display:flex;flex-direction:column;gap:8px;";
+      for (const group of settingsPage.querySelectorAll(".e2e-group")) group.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+      for (const list of settingsPage.querySelectorAll(".e2e-list")) list.style.cssText = "display:flex;flex-direction:column;gap:6px;";
+      for (const link of settingsPage.querySelectorAll(".settings_sidebar a.button")) {
+        if (!link.classList.contains("back") && !link.classList.contains("e2e-account-card")) {
+          Object.assign(link.style, { display: "flex", alignItems: "center", minHeight: "40px" });
+        }
+      }
+      headerContent.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 800px;min-width:0;height:100%;overflow:auto;";
+      headerScrollPane.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 800px;min-width:0;max-width:740px;padding:80px 32px;overflow:auto;";
+      headerMainColumn.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;gap:12px;min-width:0;";
+      headerActionRail.style.cssText = "box-sizing:border-box;position:sticky;top:0;display:flex;flex:0 0 56px;flex-direction:column;min-width:56px;height:100%;padding:80px 8px 16px;";
       document.body.append(settingsPage);
+      const triggerSettingsScan = () => {
+        const marker = document.createComment("settings action-layout probe");
+        settingsPage.append(marker);
+        marker.remove();
+      };
 
       // группы боковой панели: «Мои боты» — у пользователя, «Обратная
       // связь» — между «Исходным кодом» и «Расширенными», «Stoat» скрыта, у
@@ -1520,41 +2031,2173 @@ ${sidebarGroup("", [
       );
       // «Внешний вид», как его строит for-web: заголовок страницы (Text с
       // Breadcrumbs) — первый в колонке, за ним блок страницы с приветствием и
-      // «Colours». «Папка тем» и «QuickCSS» — справа напротив заголовка, пока
-      // открыта эта страница
+      // «Colours». В штатном клиенте действия стоят в строке заголовка, а
+      // Arachnid переносит их под него в начало содержимого.
       const settingsColumn = settingsPage.querySelector(".settings_cont > div");
       const pageTitle = document.createElement("span");
-      pageTitle.style.cssText = "font-size:22px";
-      pageTitle.innerHTML = "<div><span>Appearance</span></div>";
+      // for-web's Text consumes the "title" prop as a typography variant;
+      // its emitted span uses a generated CSS class, not class="title".
+      pageTitle.className = "e2e-generated-text-typography";
+      pageTitle.style.cssText = "font-size:22px;line-height:28px;letter-spacing:0;font-weight:550";
+      pageTitle.innerHTML = '<div class="e2e-breadcrumbs" style="display:flex;align-items:center;gap:8px"><div class="e2e-breadcrumb-link" style="cursor:pointer">Settings</div><div class="e2e-breadcrumb-current">Appearance</div></div>';
       const appearancePage = document.createElement("div");
-      appearancePage.innerHTML = "<div><div>Welcome to the new appearance menu! Pick a theme.</div><div><span>Colours</span></div></div>";
+      const appearanceRoot = document.createElement("div");
+      const welcome = document.createElement("div");
+      welcome.textContent = "Welcome to the new appearance menu! Pick a theme.";
+      const colours = document.createElement("div");
+      // Имитируем штатный блок Colours вместе с режимами и нативной палитрой.
+      // Метка скрытия моделирует старую регрессию: активная CSS-тема прятала
+      // выбор цвета целиком.
+      colours.dataset.arachnidHidden = "";
+      colours.innerHTML = `<span>Colours</span><div><button aria-pressed="true">Light</button><button aria-pressed="false">Dark</button><button aria-pressed="false">System</button></div><input type="color" value="#6750a4">`;
+      appearanceRoot.append(welcome, colours);
+      appearancePage.append(appearanceRoot);
+
+      const activatedTheme = await invoke("extensions_set_theme", { file: "arachnid" });
       settingsColumn.append(pageTitle, appearancePage);
-      const appearanceActions = await waitFor(() => pageTitle.querySelector('[data-arachnid-appearance="actions"]'), 3000, 50);
-      const titleBox = pageTitle.getBoundingClientRect();
-      const actionsBox = appearanceActions?.getBoundingClientRect();
+      const appearanceActions = await waitFor(() => settingsPage.querySelector('[data-arachnid-appearance="actions"]'), 3000, 50);
+      const activeThemeShown = await waitFor(
+        () => appearancePage.querySelector('[data-arachnid-appearance="picker"]')?.textContent.includes("Arachnid"),
+        3000,
+        50,
+      );
+      const expectedThemeVersion = window.__arachnidI18n.text("settings").version("1.6.33");
+      const themeDetailsSelector = '[data-arachnid-appearance="picker"] > .arachnid-label';
+      const themeVersionOnly = await waitFor(
+        () => appearancePage.querySelector(themeDetailsSelector)?.textContent.trim() === expectedThemeVersion,
+        3000,
+        50,
+      );
+      await check(
+        "тема Arachnid в настройках показывает только версию",
+        activeThemeShown && themeVersionOnly,
+        {
+          activeThemeShown,
+          themeDetails: appearancePage.querySelector(themeDetailsSelector)?.textContent.trim() ?? null,
+          expectedThemeVersion,
+        },
+      );
+      const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:arachnid"]'), 3000, 50);
+      const [installedThemeCss, themeProvenance, activeStyles] = await Promise.all([
+        fetch("/e2e/arachnid.css", { cache: "no-store" }).then((response) => {
+          if (!response.ok) throw new Error(`Не удалось прочитать установленный theme.css: ${response.status}`);
+          return response.text();
+        }),
+        fetch("/e2e/theme-provenance.json", { cache: "no-store" }).then((response) => {
+          if (!response.ok) throw new Error(`Не удалось прочитать происхождение темы: ${response.status}`);
+          return response.json();
+        }),
+        invoke("extensions_styles"),
+      ]);
+      const activeThemeCss = activeStyles.find((style) => style.id === "theme:arachnid")?.css;
+      const themeCssProvenance = {
+        artifactTheme: themeProvenance.artifactTheme,
+        installedTheme: themeProvenance.installedTheme,
+        dataDirectory: themeProvenance.dataDirectory,
+        logDirectory: themeProvenance.logDirectory,
+        artifactLogDirectory: themeProvenance.artifactLogDirectory,
+        artifactCssSha256: themeProvenance.artifactCssSha256,
+        installedCssSha256: themeProvenance.installedCssSha256,
+        artifactThemeTreeSha256: themeProvenance.artifactThemeTreeSha256,
+        installedThemeTreeSha256: themeProvenance.installedThemeTreeSha256,
+        artifactAndInstalledHashesMatch:
+          themeProvenance.artifactCssSha256 === themeProvenance.installedCssSha256 &&
+          themeProvenance.artifactThemeTreeSha256 === themeProvenance.installedThemeTreeSha256,
+        installedCssEqualsActiveStyles: installedThemeCss === activeThemeCss,
+        activeStylesEqualsInjectedTag: activeThemeCss === themeStyle?.textContent,
+      };
+      await check(
+        "arachnid: WebView2 применяет тот же CSS, что упакован в Windows-артефакт",
+        themeCssProvenance.artifactAndInstalledHashesMatch &&
+          themeCssProvenance.installedCssEqualsActiveStyles &&
+          themeCssProvenance.activeStylesEqualsInjectedTag,
+        themeCssProvenance,
+        { measured: true },
+      );
+      // Mirror the current for-web TextChannel component tree: optional
+      // ViewAsBanner, Header, then Content > main + member sidebar. This
+      // structural probe verifies the production theme selectors in WebView2;
+      // it is not a screenshot of the remote for-web page.
+      const chatFrameProbe = document.createElement("div");
+      chatFrameProbe.className = "app_body";
+      chatFrameProbe.style.cssText =
+        "position:fixed;left:-10000px;top:0;display:flex;width:800px;height:600px;" +
+        "--gap-sm:8px;--gap-md:12px;--gap-lg:16px;" +
+        "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
+        "--md-sys-color-on-surface:rgb(30 30 30);" +
+        "--md-sys-color-on-surface-variant:rgb(120 120 120);" +
+        "--md-sys-color-primary:rgb(120 160 220);" +
+        "--md-sys-color-on-primary:rgb(250 250 250);" +
+        "--md-sys-color-surface:rgb(250 250 250);" +
+        "--md-sys-color-surface-container-high:rgb(230 230 230);" +
+        "--md-sys-color-surface-container-lowest:rgb(250 250 250);" +
+        "--borderRadius-full:999px;box-sizing:border-box;padding-left:12px;";
+      const chatPageProbe = document.createElement("div");
+      chatPageProbe.style.cssText =
+        "box-sizing:border-box;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;";
+      const viewAsBannerProbe = document.createElement("div");
+      viewAsBannerProbe.style.cssText = "height:32px;flex:0 0 32px;";
+      const chatHeaderProbe = document.createElement("div");
+      chatHeaderProbe.style.cssText =
+        "box-sizing:border-box;display:flex;gap:10px;flex:0 0 48px;height:48px;" +
+        "margin:12px 12px 12px 0;border-radius:16px;background-color:rgb(220 0 0);";
+      chatHeaderProbe.textContent = "# e2e — channel description";
+      const chatHeaderSpacerProbe = document.createElement("div");
+      chatHeaderSpacerProbe.style.cssText = "flex:1 1 auto;min-width:0;";
+      chatHeaderProbe.append(chatHeaderSpacerProbe);
+      for (let index = 0; index < 3; index++) {
+        const actionProbe = document.createElement("button");
+        actionProbe.type = "button";
+        actionProbe.setAttribute("aria-label", `test action ${index + 1}`);
+        actionProbe.style.cssText = "box-sizing:border-box;flex:0 0 40px;width:40px;height:40px;";
+        chatHeaderProbe.append(actionProbe);
+      }
+      const chatSearchProbe = document.createElement("input");
+      chatSearchProbe.placeholder = "Search messages...";
+      chatHeaderProbe.append(chatSearchProbe);
+      const chatContentProbe = document.createElement("div");
+      chatContentProbe.style.cssText = "flex:1 1 auto;flex-direction:row;min-width:0;min-height:0;";
+      const chatMainProbe = document.createElement("main");
+      chatMainProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;overflow:hidden;" +
+        "min-width:0;min-height:0;padding-inline:12px;margin:0 12px 12px 0;" +
+        "border-radius:24px;background-color:rgb(220 0 0);";
+      const floatingIndicatorProbe = (position, marginBottom) => {
+        const anchor = document.createElement("div");
+        anchor.style.cssText = "position:relative;height:0;flex:0 0 0;z-index:10";
+        const wrapper = document.createElement("div");
+        wrapper.style.cssText =
+          `position:absolute;width:100%;${position === "bottom" ? "bottom:0" : "top:8px"}`;
+        const pill = document.createElement("div");
+        pill.style.cssText =
+          "box-sizing:border-box;position:relative;display:flex;align-items:center;width:100%;height:32px;" +
+          `gap:8px;padding:8px;margin-bottom:${marginBottom};animation:none;`;
+        const ripple = document.createElement("md-ripple");
+        const label = document.createElement("span");
+        label.style.flex = "1 1 auto";
+        label.textContent = "Messages";
+        const action = document.createElement("span");
+        action.textContent = "Jump";
+        pill.append(ripple, label, action);
+        wrapper.append(pill);
+        anchor.append(wrapper);
+        return { anchor, pill };
+      };
+      // The media player may precede NewMessages; the theme must not confuse
+      // that top fallback with the later JumpToBottom component.
+      const chatMediaAnchorProbe = document.createElement("div");
+      chatMediaAnchorProbe.className = "ap-now-anchor";
+      chatMediaAnchorProbe.style.cssText = "position:relative;height:0;flex:0 0 0;";
+      // A sentinel margin proves the bottom-banner fix leaves NewMessages alone.
+      const chatNewMessagesProbe = floatingIndicatorProbe("top", "7px");
+      const chatMessagesProbe = document.createElement("div");
+      chatMessagesProbe.style.cssText = "flex:1 1 auto;min-height:0;";
+      const chatJumpToBottomProbe = floatingIndicatorProbe("bottom", "var(--gap-md)");
+      chatJumpToBottomProbe.anchor.style.zIndex = "30";
+
+      const chatComposerProbe = document.createElement("div");
+      // Keep the upstream composer bottom inset as a baseline; the theme only
+      // removes JumpToBottom's extra margin above the composer.
+      chatComposerProbe.style.cssText =
+        "display:flex;flex:0 0 auto;gap:var(--gap-md);margin:0 0 12px 0;";
+      const chatComposerSurfaceProbe = document.createElement("div");
+      // Keep a taller cross-axis than the 40px controls so bottom alignment
+      // would produce measurable offsets instead of a false-positive center.
+      chatComposerSurfaceProbe.style.cssText =
+        "box-sizing:border-box;display:flex;align-items:stretch;flex:1 1 auto;min-width:0;" +
+        "height:56px;min-height:56px;padding:4px 12px;border-radius:28px;" +
+        "background-color:rgb(220 0 0);";
+      const chatStartControlProbe = document.createElement("div");
+      chatStartControlProbe.style.cssText =
+        "box-sizing:border-box;display:flex;align-items:flex-end;justify-content:center;flex:0 0 42px;width:42px;";
+      const chatStartButtonProbe = document.createElement("button");
+      chatStartButtonProbe.style.cssText = "box-sizing:border-box;width:40px;height:40px;";
+      chatStartControlProbe.append(chatStartButtonProbe);
+      const chatEditorRootProbe = document.createElement("div");
+      chatEditorRootProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex:1 1 auto;height:24px;min-width:0;";
+      const chatEditorProbe = document.createElement("div");
+      chatEditorProbe.className = "cm-editor";
+      chatEditorProbe.style.cssText = "box-sizing:border-box;width:100%;height:24px;";
+      chatEditorRootProbe.append(chatEditorProbe);
+      const chatEndControlProbe = document.createElement("div");
+      chatEndControlProbe.style.cssText =
+        "box-sizing:border-box;display:flex;align-items:flex-end;justify-content:center;flex:0 0 42px;width:42px;";
+      const chatEndButtonProbe = document.createElement("button");
+      chatEndButtonProbe.style.cssText = "box-sizing:border-box;width:40px;height:40px;";
+      chatEndControlProbe.append(chatEndButtonProbe);
+      chatComposerSurfaceProbe.append(
+        chatStartControlProbe,
+        chatEditorRootProbe,
+        chatEndControlProbe,
+      );
+
+      const chatSendButtonProbe = document.createElement("button");
+      chatSendButtonProbe.type = "button";
+      chatSendButtonProbe.style.cssText =
+        "box-sizing:border-box;flex:0 0 48px;width:48px;height:56px;border-radius:28px;" +
+        "background-color:rgb(120 160 220);";
+      const chatSendSymbolProbe = document.createElement("span");
+      chatSendSymbolProbe.className = "material-symbols-outlined";
+      chatSendSymbolProbe.textContent = "send";
+      chatSendButtonProbe.append(chatSendSymbolProbe);
+      chatComposerProbe.append(chatComposerSurfaceProbe, chatSendButtonProbe);
+      chatMainProbe.append(
+        chatMediaAnchorProbe,
+        chatNewMessagesProbe.anchor,
+        chatMessagesProbe,
+        chatJumpToBottomProbe.anchor,
+        chatComposerProbe,
+      );
+      const memberSidebarProbe = document.createElement("div");
+      memberSidebarProbe.style.cssText =
+        "box-sizing:border-box;width:160px;flex:0 0 160px;overflow-y:auto;";
+      const memberContentProbe = document.createElement("div");
+      memberContentProbe.style.cssText =
+        "box-sizing:border-box;width:100%;min-height:100%;display:flex;flex-direction:column;";
+      const memberHeadingProbe = document.createElement("div");
+      memberHeadingProbe.style.cssText = "margin-top:12px;margin-left:14px;margin-bottom:-12px;";
+      memberHeadingProbe.textContent = "3 members online";
+      const memberListProbe = document.createElement("div");
+      memberListProbe.style.cssText = "box-sizing:border-box;width:100%;padding-top:28px;";
+      const memberCategoryProbe = document.createElement("div");
+      memberCategoryProbe.style.cssText = "height:18px;line-height:18px;";
+      memberCategoryProbe.textContent = "Online — 1";
+      memberListProbe.append(memberCategoryProbe);
+      memberContentProbe.append(memberHeadingProbe, memberListProbe);
+      memberSidebarProbe.append(memberContentProbe);
+
+      // Exercise the injected document-level click bridge against the same
+      // Header > Content > main + sidebar shape as TextChannel. The small
+      // controlled-state adapter models the real SearchBox onChange contract:
+      // nonempty header input opens search, and each committed query refreshes
+      // the results area.
+      let channelSearchState = { state: "default", query: "" };
+      let searchResultsProbe = null;
+      const renderChannelSidebar = (query) => {
+        const wasSearch = channelSearchState.state === "search";
+        channelSearchState = query === "" ? { state: "default", query: "" } : { state: "search", query };
+        memberSidebarProbe.style.width = channelSearchState.state === "search" ? "360px" : "160px";
+        if (channelSearchState.state === "default") {
+          searchResultsProbe = null;
+          memberSidebarProbe.replaceChildren(memberContentProbe);
+          return;
+        }
+        if (wasSearch && searchResultsProbe?.isConnected) {
+          searchResultsProbe.textContent = `Result for: ${query}`;
+          return;
+        }
+        const wideSidebar = document.createElement("div");
+        wideSidebar.style.cssText =
+          "box-sizing:border-box;width:360px;min-height:100%;padding-right:12px;";
+        const sidebarTitle = document.createElement("div");
+        sidebarTitle.style.cssText = "box-sizing:border-box;padding:12px;";
+        sidebarTitle.textContent = "Search Results";
+        const sortRow = document.createElement("div");
+        sortRow.style.cssText = "display:flex;gap:4px;";
+        for (const [index, label] of ["Актуальные", "Последние", "Старые"].entries()) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          if (index === 1) button.setAttribute("aria-pressed", "true");
+          sortRow.append(button);
+        }
+        const searchResults = document.createElement("div");
+        searchResults.dataset.e2eSearchResults = "";
+        searchResults.style.minHeight = "700px";
+        searchResults.textContent = `Result for: ${query}`;
+        searchResultsProbe = searchResults;
+        wideSidebar.append(sidebarTitle, sortRow, searchResults);
+        memberSidebarProbe.replaceChildren(wideSidebar);
+      };
+      chatSearchProbe.addEventListener("change", () => renderChannelSidebar(chatSearchProbe.value));
+      const voiceCallCardProbe = document.createElement("div");
+      // TextChannel may render this before <main>; sidebar discovery must use
+      // the sibling after <main>, not the first non-main child.
+      voiceCallCardProbe.style.display = "none";
+      chatContentProbe.append(voiceCallCardProbe, chatMainProbe, memberSidebarProbe);
+      chatPageProbe.append(viewAsBannerProbe, chatHeaderProbe, chatContentProbe);
+      chatFrameProbe.append(chatPageProbe);
+      document.body.append(chatFrameProbe);
+      await frame();
+      await frame();
+      const hasSvgMask = (style) =>
+        [style.getPropertyValue("mask-image"), style.getPropertyValue("-webkit-mask-image")].some(
+          (image) => image.includes("data:image/svg+xml"),
+        );
+      const readChatFrameMetrics = () => {
+        const chatPageStyle = getComputedStyle(chatPageProbe);
+        const chatContentStyle = getComputedStyle(chatContentProbe);
+        const chatHeaderStyle = getComputedStyle(chatHeaderProbe);
+        const chatMainStyle = getComputedStyle(chatMainProbe);
+        const memberSidebarStyle = getComputedStyle(memberSidebarProbe);
+        const memberContentStyle = getComputedStyle(memberContentProbe);
+        const memberListStyle = getComputedStyle(memberListProbe);
+        const chatComposerStyle = getComputedStyle(chatComposerProbe);
+        const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
+        const chatNewMessagesStyle = getComputedStyle(chatNewMessagesProbe.pill);
+        const chatJumpToBottomStyle = getComputedStyle(chatJumpToBottomProbe.pill);
+        const chatStartControlStyle = getComputedStyle(chatStartControlProbe);
+        const chatEndControlStyle = getComputedStyle(chatEndControlProbe);
+        const chatSendButtonStyle = getComputedStyle(chatSendButtonProbe);
+        const searchButtonStyle = getComputedStyle(chatSearchProbe);
+        const searchIconStyle = getComputedStyle(chatHeaderProbe, "::after");
+        const actionGroupStyle = getComputedStyle(chatHeaderProbe, "::before");
+        const headerBox = chatHeaderProbe.getBoundingClientRect();
+        const mainBox = chatMainProbe.getBoundingClientRect();
+        const memberBox = memberSidebarProbe.getBoundingClientRect();
+        const memberContentBox = memberContentProbe.getBoundingClientRect();
+        const memberHeadingBox = memberHeadingProbe.getBoundingClientRect();
+        const memberListBox = memberListProbe.getBoundingClientRect();
+        const memberCategoryBox = memberCategoryProbe.getBoundingClientRect();
+        const composerBox = chatComposerProbe.getBoundingClientRect();
+        const composerSurfaceBox = chatComposerSurfaceProbe.getBoundingClientRect();
+        const jumpToBottomBox = chatJumpToBottomProbe.pill.getBoundingClientRect();
+        const startButtonBox = chatStartButtonProbe.getBoundingClientRect();
+        const editorBox = chatEditorProbe.getBoundingClientRect();
+        const endButtonBox = chatEndButtonProbe.getBoundingClientRect();
+        const sendButtonBox = chatSendButtonProbe.getBoundingClientRect();
+        const searchButtonBox = chatSearchProbe.getBoundingClientRect();
+        const verticalCenterOffset = (box, container) =>
+          Math.round(
+            (box.top + box.height / 2 - container.top - container.height / 2) * 100,
+          ) / 100;
+        const composerMarginBottom = Number.parseFloat(chatComposerStyle.marginBottom);
+        const composerFootprintHeight = composerBox.height + composerMarginBottom;
+        const composerFootprintCenter = composerBox.top + composerFootprintHeight / 2;
+        return {
+          hostPaddingLeft: getComputedStyle(chatFrameProbe).paddingLeft,
+          pageDisplay: chatPageStyle.display,
+          pageBorderWidth: chatPageStyle.borderTopWidth,
+          pageColumnGap: chatPageStyle.columnGap,
+          contentDisplay: chatContentStyle.display,
+          headerGridRow: chatHeaderStyle.gridRowStart,
+          headerGridColumn: chatHeaderStyle.gridColumnStart,
+          headerBorderWidths: [
+            chatHeaderStyle.borderTopWidth,
+            chatHeaderStyle.borderRightWidth,
+            chatHeaderStyle.borderBottomWidth,
+            chatHeaderStyle.borderLeftWidth,
+          ],
+          headerMargins: [
+            chatHeaderStyle.marginTop,
+            chatHeaderStyle.marginRight,
+            chatHeaderStyle.marginBottom,
+            chatHeaderStyle.marginLeft,
+          ],
+          headerRadii: [
+            chatHeaderStyle.borderTopLeftRadius,
+            chatHeaderStyle.borderTopRightRadius,
+          ],
+          headerHeight: Math.round(headerBox.height * 100) / 100,
+          composerSurfaceHeight: Math.round(composerSurfaceBox.height * 100) / 100,
+          headerMatchesComposerSurface:
+            Math.abs(headerBox.height - composerSurfaceBox.height) < 0.5,
+          actionGroupSize: [
+            Number.parseFloat(actionGroupStyle.width),
+            Number.parseFloat(actionGroupStyle.height),
+          ],
+          actionGroupRadius: actionGroupStyle.borderTopLeftRadius,
+          actionGroupBackground: actionGroupStyle.backgroundColor,
+          actionGroupBorderWidth: actionGroupStyle.borderTopWidth,
+          actionGroupEndInset:
+            Number.parseFloat(actionGroupStyle.right) +
+            Number.parseFloat(chatHeaderStyle.borderRightWidth),
+          actionGroupDividerVisible:
+            actionGroupStyle.backgroundImage.includes("linear-gradient"),
+          searchButtonEndInset:
+            Math.round((headerBox.right - searchButtonBox.right) * 100) / 100,
+          searchIconRightInset: Number.parseFloat(searchIconStyle.right),
+          searchButtonSize: [
+            Math.round(searchButtonBox.width * 100) / 100,
+            Math.round(searchButtonBox.height * 100) / 100,
+          ],
+          searchButtonRadius: [
+            searchButtonStyle.borderTopLeftRadius,
+            searchButtonStyle.borderTopRightRadius,
+          ],
+          searchButtonCursor: searchButtonStyle.cursor,
+          searchButtonIconVisible: hasSvgMask(searchIconStyle),
+          mainGridRow: chatMainStyle.gridRowStart,
+          mainGridColumn: chatMainStyle.gridColumnStart,
+          mainBorderWidths: [
+            chatMainStyle.borderTopWidth,
+            chatMainStyle.borderRightWidth,
+            chatMainStyle.borderBottomWidth,
+            chatMainStyle.borderLeftWidth,
+          ],
+          mainMargins: [
+            chatMainStyle.marginTop,
+            chatMainStyle.marginRight,
+            chatMainStyle.marginBottom,
+            chatMainStyle.marginLeft,
+          ],
+          mainBottomRadii: [
+            chatMainStyle.borderBottomLeftRadius,
+            chatMainStyle.borderBottomRightRadius,
+          ],
+          mainBackground: chatMainStyle.backgroundColor,
+          mainPaddingTop: chatMainStyle.paddingTop,
+          mainPanelHeight: Math.round(mainBox.height * 100) / 100,
+          memberGridRow: memberSidebarStyle.gridRowStart,
+          memberGridRowEnd: memberSidebarStyle.gridRowEnd,
+          memberGridColumn: memberSidebarStyle.gridColumnStart,
+          memberBorderWidths: [
+            memberSidebarStyle.borderTopWidth,
+            memberSidebarStyle.borderRightWidth,
+            memberSidebarStyle.borderBottomWidth,
+            memberSidebarStyle.borderLeftWidth,
+          ],
+          memberRadii: [
+            memberSidebarStyle.borderTopLeftRadius,
+            memberSidebarStyle.borderTopRightRadius,
+            memberSidebarStyle.borderBottomRightRadius,
+            memberSidebarStyle.borderBottomLeftRadius,
+          ],
+          memberBackground: memberSidebarStyle.backgroundColor,
+          memberPanelWidth: Math.round(memberBox.width * 100) / 100,
+          memberPanelHeight: Math.round(memberBox.height * 100) / 100,
+          memberPanelTopDelta: Math.round((memberBox.top - headerBox.top) * 100) / 100,
+          memberPanelBottomDelta: Math.round((memberBox.bottom - mainBox.bottom) * 100) / 100,
+          memberPanelHeightMatchesHeaderAndMain:
+            Math.abs(memberBox.height - headerBox.height - mainBox.height) < 0.5,
+          memberContentTop: memberContentStyle.top,
+          memberContentTopOffset: Math.round((memberContentBox.top - memberBox.top) * 100) / 100,
+          memberHeadingTopOffset: Math.round((memberHeadingBox.top - memberBox.top) * 100) / 100,
+          memberHeadingTopFromHeader: Math.round((memberHeadingBox.top - headerBox.top) * 100) / 100,
+          memberListMarginTop: memberListStyle.marginTop,
+          memberListGapAfterHeading: Math.round((memberListBox.top - memberHeadingBox.bottom) * 100) / 100,
+          memberCategoryTopAfterHeading: Math.round((memberCategoryBox.top - memberHeadingBox.top) * 100) / 100,
+          memberPanelMarked: memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar"),
+          memberHeadingMarked: memberHeadingProbe.hasAttribute("data-arachnid-member-heading"),
+          memberListMarked: memberListProbe.hasAttribute("data-arachnid-member-list"),
+          headerAndMainAligned:
+            Math.abs(headerBox.left - mainBox.left) < 0.5 &&
+            Math.abs(headerBox.right - mainBox.right) < 0.5,
+          headerTouchesMain: Math.abs(headerBox.bottom - mainBox.top) < 0.5,
+          memberStartsBesideHeader: Math.abs(memberBox.top - headerBox.top) < 0.5,
+          memberEndsBesideMain: Math.abs(memberBox.bottom - mainBox.bottom) < 0.5,
+          memberGap: Math.round((memberBox.left - mainBox.right) * 100) / 100,
+          composerSeparator: chatComposerStyle.borderTopWidth,
+          composerHeight: Math.round(composerBox.height * 100) / 100,
+          composerFootprintHeight: Math.round(composerFootprintHeight * 100) / 100,
+          composerPaddingTop: chatComposerStyle.paddingTop,
+          composerMarginBottom: chatComposerStyle.marginBottom,
+          composerSurfaceHeight: Math.round(composerSurfaceBox.height * 100) / 100,
+          composerSurfaceTopInset: Math.round((composerSurfaceBox.top - composerBox.top) * 100) / 100,
+          composerFootprintCenterOffset:
+            Math.round(
+              (composerSurfaceBox.top + composerSurfaceBox.height / 2 - composerFootprintCenter) *
+                100,
+            ) / 100,
+          composerBottomGap:
+            Math.round(
+              (mainBox.bottom - Number.parseFloat(chatMainStyle.borderBottomWidth) -
+                composerSurfaceBox.bottom) *
+                100,
+            ) / 100,
+          jumpToComposerGap:
+            Math.round((composerBox.top - jumpToBottomBox.bottom) * 100) / 100,
+          jumpToInputGap:
+            Math.round((composerSurfaceBox.top - jumpToBottomBox.bottom) * 100) / 100,
+          jumpToBottomMargin: chatJumpToBottomStyle.marginBottom,
+          newMessagesMargin: chatNewMessagesStyle.marginBottom,
+          composerAlignItems: chatComposerStyle.alignItems,
+          composerSurfaceAlignItems: chatComposerSurfaceStyle.alignItems,
+          composerSurfaceRadius: chatComposerSurfaceStyle.borderTopLeftRadius,
+          composerSurfaceBackground: chatComposerSurfaceStyle.backgroundColor,
+          composerControlAlignItems: [
+            chatStartControlStyle.alignItems,
+            chatEndControlStyle.alignItems,
+          ],
+          composerControlCenterOffsets: [
+            verticalCenterOffset(startButtonBox, composerSurfaceBox),
+            verticalCenterOffset(editorBox, composerSurfaceBox),
+            verticalCenterOffset(endButtonBox, composerSurfaceBox),
+            verticalCenterOffset(sendButtonBox, composerSurfaceBox),
+          ],
+          sendButtonSize: [
+            Math.round(sendButtonBox.width * 100) / 100,
+            Math.round(sendButtonBox.height * 100) / 100,
+          ],
+          sendButtonRadii: [
+            chatSendButtonStyle.borderTopLeftRadius,
+            chatSendButtonStyle.borderTopRightRadius,
+            chatSendButtonStyle.borderBottomRightRadius,
+            chatSendButtonStyle.borderBottomLeftRadius,
+          ],
+        };
+      };
+      const chatFrameMetrics = readChatFrameMetrics();
+      viewAsBannerProbe.remove();
+      await frame();
+      await frame();
+      const chatFrameNoBannerMetrics = readChatFrameMetrics();
+
+      // Click the real icon-shaped header input, then type only in the newly
+      // inserted side-panel field. Its change is forwarded through the native
+      // SearchBox contract and refreshes the modeled result list.
+      chatSearchProbe.click();
+      let channelSearchInput = await waitFor(
+        () => memberSidebarProbe.querySelector("[data-arachnid-channel-search-input]"),
+        3000,
+        25,
+      );
+      const sidebarOpenedByClick = Boolean(channelSearchInput) &&
+        channelSearchState.state === "search" &&
+        memberSidebarProbe.hasAttribute("data-arachnid-search-sidebar") &&
+        channelSearchInput.value === "" &&
+        document.activeElement === channelSearchInput &&
+        channelSearchInput.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe;
+      const sidebarOpenDetails = {
+        inputFound: Boolean(channelSearchInput),
+        state: channelSearchState.state,
+        initialQuery: channelSearchState.query,
+        fieldIsInSidebar: channelSearchInput?.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe,
+        fieldValue: channelSearchInput?.value,
+        fieldFocused: document.activeElement === channelSearchInput,
+      };
+      await check(
+        "поиск: нажатие на кнопку-лупу открывает боковую панель с пустым полем",
+        sidebarOpenedByClick,
+        sidebarOpenDetails,
+      );
+
+      const sidebarQuery = "stoat search query 42";
+      if (channelSearchInput) {
+        channelSearchInput.value = sidebarQuery;
+        channelSearchInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const sidebarQueryUpdated = await waitFor(
+        () =>
+          channelSearchState.state === "search" &&
+          channelSearchState.query === sidebarQuery &&
+          searchResultsProbe?.textContent === `Result for: ${sidebarQuery}`,
+        3000,
+        25,
+      );
+      channelSearchInput = memberSidebarProbe.querySelector("[data-arachnid-channel-search-input]");
+      const searchPanelStyle = getComputedStyle(memberSidebarProbe);
+      const searchPanelBox = memberSidebarProbe.getBoundingClientRect();
+      const searchHeaderBox = chatHeaderProbe.getBoundingClientRect();
+      const searchMainBox = chatMainProbe.getBoundingClientRect();
+      const searchFieldBox = channelSearchInput?.closest("[data-arachnid-channel-search-field]")?.getBoundingClientRect();
+      const searchInputBox = channelSearchInput?.getBoundingClientRect();
+      const searchCloseButton = memberSidebarProbe.querySelector("[data-arachnid-channel-search-close]");
+      const searchCloseStyle = searchCloseButton ? getComputedStyle(searchCloseButton) : null;
+      const searchCloseBox = searchCloseButton?.getBoundingClientRect();
+      const searchTitleProbe = memberSidebarProbe.querySelector("[data-arachnid-search-title]");
+      const searchTitleStyle = searchTitleProbe ? getComputedStyle(searchTitleProbe) : null;
+      const searchTitleBox = searchTitleProbe?.getBoundingClientRect();
+      const searchSortProbe = memberSidebarProbe.querySelector("[data-arachnid-search-sort]");
+      const searchSortStyle = searchSortProbe ? getComputedStyle(searchSortProbe) : null;
+      const searchSortBox = searchSortProbe?.getBoundingClientRect();
+      const searchSortTrackStyle = searchSortProbe ? getComputedStyle(searchSortProbe, "::before") : null;
+      const searchSortButtons = searchSortProbe ? [...searchSortProbe.children] : [];
+      const searchSortButtonBoxes = searchSortButtons.map((button) => button.getBoundingClientRect());
+      const searchSortActiveIndex = searchSortButtons.findIndex(
+        (button) => button.getAttribute("aria-pressed") === "true",
+      );
+      const searchSortActiveStyle = searchSortActiveIndex >= 0
+        ? getComputedStyle(searchSortButtons[searchSortActiveIndex])
+        : null;
+      const searchWideStyle = searchSortProbe?.parentElement
+        ? getComputedStyle(searchSortProbe.parentElement)
+        : null;
+      const searchResultsBox = searchResultsProbe?.getBoundingClientRect();
+      const searchPanelCenter = (searchPanelBox.left + searchPanelBox.right) / 2;
+      const searchGeometry = {
+        state: channelSearchState.state,
+        query: channelSearchState.query,
+        result: searchResultsProbe?.textContent,
+        panelWidth: Math.round(searchPanelBox.width * 100) / 100,
+        panelHeight: Math.round(searchPanelBox.height * 100) / 100,
+        panelTopDelta: Math.round((searchPanelBox.top - searchHeaderBox.top) * 100) / 100,
+        panelBottomDelta: Math.round((searchPanelBox.bottom - searchMainBox.bottom) * 100) / 100,
+        panelHeightMatchesHeaderAndMain:
+          Math.abs(searchPanelBox.height - searchHeaderBox.height - searchMainBox.height) < 0.5,
+        resultsTopInset: searchResultsBox
+          ? Math.round((searchResultsBox.top - searchPanelBox.top) * 100) / 100
+          : null,
+        resultsTopDeltaFromHeader: searchResultsBox
+          ? Math.round((searchResultsBox.top - searchHeaderBox.top) * 100) / 100
+          : null,
+        panelGap: Math.round((searchPanelBox.left - searchMainBox.right) * 100) / 100,
+        panelBorderWidths: [
+          searchPanelStyle.borderTopWidth,
+          searchPanelStyle.borderRightWidth,
+          searchPanelStyle.borderBottomWidth,
+          searchPanelStyle.borderLeftWidth,
+        ],
+        panelRadius: searchPanelStyle.borderTopLeftRadius,
+        panelBackground: searchPanelStyle.backgroundColor,
+        scrollbarGutter: searchPanelStyle.scrollbarGutter,
+        scrollHeight: memberSidebarProbe.scrollHeight,
+        clientHeight: memberSidebarProbe.clientHeight,
+        widePaddingRight: searchWideStyle?.paddingRight ?? null,
+        fieldCenterOffset: searchFieldBox
+          ? Math.round(((searchFieldBox.left + searchFieldBox.right) / 2 - searchPanelCenter) * 100) / 100
+          : null,
+        titleCenterOffset: searchTitleBox
+          ? Math.round(((searchTitleBox.left + searchTitleBox.right) / 2 - searchPanelCenter) * 100) / 100
+          : null,
+        titleTextAlign: searchTitleStyle?.textAlign ?? null,
+        sortCenterOffset: searchSortBox
+          ? Math.round(((searchSortBox.left + searchSortBox.right) / 2 - searchPanelCenter) * 100) / 100
+          : null,
+        sortMarked: Boolean(searchSortProbe),
+        sortDisplay: searchSortStyle?.display ?? null,
+        sortHeight: searchSortBox ? Math.round(searchSortBox.height * 100) / 100 : null,
+        sortRadius: searchSortStyle?.borderTopLeftRadius ?? null,
+        sortBackground: searchSortStyle?.backgroundColor ?? null,
+        sortTrackBackground: searchSortTrackStyle?.backgroundColor ?? null,
+        sortActiveIndex: searchSortActiveIndex,
+        sortActiveColor: searchSortActiveStyle?.color ?? null,
+        sortButtonLabels: searchSortButtons.map((button) => button.textContent.trim()),
+        sortButtonHeights: searchSortButtonBoxes.map((box) => Math.round(box.height * 100) / 100),
+        sortButtonWidths: searchSortButtonBoxes.map((box) => Math.round(box.width * 100) / 100),
+        fieldTopInset: searchFieldBox ? Math.round((searchFieldBox.top - searchPanelBox.top) * 100) / 100 : null,
+        inputTopInset: searchInputBox ? Math.round((searchInputBox.top - searchPanelBox.top) * 100) / 100 : null,
+        inputSize: searchInputBox
+          ? [Math.round(searchInputBox.width * 100) / 100, Math.round(searchInputBox.height * 100) / 100]
+          : null,
+        inputInSearchPanel: channelSearchInput?.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe,
+        resultsInSearchPanel: searchResultsProbe?.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe,
+        resultsTopMovesWithPanel:
+          searchResultsBox !== null &&
+          searchResultsBox !== undefined &&
+          Math.abs(
+            searchResultsBox.top - searchPanelBox.top -
+              (searchResultsBox.top - searchHeaderBox.top),
+          ) < 0.5,
+        resultsVisibleBeforeMainBottom:
+          searchResultsBox !== null &&
+          searchResultsBox !== undefined &&
+          searchResultsBox.top < searchMainBox.bottom,
+        closeButtonVisible:
+          Boolean(searchCloseButton) &&
+          searchCloseStyle?.display === "flex" &&
+          Boolean(searchCloseBox?.width && searchCloseBox?.height),
+        closeButtonSize: searchCloseBox
+          ? [Math.round(searchCloseBox.width * 100) / 100, Math.round(searchCloseBox.height * 100) / 100]
+          : null,
+        closeButtonBorderWidth: searchCloseStyle?.borderTopWidth ?? null,
+        closeButtonRadius: searchCloseStyle?.borderTopLeftRadius ?? null,
+        closeButtonCursor: searchCloseStyle?.cursor ?? null,
+        closeButtonLabel: searchCloseButton?.getAttribute("aria-label") ?? null,
+        closeIconText: searchCloseButton?.querySelector(".material-symbols-outlined")?.textContent.trim() ?? null,
+      };
+      await check(
+        "поиск: запрос из поля панели передаётся поиску и обновляет результаты",
+        sidebarQueryUpdated && channelSearchInput?.value === sidebarQuery,
+        { ...searchGeometry, forwarded: sidebarQueryUpdated },
+      );
+      await check(
+        "поиск: сортировка и содержимое центрированы с учётом скроллбара; крестик видим",
+        searchGeometry.panelWidth === 360 &&
+          searchGeometry.panelHeightMatchesHeaderAndMain &&
+          Math.abs(searchGeometry.panelTopDelta) < 0.5 &&
+          Math.abs(searchGeometry.panelBottomDelta) < 0.5 &&
+          searchGeometry.panelGap === 12 &&
+          searchGeometry.panelBorderWidths.every((width) => width === "1px") &&
+          searchGeometry.panelRadius === "18px" &&
+          searchGeometry.panelBackground === "rgb(250, 250, 250)" &&
+          searchGeometry.scrollbarGutter === "stable both-edges" &&
+          searchGeometry.scrollHeight > searchGeometry.clientHeight &&
+          searchGeometry.widePaddingRight === "0px" &&
+          Math.abs(searchGeometry.fieldCenterOffset) < 0.5 &&
+          Math.abs(searchGeometry.titleCenterOffset) < 0.5 &&
+          searchGeometry.titleTextAlign === "center" &&
+          Math.abs(searchGeometry.sortCenterOffset) < 0.5 &&
+          searchGeometry.sortMarked &&
+          searchGeometry.sortDisplay === "grid" &&
+          searchGeometry.sortHeight === 56 &&
+          searchGeometry.sortRadius === "18px" &&
+          searchGeometry.sortTrackBackground === "rgb(120, 160, 220)" &&
+          searchGeometry.sortActiveIndex === 1 &&
+          searchGeometry.sortActiveColor === "rgb(250, 250, 250)" &&
+          searchGeometry.sortButtonLabels.join() === "Актуальные,Последние,Старые" &&
+          searchGeometry.sortButtonHeights.every((height) => height === 46) &&
+          Math.max(...searchGeometry.sortButtonWidths) - Math.min(...searchGeometry.sortButtonWidths) < 0.5 &&
+          searchGeometry.fieldTopInset === 1 &&
+          searchGeometry.inputTopInset === 13 &&
+          searchGeometry.inputSize?.[0] >= 240 &&
+          searchGeometry.inputSize?.[1] === 40 &&
+          searchGeometry.inputInSearchPanel &&
+          searchGeometry.resultsInSearchPanel &&
+          searchGeometry.resultsTopMovesWithPanel &&
+          Math.abs(searchGeometry.resultsTopDeltaFromHeader - searchGeometry.resultsTopInset) < 0.5 &&
+          searchGeometry.resultsTopInset < 160 &&
+          searchGeometry.resultsVisibleBeforeMainBottom &&
+          searchGeometry.resultsTopInset > searchGeometry.inputTopInset + searchGeometry.inputSize[1] &&
+          searchGeometry.closeButtonVisible &&
+          searchGeometry.closeButtonSize?.[0] === 40 &&
+          searchGeometry.closeButtonSize?.[1] === 40 &&
+          searchGeometry.closeButtonBorderWidth === "1px" &&
+          searchGeometry.closeButtonRadius === "12px" &&
+          searchGeometry.closeButtonCursor === "pointer" &&
+          searchGeometry.closeButtonLabel === "Close search" &&
+          searchGeometry.closeIconText === "close",
+        searchGeometry,
+        { measured: true },
+      );
+
+      searchCloseButton?.click();
+      const membersRestored = await waitFor(
+        () =>
+          channelSearchState.state === "default" &&
+          channelSearchState.query === "" &&
+          chatSearchProbe.value === "" &&
+          memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar") &&
+          !memberSidebarProbe.querySelector("[data-arachnid-channel-search-field]"),
+        3000,
+        25,
+      );
+      await check("поиск: видимый крестик закрывает меню и возвращает список участников", membersRestored, {
+        state: channelSearchState.state,
+        query: channelSearchState.query,
+        headerQuery: chatSearchProbe.value,
+        memberPanelMarked: memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar"),
+        searchFieldPresent: Boolean(memberSidebarProbe.querySelector("[data-arachnid-channel-search-field]")),
+      });
+
+      chatJumpToBottomProbe.anchor.remove();
+      await frame();
+      await frame();
+      const newMessagesMarginWithoutJumpWithMedia =
+        getComputedStyle(chatNewMessagesProbe.pill).marginBottom;
+      chatMediaAnchorProbe.remove();
+      await frame();
+      await frame();
+      const newMessagesMarginWithoutJumpAtTop =
+        getComputedStyle(chatNewMessagesProbe.pill).marginBottom;
+      chatMainProbe.insertBefore(chatMediaAnchorProbe, chatNewMessagesProbe.anchor);
+      chatMainProbe.insertBefore(chatJumpToBottomProbe.anchor, chatComposerProbe);
+      await frame();
+      await frame();
+      memberSidebarProbe.remove();
+      await frame();
+      await frame();
+      const noSidebarPageStyle = getComputedStyle(chatPageProbe);
+      const noSidebarPageBox = chatPageProbe.getBoundingClientRect();
+      const noSidebarHeaderBox = chatHeaderProbe.getBoundingClientRect();
+      const noSidebarMainBox = chatMainProbe.getBoundingClientRect();
+      const noSidebarMetrics = {
+        columnGap: noSidebarPageStyle.columnGap,
+        headerAndMainAligned:
+          Math.abs(noSidebarHeaderBox.left - noSidebarMainBox.left) < 0.5 &&
+          Math.abs(noSidebarHeaderBox.right - noSidebarMainBox.right) < 0.5,
+        headerAndMainFillPage:
+          Math.abs(noSidebarHeaderBox.left - noSidebarPageBox.left) < 0.5 &&
+          Math.abs(noSidebarHeaderBox.right - noSidebarPageBox.right) < 0.5,
+      };
+      const mobileSearchProbe = document.createElement("button");
+      mobileSearchProbe.type = "button";
+      mobileSearchProbe.setAttribute("aria-label", "mobile search probe");
+      mobileSearchProbe.style.cssText =
+        "box-sizing:border-box;flex:0 0 40px;width:40px;height:40px;padding:0;border:0;";
+      const mobileSearchSymbolProbe = document.createElement("span");
+      mobileSearchSymbolProbe.className = "material-symbols-outlined";
+      mobileSearchSymbolProbe.textContent = "search";
+      mobileSearchProbe.append(mobileSearchSymbolProbe);
+      chatSearchProbe.replaceWith(mobileSearchProbe);
+      await frame();
+      await frame();
+      const mobileActionGroupStyle = getComputedStyle(chatHeaderProbe, "::before");
+      const mobileHeaderStyle = getComputedStyle(chatHeaderProbe);
+      const mobileHeaderBox = chatHeaderProbe.getBoundingClientRect();
+      const mobileSearchButtonStyle = getComputedStyle(mobileSearchProbe);
+      const mobileSearchButtonBox = mobileSearchProbe.getBoundingClientRect();
+      const mobileSearchIconStyle = getComputedStyle(mobileSearchProbe, "::after");
+      const mobileSearchSymbolStyle = getComputedStyle(mobileSearchSymbolProbe);
+      const mobileActionMetrics = {
+        actionGroupSize: [
+          Number.parseFloat(mobileActionGroupStyle.width),
+          Number.parseFloat(mobileActionGroupStyle.height),
+        ],
+        actionGroupRadius: mobileActionGroupStyle.borderTopLeftRadius,
+        actionGroupBackground: mobileActionGroupStyle.backgroundColor,
+        actionGroupBorderWidth: mobileActionGroupStyle.borderTopWidth,
+        actionGroupEndInset:
+          Number.parseFloat(mobileActionGroupStyle.right) +
+          Number.parseFloat(mobileHeaderStyle.borderRightWidth),
+        actionGroupDividerVisible:
+          mobileActionGroupStyle.backgroundImage.includes("linear-gradient"),
+        searchButtonEndInset:
+          Math.round((mobileHeaderBox.right - mobileSearchButtonBox.right) * 100) / 100,
+        searchButtonSize: [
+          Math.round(mobileSearchButtonBox.width * 100) / 100,
+          Math.round(mobileSearchButtonBox.height * 100) / 100,
+        ],
+        searchButtonMarginEnd: mobileSearchButtonStyle.marginInlineEnd,
+        searchIconVisible: hasSvgMask(mobileSearchIconStyle),
+        originalSearchIconHidden: mobileSearchSymbolStyle.display === "none",
+      };
+      mobileSearchProbe.replaceWith(chatSearchProbe);
+      await frame();
+      await frame();
+      chatFrameProbe.remove();
+      const chatFrameMatches = (metrics, headerRow, contentRow) =>
+        metrics.hostPaddingLeft === "0px" &&
+        metrics.pageDisplay === "grid" &&
+        metrics.pageBorderWidth === "0px" &&
+        metrics.pageColumnGap === "12px" &&
+        metrics.contentDisplay === "contents" &&
+        metrics.headerGridRow === headerRow &&
+        metrics.headerGridColumn === "1" &&
+        metrics.headerBorderWidths.every((width) => width === "1px") &&
+        metrics.headerMargins.every((margin) => margin === "0px") &&
+        metrics.headerRadii.every((radius) => radius === "18px") &&
+        metrics.headerHeight === 56 &&
+        metrics.composerSurfaceHeight === 56 &&
+        metrics.headerMatchesComposerSurface &&
+        metrics.actionGroupSize[0] === 190 &&
+        metrics.actionGroupSize[1] === 40 &&
+        metrics.actionGroupRadius === "12px" &&
+        metrics.actionGroupBackground === "rgb(250, 250, 250)" &&
+        metrics.actionGroupBorderWidth === "1px" &&
+        metrics.actionGroupEndInset === 27 &&
+        metrics.actionGroupDividerVisible &&
+        metrics.searchButtonEndInset === 35 &&
+        metrics.searchIconRightInset === 43 &&
+        metrics.searchButtonSize[0] === 36 &&
+        metrics.searchButtonSize[1] === 36 &&
+        metrics.searchButtonRadius.every((radius) => Number.parseFloat(radius) >= 20) &&
+        metrics.searchButtonCursor === "pointer" &&
+        metrics.searchButtonIconVisible &&
+        metrics.mainGridRow === contentRow &&
+        metrics.mainGridColumn === "1" &&
+        metrics.mainBorderWidths.join() === "0px,1px,1px,1px" &&
+        metrics.mainMargins.every((margin) => margin === "0px") &&
+        metrics.mainBottomRadii.every((radius) => radius === "18px") &&
+        metrics.mainBackground === "rgb(250, 250, 250)" &&
+        metrics.mainPaddingTop === "0px" &&
+        metrics.memberGridRow === headerRow &&
+        metrics.memberGridColumn === "2" &&
+        metrics.memberBorderWidths.every((width) => width === "1px") &&
+        metrics.memberRadii.every((radius) => radius === "18px") &&
+        metrics.memberBackground === "rgb(250, 250, 250)" &&
+        metrics.memberPanelWidth === 160 &&
+        metrics.memberPanelHeightMatchesHeaderAndMain &&
+        Math.abs(metrics.memberPanelTopDelta) < 0.5 &&
+        Math.abs(metrics.memberPanelBottomDelta) < 0.5 &&
+        metrics.memberContentTop === "-4px" &&
+        metrics.memberContentTopOffset === -3 &&
+        metrics.memberHeadingTopOffset === 9 &&
+        metrics.memberListMarginTop === "12px" &&
+        Math.abs(metrics.memberListGapAfterHeading) < 0.5 &&
+        metrics.memberCategoryTopAfterHeading >= 40 &&
+        metrics.memberPanelMarked &&
+        metrics.memberHeadingMarked &&
+        metrics.memberListMarked &&
+        metrics.headerAndMainAligned &&
+        metrics.headerTouchesMain &&
+        metrics.memberStartsBesideHeader &&
+        metrics.memberEndsBesideMain &&
+        metrics.memberGap === 12 &&
+        metrics.composerSeparator === "1px" &&
+        metrics.composerSurfaceRadius === "0px" &&
+        metrics.composerSurfaceBackground === "rgba(0, 0, 0, 0)" &&
+        metrics.sendButtonSize[0] === 48 &&
+        metrics.sendButtonSize[1] === 56 &&
+        metrics.sendButtonRadii.every((radius) => radius === "12px");
+      const mobileActionsMatch =
+        mobileActionMetrics.actionGroupSize[0] === 190 &&
+        mobileActionMetrics.actionGroupSize[1] === 40 &&
+        mobileActionMetrics.actionGroupRadius === "12px" &&
+        mobileActionMetrics.actionGroupBackground === "rgb(250, 250, 250)" &&
+        mobileActionMetrics.actionGroupBorderWidth === "1px" &&
+        mobileActionMetrics.actionGroupEndInset === 27 &&
+        mobileActionMetrics.actionGroupDividerVisible &&
+        mobileActionMetrics.searchButtonEndInset === 35 &&
+        mobileActionMetrics.searchButtonSize[0] === 36 &&
+        mobileActionMetrics.searchButtonSize[1] === 36 &&
+        mobileActionMetrics.searchButtonMarginEnd === "22px" &&
+        mobileActionMetrics.searchIconVisible &&
+        mobileActionMetrics.originalSearchIconHidden;
+      const memberSidebarContentMatches = (metrics, headerRow) =>
+        metrics.memberGridRow === headerRow &&
+        metrics.memberGridColumn === "2" &&
+        metrics.memberPanelWidth === 160 &&
+        metrics.memberPanelHeightMatchesHeaderAndMain &&
+        Math.abs(metrics.memberPanelTopDelta) < 0.5 &&
+        Math.abs(metrics.memberPanelBottomDelta) < 0.5 &&
+        metrics.memberContentTop === "-4px" &&
+        metrics.memberContentTopOffset === -3 &&
+        metrics.memberHeadingTopOffset === 9 &&
+        metrics.memberHeadingTopFromHeader === 9 &&
+        metrics.memberListMarginTop === "12px" &&
+        Math.abs(metrics.memberListGapAfterHeading) < 0.5 &&
+        metrics.memberCategoryTopAfterHeading >= 40 &&
+        metrics.memberPanelMarked &&
+        metrics.memberHeadingMarked &&
+        metrics.memberListMarked &&
+        metrics.memberStartsBesideHeader &&
+        metrics.memberEndsBesideMain;
+      await check(
+        "участники: счётчик у заголовка, список начинается ниже с проверенным отступом",
+        memberSidebarContentMatches(chatFrameMetrics, "2") &&
+          memberSidebarContentMatches(chatFrameNoBannerMetrics, "1"),
+        { withViewAsBanner: chatFrameMetrics, withoutViewAsBanner: chatFrameNoBannerMetrics },
+        { measured: true },
+      );
+      await check(
+        "arachnid: компактные действия и скруглённый квадрат кнопки отправки",
+        chatFrameMatches(chatFrameMetrics, "2", "3") &&
+          chatFrameMatches(chatFrameNoBannerMetrics, "1", "2") &&
+          mobileActionsMatch &&
+          noSidebarMetrics.columnGap === "0px" &&
+          noSidebarMetrics.headerAndMainAligned &&
+          noSidebarMetrics.headerAndMainFillPage,
+        {
+          withViewAsBanner: chatFrameMetrics,
+          withoutViewAsBanner: chatFrameNoBannerMetrics,
+          mobileActions: mobileActionMetrics,
+          withoutMemberSidebar: noSidebarMetrics,
+        },
+        { measured: true },
+      );
+      const composerGeometryMatches = (metrics) =>
+        metrics.jumpToComposerGap === 0 &&
+        Math.abs(metrics.jumpToInputGap - 10.5) < 0.5 &&
+        metrics.jumpToBottomMargin === "0px" &&
+        metrics.newMessagesMargin === "7px" &&
+        metrics.composerHeight === 65 &&
+        metrics.composerFootprintHeight === 77 &&
+        metrics.composerPaddingTop === "8px" &&
+        metrics.composerMarginBottom === "12px" &&
+        metrics.composerSurfaceHeight === 56 &&
+        Math.abs(metrics.composerSurfaceTopInset - 10.5) < 0.5 &&
+        Math.abs(metrics.composerBottomGap - 10.5) < 0.5 &&
+        Math.abs(metrics.composerFootprintCenterOffset) < 0.5 &&
+        metrics.composerAlignItems === "center" &&
+        metrics.composerSurfaceAlignItems === "center" &&
+        metrics.composerControlAlignItems.every((value) => value === "center") &&
+        metrics.composerControlCenterOffsets.every((offset) => Math.abs(offset) < 0.5);
+      await check(
+        "arachnid: высота composer сохранена, содержимое сдвинуто вниз и центрировано по вертикали",
+        composerGeometryMatches(chatFrameMetrics) &&
+          composerGeometryMatches(chatFrameNoBannerMetrics) &&
+          newMessagesMarginWithoutJumpWithMedia === "7px" &&
+          newMessagesMarginWithoutJumpAtTop === "7px",
+        {
+          withViewAsBanner: chatFrameMetrics,
+          withoutViewAsBanner: chatFrameNoBannerMetrics,
+          newMessagesMarginWithoutJumpWithMedia,
+          newMessagesMarginWithoutJumpAtTop,
+        },
+        { measured: true },
+      );
+      // Measure the full mobile panel at the reported 272x1038 viewport. The
+      // baseline deliberately leaves ActionRail in flow; the theme must remove
+      // that 56px strip so the scroller reaches the panel edge.
+      const compactFrame = document.createElement("iframe");
+      compactFrame.setAttribute("aria-hidden", "true");
+      compactFrame.tabIndex = -1;
+      compactFrame.style.cssText = "position:fixed;left:-10000px;top:0;width:272px;height:1038px;border:0;";
+      document.body.append(compactFrame);
+      const compactDocument = await waitFor(() => {
+        const current = compactFrame.contentDocument;
+        return current?.body ? current : null;
+      }, 3000, 25);
+      compactDocument.documentElement.style.cssText = "width:100%;height:100%;";
+      compactDocument.body.style.cssText = "width:100%;height:100%;margin:0;";
+      const compactThemeStyle = compactDocument.createElement("style");
+      compactThemeStyle.textContent = installedThemeCss;
+      const compactOverlay = compactDocument.createElement("div");
+      compactOverlay.className = "settings_overlay";
+      compactOverlay.style.cssText = "box-sizing:border-box;position:relative;display:flex;width:100%;height:100%;overflow:hidden;";
+      const compactSidebar = compactDocument.createElement("div");
+      compactSidebar.className = "settings_sidebar";
+      compactSidebar.style.cssText = "box-sizing:border-box;position:absolute;inset:0 auto 0 0;display:flex;flex:1 0 218px;width:100%;padding-inline-start:12px;";
+      const compactContent = compactDocument.createElement("div");
+      compactContent.style.cssText = "box-sizing:border-box;position:relative;display:flex;flex:1 1 800px;min-width:0;height:100%;overflow:hidden;";
+      const compactScroller = compactDocument.createElement("div");
+      compactScroller.className = "settings_cont";
+      compactScroller.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;width:100%;max-width:740px;min-width:0;height:100%;padding:12px;overflow:auto;";
+      const compactColumn = compactDocument.createElement("div");
+      compactColumn.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;min-width:0;";
+      const compactTitle = compactDocument.createElement("div");
+      compactTitle.className = "title";
+      const compactBody = compactDocument.createElement("div");
+      compactBody.style.cssText = "height:1600px;flex:0 0 auto;";
+      compactColumn.append(compactTitle, compactBody);
+      compactScroller.append(compactColumn);
+      const compactRail = compactDocument.createElement("div");
+      compactRail.className = "e2e-action-rail";
+      compactRail.style.cssText = "box-sizing:border-box;position:sticky;top:0;display:flex;flex:0 0 56px;min-width:56px;width:56px;height:100%;padding:80px 8px 16px;";
+      const compactClose = compactDocument.createElement("div");
+      compactClose.className = "close";
+      const compactCloseButton = compactDocument.createElement("button");
+      compactCloseButton.type = "button";
+      compactCloseButton.textContent = "close";
+      compactClose.append(compactCloseButton);
+      compactRail.append(compactClose);
+      compactContent.append(compactScroller, compactRail);
+      compactOverlay.append(compactSidebar, compactContent);
+      compactDocument.body.append(compactOverlay);
+
+      const compactBaselineScrollerRect = compactScroller.getBoundingClientRect();
+      const compactBaselineContentRect = compactContent.getBoundingClientRect();
+      const compactBaselinePanelRect = compactOverlay.getBoundingClientRect();
+      const compactBaselineGap = Math.round(compactBaselineContentRect.right - compactBaselineScrollerRect.right);
+      compactDocument.head.append(compactThemeStyle);
+      await frame();
+      await frame();
+      const compactScrollerRect = compactScroller.getBoundingClientRect();
+      const compactContentRect = compactContent.getBoundingClientRect();
+      const compactPanelRect = compactOverlay.getBoundingClientRect();
+      const compactRailRect = compactRail.getBoundingClientRect();
+      const compactCloseRect = compactCloseButton.getBoundingClientRect();
+      const compactCloseHit = compactDocument.elementFromPoint(
+        compactCloseRect.left + compactCloseRect.width / 2,
+        compactCloseRect.top + compactCloseRect.height / 2,
+      );
+      const compactMetrics = {
+        viewportSize: [compactFrame.contentWindow.innerWidth, compactFrame.contentWindow.innerHeight],
+        compactMediaActive: compactFrame.contentWindow.matchMedia("(max-width: 840px)").matches,
+        panelSize: [Math.round(compactPanelRect.width), Math.round(compactPanelRect.height)],
+        baselinePanelSize: [Math.round(compactBaselinePanelRect.width), Math.round(compactBaselinePanelRect.height)],
+        scrollerWidth: Math.round(compactScrollerRect.width),
+        scrollerRight: Math.round(compactScrollerRect.right),
+        contentRight: Math.round(compactContentRect.right),
+        panelRight: Math.round(compactPanelRect.right),
+        emptyStripBefore: compactBaselineGap,
+        emptyStripAfter: Math.round(compactContentRect.right - compactScrollerRect.right),
+        stripReduction: compactBaselineGap - Math.round(compactContentRect.right - compactScrollerRect.right),
+        scrollerEndsAtPanelEdge: Math.abs(compactScrollerRect.right - compactPanelRect.right) <= 1,
+        railPosition: compactFrame.contentWindow.getComputedStyle(compactRail).position,
+        railSize: [Math.round(compactRailRect.width), Math.round(compactRailRect.height)],
+        scrollerPaddingEnd: compactFrame.contentWindow.getComputedStyle(compactScroller).paddingInlineEnd,
+        titlePaddingEnd: compactFrame.contentWindow.getComputedStyle(compactTitle).paddingInlineEnd,
+        closeRemainsClickable: compactClose.contains(compactCloseHit),
+      };
+      compactFrame.remove();
+      await check(
+        "arachnid: при 272×1038 окно заканчивается у скроллбара, без правого рельса",
+        compactMetrics.viewportSize[0] === 272 &&
+          compactMetrics.viewportSize[1] === 1038 &&
+          compactMetrics.compactMediaActive &&
+          compactMetrics.panelSize[0] === 272 &&
+          compactMetrics.panelSize[1] === 1038 &&
+          compactMetrics.emptyStripBefore >= 55 &&
+          compactMetrics.stripReduction >= 54 &&
+          compactMetrics.emptyStripAfter <= 1 &&
+          compactMetrics.scrollerEndsAtPanelEdge &&
+          compactMetrics.railPosition === "absolute" &&
+          compactMetrics.railSize[0] === 56 &&
+          compactMetrics.railSize[1] === 72 &&
+          compactMetrics.scrollerPaddingEnd === "8px" &&
+          compactMetrics.titlePaddingEnd === "56px" &&
+          compactMetrics.closeRemainsClickable,
+        compactMetrics,
+        { measured: true },
+      );
+
+      // The fixture follows for-web's SettingsSidebar + SettingsContent +
+      // ActionRail structure. It runs the production settings.js and theme in
+      // WebView2, but is not the live for-web page; do not treat it as visual
+      // proof for the upstream app DOM. The header itself is never prebuilt.
+      const settingsHeader = await waitFor(() => settingsPage.querySelector(":scope > .arachnid-settings-header"), 3000, 50);
+      const headerAccountCard = await waitFor(
+        () => settingsHeader?.querySelector(".arachnid-settings-header-account > .arachnid-settings-header-account-card"),
+        3000,
+        50,
+      );
+      const waitForStableHeaderTitle = () =>
+        waitFor(async () => {
+          const current = settingsHeader?.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+          if (!current?.isConnected) return null;
+          await frame();
+          const next = settingsHeader?.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+          return current === next && next?.isConnected ? next : null;
+        }, 3000, 25);
+      const appearanceHeaderTitle = await waitForStableHeaderTitle();
+      const appearanceActionsInContent = await waitFor(
+        () => settingsColumn.querySelector(":scope > [data-arachnid-appearance=actions]"),
+        3000,
+        50,
+      );
+      const appearanceActionsInHeader = settingsHeader.querySelector("[data-arachnid-appearance=actions]");
+      const headerClose = await waitFor(() => settingsHeader?.querySelector(".arachnid-settings-header-close .close > button"), 3000, 50);
+
+      // Measure the actual .settings_overlay box in the desktop WebView, not
+      // just its scroller. Removing the empty 56px ActionRail allowance narrows
+      // the surface, and its right edge must now coincide with the scroller.
+      const settingsWindowBox = settingsPage.getBoundingClientRect();
+      const settingsContentBox = headerContent.getBoundingClientRect();
+      const settingsScrollerBox = headerScrollPane.getBoundingClientRect();
+      const settingsWindowViewportWidth = window.innerWidth;
+      const settingsWindowMetrics = {
+        desktopMode: window.matchMedia("(min-width: 841px) and (min-height: 601px)").matches,
+        viewportWidth: settingsWindowViewportWidth,
+        actualWidth: Math.round(settingsWindowBox.width),
+        expectedWidth: Math.round(Math.min(900, settingsWindowViewportWidth - 48)),
+        previousWidth: Math.round(Math.min(1060, settingsWindowViewportWidth - 48)),
+        scrollerToContentGap: Math.round(settingsContentBox.right - settingsScrollerBox.right),
+        scrollerToWindowGap: Math.round(settingsWindowBox.right - settingsScrollerBox.right),
+        actionRailPosition: getComputedStyle(headerActionRail).position,
+        actionRailWidth: Math.round(headerActionRail.getBoundingClientRect().width),
+        closeIsMirrored: headerClose.closest(".close")?.dataset.arachnidHeaderMirror === "close",
+      };
+      await check(
+        "arachnid: само окно настроек стало уже, пустой рельс не отнимает ширину скроллера",
+        settingsWindowMetrics.desktopMode &&
+          settingsWindowMetrics.viewportWidth > 948 &&
+          settingsWindowMetrics.actualWidth === settingsWindowMetrics.expectedWidth &&
+          settingsWindowMetrics.actualWidth < settingsWindowMetrics.previousWidth &&
+          Math.abs(settingsWindowMetrics.scrollerToContentGap) <= 1 &&
+          Math.abs(settingsWindowMetrics.scrollerToWindowGap) <= 1 &&
+          settingsWindowMetrics.actionRailPosition === "absolute" &&
+          settingsWindowMetrics.actionRailWidth === 56 &&
+          settingsWindowMetrics.closeIsMirrored,
+        settingsWindowMetrics,
+        { measured: true },
+      );
+
+      const accountSource = settingsPage.querySelector('.settings_sidebar a.button[data-arachnid-header-source="account"]');
+      const titleSource = settingsPage.querySelector('.settings_cont > div > span[data-arachnid-header-source="title"]');
+      const closeSource = settingsPage.querySelector('.e2e-action-rail .close[data-arachnid-header-source="close"] > button');
+      const headerMain = settingsHeader.querySelector(".arachnid-settings-header-main");
+      const headerTitleLink = appearanceHeaderTitle.querySelector(".e2e-breadcrumb-link");
+      let accountForwarded = false;
+      let titleLinkForwarded = false;
+      let closeForwarded = false;
+      accountSource?.addEventListener("click", () => (accountForwarded = true));
+      titleSource?.querySelector(".e2e-breadcrumb-link")?.addEventListener("click", () => (titleLinkForwarded = true));
+      closeSource?.addEventListener("click", () => (closeForwarded = true));
+      headerAccountCard.click();
+      headerTitleLink?.click();
+      headerClose.click();
+
+      const accountBox = headerAccountCard.getBoundingClientRect();
+      const appearanceTitleBox = appearanceHeaderTitle.getBoundingClientRect();
+      const appearanceActionsBox = appearanceActionsInContent.getBoundingClientRect();
+      const appearanceColumnBox = settingsColumn.getBoundingClientRect();
+      const accountStyle = getComputedStyle(headerAccountCard);
+      const titleStyle = getComputedStyle(appearanceHeaderTitle);
+      const closeStyle = getComputedStyle(headerClose);
+      const headerBandStyle = getComputedStyle(settingsHeader);
+      const appearanceHeaderLayout = {
+        bandHeight: Math.round(Number.parseFloat(headerBandStyle.height)),
+        headerDisplay: getComputedStyle(settingsPage).display,
+        accountMinHeight: accountStyle.minHeight,
+        accountRadius: accountStyle.borderTopLeftRadius,
+        accountText: headerAccountCard.textContent.trim(),
+        accountToTitleCenter: Math.round(Math.abs(accountBox.top + accountBox.height / 2 - (appearanceTitleBox.top + appearanceTitleBox.height / 2))),
+        accountIsInDedicatedSlot: headerAccountCard.parentElement === settingsHeader.querySelector(".arachnid-settings-header-account") &&
+          accountSource?.parentElement.classList.contains("e2e-prepend") &&
+          settingsPage.querySelectorAll(".e2e-group").length >= 4,
+        sourceAccountHidden: accountSource && getComputedStyle(accountSource).display === "none" && accountSource.getAttribute("aria-hidden") === "true",
+        titlePosition: titleStyle.position,
+        titleFont: {
+          family: titleStyle.fontFamily,
+          size: titleStyle.fontSize,
+          lineHeight: titleStyle.lineHeight,
+          weight: titleStyle.fontWeight,
+          letterSpacing: titleStyle.letterSpacing,
+        },
+        titleIsInHeader: appearanceHeaderTitle.parentElement === headerMain && titleSource?.getAttribute("aria-hidden") === "true" &&
+          getComputedStyle(titleSource).display === "none",
+        titleHeight: Math.round(appearanceTitleBox.height),
+        actionsInContent: appearanceActionsInContent.parentElement === settingsColumn &&
+          appearanceActionsInContent.previousElementSibling === titleSource,
+        actionsAbsentFromHeader: !appearanceActionsInHeader,
+        actionsCenterOffset: Math.round(Math.abs(
+          appearanceActionsBox.left + appearanceActionsBox.width / 2 - (appearanceColumnBox.left + appearanceColumnBox.width / 2),
+        )),
+        closeSize: [closeStyle.width, closeStyle.height],
+        closeRadius: closeStyle.borderTopLeftRadius,
+        nativeAccountClick: accountForwarded,
+        nativeBreadcrumbClick: titleLinkForwarded,
+        nativeCloseClick: closeForwarded,
+      };
+      await check(
+        "arachnid: зеркала аккаунта и заголовка в шапке, кнопки внешнего вида — под заголовком в содержимом",
+        appearanceHeaderLayout.bandHeight === 72 &&
+          appearanceHeaderLayout.headerDisplay === "grid" &&
+          appearanceHeaderLayout.accountMinHeight === "56px" &&
+          appearanceHeaderLayout.accountRadius === "16px" &&
+          appearanceHeaderLayout.accountText.includes("My Account") &&
+          appearanceHeaderLayout.accountToTitleCenter <= 8 &&
+          appearanceHeaderLayout.accountIsInDedicatedSlot &&
+          appearanceHeaderLayout.sourceAccountHidden &&
+          appearanceHeaderLayout.titlePosition === "static" &&
+          appearanceHeaderLayout.titleFont.size === "22px" &&
+          appearanceHeaderLayout.titleFont.lineHeight === "28px" &&
+          appearanceHeaderLayout.titleFont.weight === "550" &&
+          ["0px", "normal"].includes(appearanceHeaderLayout.titleFont.letterSpacing) &&
+          appearanceHeaderLayout.titleIsInHeader &&
+          appearanceHeaderLayout.titleHeight >= 56 &&
+          appearanceHeaderLayout.actionsInContent &&
+          appearanceHeaderLayout.actionsAbsentFromHeader &&
+          appearanceHeaderLayout.actionsCenterOffset <= 1 &&
+          appearanceHeaderLayout.closeSize[0] === "40px" &&
+          appearanceHeaderLayout.closeSize[1] === "40px" &&
+          Number.parseFloat(appearanceHeaderLayout.closeRadius) >= 20 &&
+          appearanceHeaderLayout.nativeAccountClick &&
+          appearanceHeaderLayout.nativeBreadcrumbClick &&
+          appearanceHeaderLayout.nativeCloseClick,
+        appearanceHeaderLayout,
+        { measured: true },
+      );
+
+      // Simulate the stock client, where the Arachnid layout marker is
+      // absent, without replacing the live settings header or app stylesheet.
+      settingsPage.style.setProperty("--arachnid-theme-settings-action-layout", "inline");
+      triggerSettingsScan();
+      const clientAppearanceActions = await waitFor(() => {
+        const actions = pageTitle.querySelector(':scope > [data-arachnid-appearance="actions"]');
+        return actions && pageTitle.hasAttribute("data-arachnid-title-row") ? actions : null;
+      }, 3000, 50);
+      const clientAppearanceInlineMetrics = clientAppearanceActions
+        ? await measureInlineHeadingActions(pageTitle, ".e2e-breadcrumb-current", '[data-arachnid-appearance="actions"]')
+        : null;
+      const clientAppearanceLayout = {
+        actionsInTitle: clientAppearanceActions?.parentElement === pageTitle,
+        themeOnlyRowClassRemoved: !clientAppearanceActions?.classList.contains("arachnid-page-actions"),
+        titleRowMarker: pageTitle.hasAttribute("data-arachnid-title-row"),
+        labels: [...(clientAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
+        inline: clientAppearanceInlineMetrics,
+      };
+      await check(
+        "клиент: каталог тем, папка и QuickCSS стоят напротив заголовка «Внешний вид»",
+        clientAppearanceLayout.actionsInTitle &&
+          clientAppearanceLayout.themeOnlyRowClassRemoved &&
+          clientAppearanceLayout.titleRowMarker &&
+          ["Каталог,Папка,QuickCSS", "Catalog,Folder,QuickCSS"].includes(clientAppearanceLayout.labels.join()) &&
+          clientAppearanceInlineMetrics?.display === "flex" &&
+          clientAppearanceInlineMetrics.actionsInHeading &&
+          clientAppearanceInlineMetrics.headingAndActionsCentered &&
+          clientAppearanceInlineMetrics.actionsAfterHeading &&
+          clientAppearanceInlineMetrics.actionsRightAligned &&
+          clientAppearanceInlineMetrics.buttonCount === 3 &&
+          clientAppearanceInlineMetrics.buttonRows === 1,
+        clientAppearanceLayout,
+        { measured: true },
+      );
+      settingsPage.style.removeProperty("--arachnid-theme-settings-action-layout");
+      triggerSettingsScan();
+      const themeAppearanceRestored = await waitFor(
+        () =>
+          appearanceActions.parentElement === settingsColumn &&
+          appearanceActions.previousElementSibling === pageTitle &&
+          appearanceActions.classList.contains("arachnid-page-actions"),
+        3000,
+        50,
+      );
+      await check(
+        "arachnid: после проверки штатной раскладки кнопки остаются под заголовком",
+        Boolean(themeAppearanceRestored),
+        { restored: Boolean(themeAppearanceRestored) },
+      );
+
+      const filler = document.createElement("div");
+      filler.className = "e2e-settings-filler";
+      filler.style.cssText = "height:1200px;flex:none;";
+      settingsColumn.append(filler);
+      headerScrollPane.scrollTop = 0;
+      headerSidebarViewport.scrollTop = 0;
+      await frame();
+      const titleBeforeScroll = await waitForStableHeaderTitle();
+      const headerTopBeforeScroll = settingsHeader.getBoundingClientRect().top;
+      const accountTopBeforeScroll = headerAccountCard.getBoundingClientRect().top;
+      const titleTopBeforeScroll = titleBeforeScroll?.getBoundingClientRect().top ?? null;
+      const contentTopBeforeScroll = filler.getBoundingClientRect().top;
+      const sidebarTopBeforeScroll = settingsPage.querySelector(".e2e-group").getBoundingClientRect().top;
+      headerScrollPane.scrollTop = 180;
+      await frame();
+      const sidebarStayedIndependent = headerSidebarViewport.scrollTop === 0;
+      headerSidebarViewport.scrollTop = 180;
+      await frame();
+      await frame();
+      const headerTopAfterScroll = settingsHeader.getBoundingClientRect().top;
+      const headerMotionStart = themeStyle.textContent.lastIndexOf("@media (prefers-reduced-motion: reduce) {");
+      const headerMotionRuleEnd = themeStyle.textContent.indexOf("}", headerMotionStart);
+      const headerMotionAccessible =
+        headerMotionStart >= 0 &&
+        themeStyle.textContent.slice(headerMotionStart, headerMotionRuleEnd).includes(".settings_overlay .close > button");
+      const titleAfterScroll = await waitForStableHeaderTitle();
+      const independentScroll = {
+        headerStable: Math.abs(headerTopAfterScroll - headerTopBeforeScroll) <= 1,
+        accountStable: Math.abs(headerAccountCard.getBoundingClientRect().top - accountTopBeforeScroll) <= 1,
+        titleStable: Boolean(
+          titleBeforeScroll?.isConnected &&
+            titleAfterScroll?.isConnected &&
+            titleTopBeforeScroll !== null &&
+            Math.abs(titleAfterScroll.getBoundingClientRect().top - titleTopBeforeScroll) <= 1,
+        ),
+        titleTopBeforeScroll,
+        titleTopAfterScroll: titleAfterScroll?.getBoundingClientRect().top ?? null,
+        titleReplacedDuringScroll: titleAfterScroll !== titleBeforeScroll,
+        settingsScrollTop: headerScrollPane.scrollTop,
+        sidebarScrollTop: headerSidebarViewport.scrollTop,
+        settingsContentMoved: filler.getBoundingClientRect().top < contentTopBeforeScroll - 100,
+        sidebarContentMoved: settingsPage.querySelector(".e2e-group").getBoundingClientRect().top < sidebarTopBeforeScroll - 100,
+        sidebarStayedIndependent,
+        outerPaneDoesNotScroll: headerContent.scrollTop === 0,
+        headerMotionAccessible,
+      };
+      await check(
+        "arachnid: заголовок неподвижен; область настроек и боковая панель прокручиваются независимо",
+        independentScroll.headerStable &&
+          independentScroll.accountStable &&
+          independentScroll.titleStable &&
+          !independentScroll.titleReplacedDuringScroll &&
+          independentScroll.settingsScrollTop === 180 &&
+          independentScroll.sidebarScrollTop === 180 &&
+          independentScroll.settingsContentMoved &&
+          independentScroll.sidebarContentMoved &&
+          independentScroll.sidebarStayedIndependent &&
+          independentScroll.outerPaneDoesNotScroll &&
+          independentScroll.headerMotionAccessible,
+        independentScroll,
+        { measured: true },
+      );
+      headerScrollPane.scrollTop = 0;
+      headerSidebarViewport.scrollTop = 0;
+      await frame();
+      filler.remove();
+
+      // for-web CategoryButton.Select calls scrollIntoView() on the active row
+      // of a long menu. With the theme's out-of-flow panel, opening a language
+      // or audio-output menu must not move the settings pane itself.
+      for (const label of ["Select your language"]) {
+        const dropdown = document.createElement("div");
+        dropdown.style.cssText = "margin-block-start:900px;flex:0 0 auto;";
+        const triggerRow = document.createElement("summary");
+        const trigger = document.createElement("a");
+        trigger.className = "button";
+        trigger.textContent = label;
+        triggerRow.append(trigger);
+        const optionsPane = document.createElement("div");
+        optionsPane.style.cssText = "display:flex;flex-direction:column;";
+        let selectedOption;
+        for (let index = 0; index < 12; index++) {
+          const option = document.createElement("a");
+          option.className = "button";
+          option.style.cssText = "display:flex;min-height:60px;flex:0 0 auto;";
+          option.textContent = `${label} option ${index + 1}`;
+          if (index === 9) {
+            selectedOption = option;
+            option.setAttribute("aria-checked", "true");
+          }
+          optionsPane.append(option);
+        }
+        dropdown.append(triggerRow, optionsPane);
+        settingsColumn.append(dropdown);
+        let dropdownOpen = false;
+        let scrollIntoViewCalled = false;
+        dropdown.addEventListener("click", (event) => {
+          if (event.target !== trigger) return;
+          if (!dropdownOpen && optionsPane.scrollHeight > 340) {
+            scrollIntoViewCalled = true;
+            selectedOption.scrollIntoView();
+          }
+          dropdownOpen = !dropdownOpen;
+          dropdown.classList.toggle("open", dropdownOpen);
+        });
+
+        headerScrollPane.scrollTop = 60;
+        await frame();
+        const scrollBeforeOpen = headerScrollPane.scrollTop;
+        const outerScrollBeforeOpen = headerContent.scrollTop;
+        const windowScrollBeforeOpen = window.scrollY;
+        trigger.click();
+        await frame();
+        await frame();
+        const scrollAfterOpen = headerScrollPane.scrollTop;
+        const outerScrollAfterOpen = headerContent.scrollTop;
+        const windowScrollAfterOpen = window.scrollY;
+        trigger.click();
+        await frame();
+        await frame();
+        const scrollAfterClose = headerScrollPane.scrollTop;
+        const outerScrollAfterClose = headerContent.scrollTop;
+        const windowScrollAfterClose = window.scrollY;
+        const dropdownScrollState = {
+          label,
+          scrollIntoViewCalled,
+          openScroll: scrollAfterOpen,
+          closeScroll: scrollAfterClose,
+          outerOpenScroll: outerScrollAfterOpen,
+          outerCloseScroll: outerScrollAfterClose,
+          windowOpenScroll: windowScrollAfterOpen,
+          windowCloseScroll: windowScrollAfterClose,
+          scrollBeforeOpen,
+          outerScrollBeforeOpen,
+          windowScrollBeforeOpen,
+          closed: !dropdown.classList.contains("open"),
+          themeOptIn: getComputedStyle(settingsPage).getPropertyValue("--arachnid-theme-settings-dropdown-scroll").trim(),
+        };
+        await check(
+          `arachnid: шторка «${label}» не прокручивает страницу настроек при открытии и закрытии`,
+          dropdownScrollState.scrollIntoViewCalled &&
+            dropdownScrollState.themeOptIn === "preserve" &&
+            dropdownScrollState.openScroll === dropdownScrollState.scrollBeforeOpen &&
+            dropdownScrollState.closeScroll === dropdownScrollState.scrollBeforeOpen &&
+            dropdownScrollState.outerOpenScroll === dropdownScrollState.outerScrollBeforeOpen &&
+            dropdownScrollState.outerCloseScroll === dropdownScrollState.outerScrollBeforeOpen &&
+            dropdownScrollState.windowOpenScroll === dropdownScrollState.windowScrollBeforeOpen &&
+            dropdownScrollState.windowCloseScroll === dropdownScrollState.windowScrollBeforeOpen &&
+            dropdownScrollState.closed,
+          dropdownScrollState,
+        );
+        dropdown.remove();
+        headerScrollPane.scrollTop = 0;
+      }
+
+      // Recreate the production tree from VoiceSettings -> VoiceInputOptions ->
+      // Column -> CategoryButton.Group -> three CategoryButton.Select controls.
+      // The only base component CSS below is transcribed from for-web's
+      // CategoryButton/Column; the app's settings.js and the packaged theme run
+      // against it in this same WebView2 document.
+      const nativeVoiceStyle = document.createElement("style");
+      nativeVoiceStyle.dataset.arachnidE2eForWebVoice = "";
+      nativeVoiceStyle.textContent = `
+        .e2e-forweb-column { display:flex; flex-direction:column; flex-grow:initial; margin:0; align-items:initial; justify-content:initial; }
+        .e2e-category-group { display:flex; flex-direction:column; gap:var(--gap-xs, 6px); border-radius:var(--borderRadius-xl, 28px); overflow:hidden; }
+        .e2e-category-details > summary { transition:0.3s; list-style:none; }
+        .e2e-category-details > summary::marker, .e2e-category-details > summary::-webkit-details-marker { display:none; }
+        .e2e-category-details.open > summary { margin-bottom:var(--gap-xs, 6px); }
+        .e2e-category-trigger { position:relative; display:flex; align-items:center; flex-direction:row; gap:16px; padding:13px; border-radius:var(--borderRadius-md, 12px); user-select:none; cursor:pointer; color:var(--md-sys-color-on-surface, #222); }
+        .e2e-category-icon { width:36px; height:36px; flex:0 0 36px; display:flex; align-items:center; justify-content:center; }
+        .e2e-category-content { min-width:0; display:flex; flex:1 1 auto; flex-direction:column; gap:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:500; }
+        .e2e-category-description { font-size:12px; line-height:16px; }
+        .e2e-category-action { width:24px; height:24px; flex:0 0 24px; display:grid; place-items:center; }
+        .e2e-category-menu { display:flex; flex-direction:column; gap:var(--gap-xs, 6px); border-radius:var(--borderRadius-md, 12px); transition:0.3s; scrollbar-width:none; overflow-x:hidden; overflow-y:auto; will-change:transform; }
+        .e2e-category-option { position:relative; display:flex; align-items:center; gap:16px; width:100%; min-width:0; min-height:60px; flex:0 0 auto; padding:13px; border-radius:var(--borderRadius-md, 12px); }
+        .e2e-voice-rest { height:900px; flex:0 0 auto; }
+      `;
+      document.head.append(nativeVoiceStyle);
+
+      const previousPagePosition = { left: settingsPage.style.left, top: settingsPage.style.top, zIndex: settingsPage.style.zIndex };
+      const previousAppearanceDisplay = appearancePage.style.display;
+      const voicePage = document.createElement("div");
+      voicePage.className = "e2e-forweb-column";
+      voicePage.style.cssText = "gap:16px;min-width:0;padding-bottom:80px;";
+      voicePage.dataset.arachnidViewEnter = "forward";
+      const voiceSettings = document.createElement("div");
+      voiceSettings.className = "e2e-forweb-column";
+      voiceSettings.style.gap = "16px"; // VoiceSettings: <Column gap="lg">
+      const inputOptions = document.createElement("div");
+      inputOptions.className = "e2e-forweb-column";
+      inputOptions.style.gap = "12px"; // VoiceInputOptions: <Column>
+      const voiceGroup = document.createElement("div");
+      voiceGroup.className = "e2e-category-group";
+      voiceGroup.style.width = "100%";
+      const voiceSelects = [];
+
+      for (const [kind, label, iconName] of [
+        ["audioinput", "Select audio input", "mic"],
+        ["audiooutput", "Select audio output", "speaker"],
+        ["videoinput", "Select video input", "camera_video"],
+      ]) {
+        const dropdown = document.createElement("div"); // CategoryButton.Select's Details
+        dropdown.className = "e2e-category-details";
+        const summary = document.createElement("summary");
+        const trigger = document.createElement("a"); // CategoryButton's Base
+        trigger.className = "e2e-category-trigger";
+        trigger.setAttribute("role", "button");
+        trigger.setAttribute("aria-expanded", "false");
+        const icon = document.createElement("div");
+        icon.className = "e2e-category-icon";
+        icon.textContent = iconName;
+        const content = document.createElement("div");
+        content.className = "e2e-category-content";
+        const title = document.createElement("span");
+        title.textContent = label;
+        const description = document.createElement("span");
+        description.className = "e2e-category-description";
+        description.textContent = `${label} option 7`;
+        content.append(title, description);
+        const action = document.createElement("div");
+        action.className = "e2e-category-action";
+        action.textContent = "expand_more";
+        trigger.append(icon, content, action);
+        summary.append(trigger);
+
+        const optionsPane = document.createElement("div"); // scrollable InnerColumn
+        optionsPane.className = "e2e-category-menu";
+        optionsPane.style.height = "0px"; // updatedHeight() from CategoryButton.Select
+        const selectedIndex = 6; // A real device need not be the default/first row.
+        let selectedOption;
+        for (let index = 0; index < 8; index++) {
+          const option = document.createElement("a");
+          option.className = "e2e-category-option";
+          const blankIcon = document.createElement("div");
+          blankIcon.className = "e2e-category-icon"; // icon="blank"
+          const optionTitle = document.createElement("div");
+          optionTitle.className = "e2e-category-content";
+          optionTitle.textContent = `${label} option ${index + 1}`;
+          const radioAction = document.createElement("div");
+          radioAction.className = "e2e-category-action";
+          const radio = document.createElement("mdui-radio");
+          if (index === selectedIndex) {
+            selectedOption = option;
+            radio.setAttribute("checked", "");
+          }
+          radioAction.append(radio);
+          option.append(blankIcon, optionTitle, radioAction);
+          optionsPane.append(option);
+        }
+        dropdown.append(summary, optionsPane);
+        voiceGroup.append(dropdown);
+
+        // Same handler order as CategoryButton.Select: scroll the selected
+        // child into view BEFORE adding .open, then update the inline height.
+        dropdown.addEventListener("click", () => {
+          const opening = !dropdown.classList.contains("open");
+          if (opening && optionsPane && optionsPane.scrollHeight > 340) selectedOption.scrollIntoView();
+          dropdown.classList.toggle("open", opening);
+          trigger.setAttribute("aria-expanded", String(opening));
+          optionsPane.style.height = `${opening ? Math.min(optionsPane.scrollHeight, 340) : 0}px`;
+        });
+        voiceSelects.push({ kind, label, dropdown, trigger, optionsPane });
+      }
+
+      const volumeSliders = document.createElement("div");
+      volumeSliders.className = "e2e-forweb-column";
+      volumeSliders.style.gap = "12px";
+      for (const label of ["Input Volume", "Output Volume"]) {
+        const row = document.createElement("label");
+        row.style.cssText = "display:flex;align-items:center;gap:12px;min-height:40px;";
+        row.append(document.createTextNode(label));
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.style.flex = "1 1 auto";
+        row.append(slider);
+        volumeSliders.append(row);
+      }
+      const cardSpacingProbe = document.createElement("div");
+      cardSpacingProbe.className = "e2e-category-group";
+      cardSpacingProbe.dataset.arachnidE2eSpacingProbe = "";
+      for (let index = 0; index < 3; index++) {
+        const card = document.createElement("a");
+        card.className = "e2e-category-option";
+        card.textContent = `Setting card ${index + 1}`;
+        cardSpacingProbe.append(card);
+      }
+      inputOptions.append(voiceGroup, volumeSliders, cardSpacingProbe);
+      voiceSettings.append(inputOptions);
+      const voiceRest = document.createElement("div");
+      voiceRest.className = "e2e-voice-rest"; // VoiceProcessing/Channels/ScreenShare follow this section.
+      voiceSettings.append(voiceRest);
+      voicePage.append(voiceSettings);
+
+      // Keep the appearance fixture connected while the voice fixture occupies
+      // its slot. Replacing it would make settings.js tear down the live theme
+      // actions that the appearance/header checks below still exercise.
+      settingsPage.style.left = "24px";
+      settingsPage.style.top = "24px";
+      settingsPage.style.zIndex = "50000";
+      appearancePage.style.display = "none";
+      settingsColumn.insertBefore(voicePage, appearancePage);
+      headerScrollPane.scrollTop = 0;
+      await sleep(260); // let the production page transition and title mirror settle
+      await frame();
+      await frame();
+
+      const roundMetric = (value) => Math.round(value * 100) / 100;
+      const describeElement = (element) => {
+        if (!element) return null;
+        const classes = typeof element.className === "string" ? element.className.trim().replace(/\s+/g, ".") : "";
+        return `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ""}${classes ? `.${classes}` : ""}`;
+      };
+      const voiceScrollMetrics = () => ({
+        settingsPane: roundMetric(headerScrollPane.scrollTop),
+        contentPane: roundMetric(headerContent.scrollTop),
+        windowX: roundMetric(window.scrollX),
+        windowY: roundMetric(window.scrollY),
+      });
+      const voiceClipMetrics = (trigger) => {
+        const rect = trigger.getBoundingClientRect();
+        const visible = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+        const ancestors = [];
+        for (let node = trigger.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          const clipX = ["hidden", "clip", "auto", "scroll"].includes(style.overflowX);
+          const clipY = ["hidden", "clip", "auto", "scroll"].includes(style.overflowY);
+          if (!clipX && !clipY) continue;
+          const box = node.getBoundingClientRect();
+          const clip = {
+            left: box.left + node.clientLeft,
+            top: box.top + node.clientTop,
+            right: box.left + node.clientLeft + node.clientWidth,
+            bottom: box.top + node.clientTop + node.clientHeight,
+          };
+          if (clipX) {
+            visible.left = Math.max(visible.left, clip.left);
+            visible.right = Math.min(visible.right, clip.right);
+          }
+          if (clipY) {
+            visible.top = Math.max(visible.top, clip.top);
+            visible.bottom = Math.min(visible.bottom, clip.bottom);
+          }
+          ancestors.push({
+            element: describeElement(node),
+            overflowX: style.overflowX,
+            overflowY: style.overflowY,
+            clip: Object.fromEntries(Object.entries(clip).map(([key, value]) => [key, roundMetric(value)])),
+          });
+        }
+        const insetX = Math.min(8, rect.width / 4);
+        const insetY = Math.min(6, rect.height / 4);
+        const points = [
+          [rect.left + rect.width / 2, rect.top + rect.height / 2],
+          [rect.left + insetX, rect.top + rect.height / 2],
+          [rect.right - insetX, rect.top + rect.height / 2],
+          [rect.left + rect.width / 2, rect.top + insetY],
+          [rect.left + rect.width / 2, rect.bottom - insetY],
+        ];
+        const hitTests = points.map(([x, y]) => {
+          const hit = document.elementFromPoint(x, y);
+          return { point: [roundMetric(x), roundMetric(y)], hit: describeElement(hit), triggerOnTop: Boolean(hit && trigger.contains(hit)) };
+        });
+        const headerRect = settingsPage.querySelector(":scope > .arachnid-settings-header")?.getBoundingClientRect();
+        const fullyInsideClips =
+          rect.left >= visible.left - 1 && rect.right <= visible.right + 1 &&
+          rect.top >= visible.top - 1 && rect.bottom <= visible.bottom + 1;
+        return {
+          visibleBounds: Object.fromEntries(Object.entries(visible).map(([key, value]) => [key, roundMetric(value)])),
+          clippedPixels: {
+            left: roundMetric(Math.max(0, visible.left - rect.left)),
+            top: roundMetric(Math.max(0, visible.top - rect.top)),
+            right: roundMetric(Math.max(0, rect.right - visible.right)),
+            bottom: roundMetric(Math.max(0, rect.bottom - visible.bottom)),
+          },
+          fullyInsideClips,
+          unobscured: hitTests.every((test) => test.triggerOnTop),
+          blockingSamples: hitTests.filter((test) => !test.triggerOnTop).map(({ point, hit }) => ({ point, hit })),
+          ancestors,
+          overlapsFixedHeader: Boolean(headerRect && rect.left < headerRect.right && rect.right > headerRect.left && rect.top < headerRect.bottom && rect.bottom > headerRect.top),
+        };
+      };
+      const measureVoiceSelect = (select) => {
+        const rect = select.trigger.getBoundingClientRect();
+        const style = getComputedStyle(select.trigger);
+        const groupStyle = getComputedStyle(voiceGroup);
+        const detailsStyle = getComputedStyle(select.dropdown);
+        const menuStyle = getComputedStyle(select.optionsPane);
+        const menuRect = select.optionsPane.getBoundingClientRect();
+        return {
+          label: select.label,
+          open: select.dropdown.classList.contains("open"),
+          trigger: {
+            left: roundMetric(rect.left),
+            top: roundMetric(rect.top),
+            right: roundMetric(rect.right),
+            bottom: roundMetric(rect.bottom),
+            width: roundMetric(rect.width),
+            height: roundMetric(rect.height),
+            borderRadius: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius],
+            overflow: [style.overflowX, style.overflowY],
+            flex: style.flex,
+          },
+          clipping: voiceClipMetrics(select.trigger),
+          group: {
+            top: roundMetric(voiceGroup.getBoundingClientRect().top),
+            height: roundMetric(voiceGroup.getBoundingClientRect().height),
+            gap: groupStyle.rowGap,
+            overflow: [groupStyle.overflowX, groupStyle.overflowY],
+            position: groupStyle.position,
+            zIndex: groupStyle.zIndex,
+          },
+          details: { position: detailsStyle.position, zIndex: detailsStyle.zIndex },
+          menu: {
+            top: roundMetric(menuRect.top),
+            height: roundMetric(menuRect.height),
+            gap: menuStyle.rowGap,
+            maxHeight: menuStyle.maxHeight,
+            visibility: menuStyle.visibility,
+            opacity: menuStyle.opacity,
+            position: menuStyle.position,
+            overflow: [menuStyle.overflowX, menuStyle.overflowY],
+            scrollTop: select.optionsPane.scrollTop,
+            scrollHeight: select.optionsPane.scrollHeight,
+          },
+          scroll: voiceScrollMetrics(),
+        };
+      };
+      const settleVoiceSelect = async () => {
+        await frame();
+        await frame();
+        await sleep(220);
+        await frame();
+      };
+      const sameTriggerGeometry = (left, right) =>
+        ["left", "top", "width", "height"].every((key) => Math.abs(left.trigger[key] - right.trigger[key]) <= 1) &&
+        JSON.stringify(left.trigger.borderRadius) === JSON.stringify(right.trigger.borderRadius);
+      const passesVoiceGeometry = (measurement) =>
+        measurement.clipping.fullyInsideClips &&
+        measurement.group.overflow.every((value) => value === "visible") &&
+        measurement.trigger.borderRadius.every((value) => value === "14px");
+      const passesVoiceVisibility = (measurement) =>
+        passesVoiceGeometry(measurement) && measurement.clipping.unobscured;
+
+      const voiceDomMatchesForWeb =
+        voiceSettings.parentElement === voicePage &&
+        inputOptions.parentElement === voiceSettings &&
+        voiceGroup.parentElement === inputOptions &&
+        voiceGroup.children.length === 3 &&
+        voiceSelects.every(({ dropdown, trigger, optionsPane }) =>
+          dropdown.parentElement === voiceGroup &&
+          dropdown.firstElementChild?.tagName === "SUMMARY" &&
+          dropdown.firstElementChild.firstElementChild === trigger &&
+          dropdown.lastElementChild === optionsPane &&
+          optionsPane.children.length === 8,
+        );
+      const voiceBaseline = voiceSelects.map(measureVoiceSelect);
+      const voiceScrollBaseline = voiceScrollMetrics();
+      const spacing = {
+        buttonCards: getComputedStyle(cardSpacingProbe).rowGap,
+        deviceSelectors: getComputedStyle(voiceGroup).rowGap,
+        deviceOptions: getComputedStyle(voiceSelects[0].optionsPane).rowGap,
+      };
+      await check(
+        "arachnid: карточки и селекторы разделены ритмичным интервалом, пункты шторок — компактным",
+        spacing.buttonCards === "12px" && spacing.deviceSelectors === "12px" && spacing.deviceOptions === "8px",
+        spacing,
+      );
+      const voicePairResults = [];
+
+      // Exercise every ordered pair; the first two cases reproduce the user's
+      // exact mic -> audio-output close cycle and the mic -> video-input cycle.
+      for (const [targetIndex, siblingIndex] of [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]]) {
+        const target = voiceSelects[targetIndex];
+        const sibling = voiceSelects[siblingIndex];
+        headerScrollPane.scrollTop = 0;
+        await frame();
+        const before = measureVoiceSelect(target);
+        target.trigger.click();
+        await settleVoiceSelect();
+        const targetOpen = measureVoiceSelect(target);
+        sibling.trigger.click();
+        await settleVoiceSelect();
+        const siblingOpen = measureVoiceSelect(target);
+        const siblingState = measureVoiceSelect(sibling);
+        sibling.trigger.click();
+        await settleVoiceSelect();
+        const afterSiblingClose = measureVoiceSelect(target);
+        const afterScroll = voiceScrollMetrics();
+        // An earlier selector's downward-opening menu may legitimately cover
+        // the trigger of a later selector; later menus cannot cover above.
+        const siblingMenuMayCoverTarget = siblingIndex < targetIndex;
+        const pairState = {
+          target: target.label,
+          sibling: sibling.label,
+          selectedOptionIndex: 6,
+          targetOpenedFirst: targetOpen.open,
+          targetClosedWhenSiblingOpened: !siblingOpen.open,
+          siblingOpened: siblingState.open,
+          siblingClosed: !sibling.dropdown.classList.contains("open"),
+          before,
+          targetOpen,
+          siblingOpen: { ...siblingOpen, siblingPanel: siblingState.menu },
+          afterSiblingClose,
+          scrollBefore: before.scroll,
+          scrollWhileSiblingOpen: siblingOpen.scroll,
+          scrollAfter: afterScroll,
+          stableAfterOpen: sameTriggerGeometry(before, targetOpen),
+          stableAfterSiblingOpen: sameTriggerGeometry(before, siblingOpen),
+          stableAfterSiblingClose: sameTriggerGeometry(before, afterSiblingClose),
+          visibleBefore: passesVoiceVisibility(before),
+          visibleWhileTargetOpen: passesVoiceVisibility(targetOpen),
+          siblingMenuMayCoverTarget,
+          visibleWhileSiblingOpen:
+            passesVoiceGeometry(siblingOpen) && (siblingMenuMayCoverTarget || siblingOpen.clipping.unobscured),
+          visibleAfterSiblingClose: passesVoiceVisibility(afterSiblingClose),
+          pageScrollStayedPut:
+            before.scroll.settingsPane === targetOpen.scroll.settingsPane &&
+            before.scroll.settingsPane === siblingOpen.scroll.settingsPane &&
+            before.scroll.settingsPane === afterScroll.settingsPane &&
+            before.scroll.contentPane === afterScroll.contentPane &&
+            before.scroll.windowY === afterScroll.windowY,
+        };
+        voicePairResults.push(pairState);
+        await check(
+          `arachnid: ${target.label} остаётся целой при цикле ${sibling.label} open/close`,
+          voiceDomMatchesForWeb &&
+            pairState.targetOpenedFirst &&
+            pairState.targetClosedWhenSiblingOpened &&
+            pairState.siblingOpened &&
+            pairState.siblingClosed &&
+            pairState.stableAfterOpen &&
+            pairState.stableAfterSiblingOpen &&
+            pairState.stableAfterSiblingClose &&
+            pairState.visibleBefore &&
+            pairState.visibleWhileTargetOpen &&
+            pairState.visibleWhileSiblingOpen &&
+            pairState.visibleAfterSiblingClose &&
+            pairState.pageScrollStayedPut,
+          { voiceDomMatchesForWeb, ...pairState },
+          { measured: true },
+        );
+      }
+      await check(
+        "arachnid: разметка трёх аудио-/видеоселекторов совпадает со структурой for-web",
+        voiceDomMatchesForWeb && voicePairResults.length === 6 &&
+          voiceScrollBaseline.settingsPane === 0,
+        { voiceDomMatchesForWeb, voiceScrollBaseline, pairs: voicePairResults.map(({ target, sibling }) => [target, sibling]) },
+      );
+
+      voicePage.remove();
+      appearancePage.style.display = previousAppearanceDisplay;
+      settingsPage.style.left = previousPagePosition.left;
+      settingsPage.style.top = previousPagePosition.top;
+      settingsPage.style.zIndex = previousPagePosition.zIndex;
+      headerScrollPane.scrollTop = 0;
+      nativeVoiceStyle.remove();
+      await frame();
+      await frame();
+
+      // Reproduce the real SettingsContent wrapper (its outer scroll pane owns
+      // the seam radius) and the inline plugin page, not only the legacy dialog.
+      const settingsThemeProbe = document.createElement("div");
+      settingsThemeProbe.className = "settings_overlay";
+      for (const [name, value] of Object.entries(settingCardThemeTokens)) settingsThemeProbe.style.setProperty(name, value);
+      const probeSidebar = document.createElement("div");
+      probeSidebar.className = "settings_sidebar";
+      const probePane = document.createElement("div");
+      probePane.style.borderRadius = "30px";
+      const probeInner = document.createElement("div");
+      probeInner.className = "settings_cont";
+      const probePluginPage = document.createElement("div");
+      probePluginPage.className = "arachnid-page";
+      probePluginPage.dataset.arachnidViewEnter = "forward";
+      const motionProbe = probePluginPage.animate(
+        [{ transform: "translateY(50px)" }, { transform: "none" }],
+        { duration: 1000, fill: "both" },
+      );
+      const probePluginSettings = document.createElement("div");
+      probePluginSettings.className = "arachnid-column";
+      probePluginSettings.dataset.arachnidPluginSettings = "builtin:qol";
+      const makeProbeCheckbox = (label) => {
+        if (customElements.get("mdui-checkbox")) {
+          const checkbox = document.createElement("mdui-checkbox");
+          checkbox.textContent = label;
+          return { checkbox, control: null };
+        }
+        const row = document.createElement("label");
+        row.className = "arachnid-checkbox-row";
+        row.append(document.createTextNode(label));
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "arachnid-checkbox";
+        row.append(checkbox);
+        return { checkbox: row, control: checkbox };
+      };
+      const probeSettingRow = document.createElement("div");
+      probeSettingRow.className = "arachnid-column";
+      probeSettingRow.style.gap = "0";
+      const describedCheckbox = makeProbeCheckbox("Example setting");
+      const probeHint = document.createElement("span");
+      probeHint.className = "arachnid-label arachnid-setting-hint";
+      probeHint.textContent = "A short description for this setting.";
+      probeSettingRow.append(describedCheckbox.checkbox, probeHint);
+      const probePlainRow = document.createElement("div");
+      probePlainRow.className = "arachnid-column";
+      probePlainRow.append(makeProbeCheckbox("Setting without a description").checkbox);
+      probePluginSettings.append(probeSettingRow, probePlainRow);
+      probePluginPage.append(probePluginSettings);
+      probePane.append(probeInner, probePluginPage);
+      settingsThemeProbe.append(probeSidebar, probePane);
+      document.body.append(settingsThemeProbe);
+      await frame();
+      const probeControl = describedCheckbox.control ?? describedCheckbox.checkbox.shadowRoot?.querySelector('[part~="control"]');
+      const probeTitle = describedCheckbox.control
+        ? describedCheckbox.checkbox
+        : describedCheckbox.checkbox.shadowRoot?.querySelector('[part~="label"]');
+      const probeStyle = getComputedStyle(probePane);
+      const hintStyle = getComputedStyle(probeHint);
+      const settingRowStyle = getComputedStyle(probeSettingRow);
+      const plainRowStyle = getComputedStyle(probePlainRow);
+      const settingRowRect = probeSettingRow.getBoundingClientRect();
+      const checkboxRect = probeControl?.getBoundingClientRect();
+      const titleRect = probeTitle?.getBoundingClientRect();
+      const settingsThemeLayout = {
+        seamTopLeft: probeStyle.borderTopLeftRadius,
+        seamBottomLeft: probeStyle.borderBottomLeftRadius,
+        hintPaddingEnd: hintStyle.paddingInlineEnd,
+        settingCardRadius: settingRowStyle.borderTopLeftRadius,
+        settingCardPadding: settingRowStyle.padding,
+        settingCardMinHeight: settingRowStyle.minHeight,
+        settingCardBackground: settingRowStyle.backgroundColor,
+        titleTopOffset: titleRect ? roundMetric(titleRect.top - settingRowRect.top) : null,
+        checkboxPosition: probeControl ? getComputedStyle(probeControl).position : null,
+        checkboxCenterDelta: checkboxRect
+          ? roundMetric(
+              Math.abs(
+                checkboxRect.top + checkboxRect.height / 2 - (settingRowRect.top + settingRowRect.height / 2),
+              ),
+            )
+          : null,
+        plainRowPadding: plainRowStyle.padding,
+        plainRowRadius: plainRowStyle.borderTopLeftRadius,
+        plainRowBackground: plainRowStyle.backgroundColor,
+        motionTransform: getComputedStyle(probePluginPage).transform,
+      };
+      motionProbe.cancel();
+      settingsThemeProbe.remove();
+      await check(
+        "arachnid: текст карточки начинается сверху, переключатель остаётся по центру",
+        settingsThemeLayout.seamTopLeft === "0px" &&
+          settingsThemeLayout.seamBottomLeft === "0px" &&
+          settingsThemeLayout.hintPaddingEnd === "56px" &&
+          settingsThemeLayout.settingCardRadius === "14px" &&
+          settingsThemeLayout.settingCardPadding === "13px" &&
+          settingsThemeLayout.settingCardMinHeight === "86px" &&
+          settingsThemeLayout.settingCardBackground !== "rgba(0, 0, 0, 0)" &&
+          settingsThemeLayout.titleTopOffset >= 12 &&
+          settingsThemeLayout.titleTopOffset <= 14 &&
+          settingsThemeLayout.checkboxPosition === "absolute" &&
+          settingsThemeLayout.checkboxCenterDelta <= 1 &&
+          settingsThemeLayout.plainRowPadding === "0px" &&
+          settingsThemeLayout.plainRowRadius === "0px" &&
+          settingsThemeLayout.plainRowBackground === "rgba(0, 0, 0, 0)" &&
+          settingsThemeLayout.motionTransform === "none",
+        settingsThemeLayout,
+      );
+      const clientStyle = document.querySelector("style[data-arachnid-settings]")?.textContent ?? "";
+      const themeCss = themeStyle?.textContent ?? "";
+      const hasCheckboxOrder = (css) => /mdui-checkbox::part\(control\)\s*\{[^}]*\border\s*:\s*1\s*;/i.test(css);
+      const appearanceControls = {
+        activeTheme: activatedTheme.theme === "arachnid" && activeThemeShown,
+        colourControlsVisible: !colours.hasAttribute("data-arachnid-hidden") && getComputedStyle(colours).display !== "none",
+        modes: colours.querySelectorAll("button").length,
+        colourPicker: Boolean(colours.querySelector('input[type="color"]')),
+        clientReordersCheckboxes: hasCheckboxOrder(clientStyle),
+        themeReordersCheckboxes: hasCheckboxOrder(themeCss),
+      };
+      // The mirrored title is rebuilt when for-web mutates its source. Always
+      // measure the currently connected title and the action row below it.
+      const liveAppearanceHeaderTitle = await waitForStableHeaderTitle();
+      const liveAppearanceActions = settingsColumn.querySelector(':scope > [data-arachnid-appearance="actions"]');
+      const actionsBox = liveAppearanceActions?.getBoundingClientRect();
+      const actionColumnBox = settingsColumn.getBoundingClientRect();
+      const buttonMetrics = (button) => {
+        const rect = button.getBoundingClientRect();
+        const style = getComputedStyle(button);
+        return {
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          padding: style.padding,
+          fontSize: style.fontSize,
+          borderRadius: style.borderRadius,
+        };
+      };
+      const measureCenteredActionRows = async (actions, host, width = 248) => {
+        const probe = document.createElement("div");
+        probe.style.cssText = `box-sizing:border-box;position:absolute;inset:0 auto auto 0;width:${width}px;min-width:0;visibility:hidden;pointer-events:none;`;
+        const clone = actions.cloneNode(true);
+        probe.append(clone);
+        host.append(probe);
+        await frame();
+        const probeBox = probe.getBoundingClientRect();
+        const buttons = [...clone.querySelectorAll(".arachnid-button")];
+        const rows = new Map();
+        for (const button of buttons) {
+          const rect = button.getBoundingClientRect();
+          const key = Math.round(rect.top);
+          if (!rows.has(key)) rows.set(key, []);
+          rows.get(key).push(rect);
+        }
+        const rowMetrics = [...rows.entries()].map(([top, rects]) => {
+          const left = Math.min(...rects.map((rect) => rect.left));
+          const right = Math.max(...rects.map((rect) => rect.right));
+          return {
+            top,
+            left: Math.round(left),
+            right: Math.round(right),
+            centerOffset: Math.round(Math.abs((left + right) / 2 - (probeBox.left + probeBox.width / 2))),
+            fits: left >= probeBox.left - 1 && right <= probeBox.right + 1,
+          };
+        });
+        const result = {
+          width: Math.round(probeBox.width),
+          buttonCount: buttons.length,
+          rowCount: rowMetrics.length,
+          rows: rowMetrics,
+          maxCenterOffset: Math.max(0, ...rowMetrics.map((row) => row.centerOffset)),
+          allButtonsFit: rowMetrics.every((row) => row.fits),
+          scrollWidth: clone.scrollWidth,
+          clientWidth: clone.clientWidth,
+        };
+        probe.remove();
+        return result;
+      };
+      const compactAppearanceActions = await measureCenteredActionRows(appearanceActions, appearanceRoot);
+      const themeActionMetrics = [...(appearanceActions?.querySelectorAll(".arachnid-button") ?? [])]
+        .slice(0, 2)
+        .map(buttonMetrics);
       const appearanceHeader = {
-        labels: [...(appearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
-        right: actionsBox ? Math.round(titleBox.right - actionsBox.right) : null,
-        sameRow: actionsBox ? Math.abs(pageTitle.firstElementChild.getBoundingClientRect().top + pageTitle.firstElementChild.getBoundingClientRect().height / 2 - (actionsBox.top + actionsBox.height / 2)) < 2 : null,
+        labels: [...(liveAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.lastChild.textContent),
+        accessibleLabels: [...(liveAppearanceActions?.querySelectorAll(".arachnid-button") ?? [])].map((button) => button.getAttribute("aria-label")),
+        titleConnected: Boolean(liveAppearanceHeaderTitle?.isConnected),
+        titleWasRebuilt: liveAppearanceHeaderTitle !== appearanceHeaderTitle,
+        actionsConnected: Boolean(liveAppearanceActions?.isConnected),
+        actionsFollowTitle: liveAppearanceActions?.parentElement === settingsColumn &&
+          liveAppearanceActions.previousElementSibling === pageTitle,
+        actionsInHeader: Boolean(liveAppearanceActions?.closest(".arachnid-settings-header")),
+        actionsBelowHeader: Boolean(actionsBox && actionsBox.top >= settingsHeader.getBoundingClientRect().bottom),
+        actionsCenterOffset: actionsBox
+          ? Math.round(Math.abs(actionsBox.left + actionsBox.width / 2 - (actionColumnBox.left + actionColumnBox.width / 2)))
+          : null,
         inPage: appearancePage.querySelectorAll(".arachnid-button").length,
         picker: Boolean(appearancePage.querySelector('[data-arachnid-appearance="picker"] .arachnid-collapse')),
+        compactActionLayout: compactAppearanceActions,
+        actionMetrics: themeActionMetrics,
       };
+      await check(
+        "CSS-тема переставляет флажки; штатные режим и выбор акцента остаются доступны",
+        appearanceControls.activeTheme &&
+          appearanceControls.colourControlsVisible &&
+          appearanceControls.modes === 3 &&
+          appearanceControls.colourPicker &&
+          !appearanceControls.clientReordersCheckboxes &&
+          appearanceControls.themeReordersCheckboxes,
+        appearanceControls,
+      );
+      // for-web uses the same generated-class Text heading for every ordinary
+      // settings route (except account). Cycle through those headings so this
+      // WebView2 probe would fail if it depended on a literal `.title` class.
+      const ordinarySettingsHeadings = [
+        "Profile",
+        "Sessions",
+        "My Bots",
+        "Feedback",
+        "Voice & Video",
+        "Appearance",
+        "Language",
+        "Advanced",
+        "Desktop",
+        "Sample Bot",
+        "Notifications",
+      ];
+      for (const label of ordinarySettingsHeadings) {
+        pageTitle.querySelector(".e2e-breadcrumb-current").textContent = label;
+        const mirroredTitle = await waitFor(
+          async () => {
+            const current = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+            if (!current?.textContent.trim().endsWith(label)) return null;
+            await frame();
+            const next = settingsHeader.querySelector(".arachnid-settings-header-main > .arachnid-settings-header-title");
+            return current === next && next?.textContent.trim().endsWith(label) ? current : null;
+          },
+          3000,
+          25,
+        );
+        const headingState = {
+          label,
+          generatedTextClass: pageTitle.classList.contains("e2e-generated-text-typography") && !pageTitle.classList.contains("title"),
+          mirroredText: mirroredTitle?.textContent.trim(),
+          inSharedHeader: mirroredTitle?.parentElement === headerMain,
+          sourceHidden: titleSource?.getAttribute("aria-hidden") === "true" &&
+            getComputedStyle(titleSource).display === "none",
+          cloneVisible: mirroredTitle ? getComputedStyle(mirroredTitle).display !== "none" : false,
+        };
+        await check(
+          `обычный раздел «${label}»: заголовок Text без класса title отображается в общей шапке`,
+          headingState.generatedTextClass &&
+            headingState.mirroredText?.endsWith(label) &&
+            headingState.inSharedHeader &&
+            headingState.sourceHidden &&
+            headingState.cloneVisible,
+          headingState,
+        );
+      }
       // переход на другую страницу: for-web сразу меняет заголовок, страница
       // уходит после анимации
-      pageTitle.firstElementChild.firstElementChild.textContent = "Notifications";
-      appearanceHeader.leftOnNavigate = await waitFor(() => !pageTitle.querySelector(".arachnid-button"), 3000, 50);
+      appearanceHeader.leftOnNavigate = await waitFor(() => !appearanceActions.isConnected, 3000, 50);
+      appearanceHeader.titleOnNavigate = await waitFor(
+        () => settingsHeader.querySelector(".arachnid-settings-header-title")?.textContent.includes("Notifications"),
+        3000,
+        50,
+      );
       appearancePage.remove();
       pageTitle.remove();
       await check(
-        "«Внешний вид»: «Папка тем» и «QuickCSS» справа напротив заголовка",
-        ["Папка тем,QuickCSS", "Themes Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
-          appearanceHeader.right === 0 &&
-          appearanceHeader.sameRow &&
+        "arachnid: каталог тем, папка тем и QuickCSS под заголовком, по центру",
+        ["Каталог,Папка,QuickCSS", "Catalog,Folder,QuickCSS"].includes(appearanceHeader.labels.join()) &&
+          ["Каталог тем,Папка тем,QuickCSS", "Theme Catalog,Themes Folder,QuickCSS"].includes(appearanceHeader.accessibleLabels.join()) &&
+          appearanceHeader.titleConnected &&
+          appearanceHeader.actionsConnected &&
+          appearanceHeader.actionsFollowTitle &&
+          !appearanceHeader.actionsInHeader &&
+          appearanceHeader.actionsBelowHeader &&
+          appearanceHeader.actionsCenterOffset <= 1 &&
+          appearanceHeader.compactActionLayout.width === 248 &&
+          appearanceHeader.compactActionLayout.buttonCount === 3 &&
+          appearanceHeader.compactActionLayout.rowCount >= 2 &&
+          appearanceHeader.compactActionLayout.maxCenterOffset <= 1 &&
+          appearanceHeader.compactActionLayout.allButtonsFit &&
+          appearanceHeader.compactActionLayout.scrollWidth <= appearanceHeader.compactActionLayout.clientWidth &&
           appearanceHeader.inPage === 0 &&
           appearanceHeader.picker &&
-          appearanceHeader.leftOnNavigate,
+          appearanceHeader.leftOnNavigate &&
+          appearanceHeader.titleOnNavigate,
         appearanceHeader,
+        { measured: true },
       );
+      accountSource.setAttribute("aria-selected", "true");
+      const accountFallbackTitle = await waitFor(
+        () => settingsHeader.querySelector('.arachnid-settings-header-title[data-arachnid-header-fallback="account"]'),
+        3000,
+        50,
+      );
+      const accountTitleStyle = accountFallbackTitle ? getComputedStyle(accountFallbackTitle) : null;
+      const accountTitleFont = accountTitleStyle
+        ? {
+            family: accountTitleStyle.fontFamily,
+            size: accountTitleStyle.fontSize,
+            lineHeight: accountTitleStyle.lineHeight,
+            weight: accountTitleStyle.fontWeight,
+            letterSpacing: accountTitleStyle.letterSpacing,
+          }
+        : null;
+      const accountHeaderState = {
+        title: accountFallbackTitle?.textContent.trim(),
+        accountSelected: settingsHeader.querySelector(".arachnid-settings-header-account-card")?.hasAttribute("data-arachnid-account-active"),
+        hasBreadcrumb: settingsHeader.querySelector(".arachnid-settings-header-title a") !== null,
+        font: accountTitleFont,
+        fontMatchesRegularHeading:
+          accountTitleFont && Object.keys(appearanceHeaderLayout.titleFont).every((key) => accountTitleFont[key] === appearanceHeaderLayout.titleFont[key]),
+      };
+      await check(
+        "arachnid: на странице аккаунта шапка показывает «Мой аккаунт» и выделяет карточку",
+        accountHeaderState.title === "My Account" &&
+          accountHeaderState.accountSelected &&
+          !accountHeaderState.hasBreadcrumb &&
+          accountHeaderState.fontMatchesRegularHeading,
+        accountHeaderState,
+      );
+      accountSource.setAttribute("aria-selected", "false");
+      await waitFor(
+        () => !settingsHeader.querySelector(".arachnid-settings-header-account-card")?.hasAttribute("data-arachnid-account-active"),
+        3000,
+        50,
+      );
+
+      // Имитируем открытую штатную вкладку Stoat: у ссылки есть
+      // aria-selected=true, но класс у неё такой же, как у остальных.
+      // Собственная страница плагинов должна заменить её визуально и скрыть
+      // содержимое прежней вкладки, а не выглядеть как вторая страница поверх.
+      const previousTab = [...settingsPage.querySelectorAll(".settings_sidebar a.button")].find((link) =>
+        link.textContent.includes("Appearance"),
+      );
+      previousTab?.setAttribute("aria-selected", "true");
+      const activeTabProbe = document.createElement("style");
+      activeTabProbe.textContent = `
+        :root { --md-sys-color-on-surface: rgb(20, 30, 40); }
+        .settings_sidebar a.button:not([data-arachnid-entry])[aria-selected="true"],
+        .settings_sidebar a.button:not([data-arachnid-entry])[data-arachnid-muted] {
+          background: rgb(255, 0, 0); color: rgb(255, 0, 0); fill: rgb(255, 0, 0);
+        }
+      `;
+      document.head.append(activeTabProbe);
+      const previousContent = document.createElement("div");
+      previousContent.textContent = "Previous native settings page";
+      settingsColumn.append(previousContent);
 
       const pluginsEntry = await waitFor(() => settingsPage.querySelector('a.button[data-arachnid-entry="plugins"]'), 3000, 50);
       pluginsEntry?.click();
@@ -1569,39 +4212,238 @@ ${sidebarGroup("", [
         50,
       );
       const panelText = settingsPage.querySelector("[data-arachnid-panel]")?.textContent ?? "";
+      const previousTabStyle = previousTab ? getComputedStyle(previousTab) : null;
+      const pluginPageState = {
+        previousTabMuted: previousTab?.hasAttribute("data-arachnid-muted"),
+        previousTabStillSelectedInStoat: previousTab?.getAttribute("aria-selected") === "true",
+        previousTabColor: previousTabStyle?.color,
+        previousTabFill: previousTabStyle?.fill,
+        previousTabBackground: previousTabStyle?.backgroundColor,
+        previousContentDisplay: getComputedStyle(previousContent).display,
+        pluginTabSelected: pluginsEntry?.getAttribute("aria-selected") === "true",
+        pluginPanelDisplay: getComputedStyle(settingsPage.querySelector("[data-arachnid-panel]")).display,
+      };
+      await check(
+        "раздел «Плагины»: нативный выбор сохранён в состоянии Stoat, но визуально приглушён",
+        pluginPageState.previousTabMuted &&
+          pluginPageState.previousTabStillSelectedInStoat &&
+          pluginPageState.previousTabColor === "rgb(20, 30, 40)" &&
+          pluginPageState.previousTabFill === "rgb(20, 30, 40)" &&
+          pluginPageState.previousTabBackground !== "rgb(255, 0, 0)" &&
+          pluginPageState.previousContentDisplay === "none" &&
+          pluginPageState.pluginTabSelected &&
+          pluginPageState.pluginPanelDisplay !== "none",
+        pluginPageState,
+      );
       await check(
         "раздел «Плагины»: без «null» и «undefined»",
         qolRow && !/\b(null|undefined)\b/.test(panelText),
         panelText.slice(0, 400),
       );
-      // папка плагинов — напротив заголовка, автор клиента и QoL — _sssHpion007
-      const pluginsHeader = settingsPage.querySelector("[data-arachnid-panel] > .arachnid-page-header");
+      // В Arachnid кнопки плагинов — в начале содержимого под заголовком;
+      // автор клиента и QoL — _sssHpion007.
+      const pluginsHeader = await waitFor(
+        () => settingsPage.querySelector(".arachnid-settings-header-main > .arachnid-page-header"),
+        3000,
+        50,
+      );
+      const pluginPanel = settingsPage.querySelector("[data-arachnid-panel]");
+      const pluginHeaderSource = pluginPanel?.querySelector(":scope > .arachnid-page-header");
+      const pluginActions = await waitFor(
+        () => pluginPanel?.querySelector(":scope > [data-arachnid-plugin-actions]"),
+        3000,
+        50,
+      );
       const headerTitle = pluginsHeader?.querySelector(".arachnid-title")?.getBoundingClientRect();
-      // кнопки заголовка: «Каталог», затем папка — у правого края
       const headerButtons = [...(pluginsHeader?.querySelectorAll(".arachnid-button") ?? [])];
-      const headerButton = headerButtons.at(-1)?.getBoundingClientRect();
+      const pluginButtons = [...(pluginActions?.querySelectorAll(".arachnid-button") ?? [])];
+      const pluginButtonMetrics = pluginButtons.map(buttonMetrics);
+      const pluginActionsBox = pluginActions?.getBoundingClientRect();
+      const pluginPanelBox = pluginPanel?.getBoundingClientRect();
+      const compactPluginActions = await measureCenteredActionRows(pluginActions, pluginPanel);
+      const settingsText = window.__arachnidI18n.text("settings");
+      const pluginButtonsMatchTheme =
+        pluginButtonMetrics.length === 2 &&
+        themeActionMetrics.length === 2 &&
+        pluginButtonMetrics.every((metric, index) =>
+          metric.height === themeActionMetrics[index].height &&
+          metric.padding === themeActionMetrics[index].padding &&
+          metric.fontSize === themeActionMetrics[index].fontSize &&
+          metric.borderRadius === themeActionMetrics[index].borderRadius &&
+          metric.width <= themeActionMetrics[index].width,
+        );
       // автор, версия и папка — в нижней строке плашки, отдельно от описания
       const qolFooter = qolRow?.querySelector(".arachnid-item-footer")?.textContent ?? "";
+      const pluginCard = pluginPanel?.querySelector(":scope > .arachnid-card");
       const pluginsLayout = {
-        header: Boolean(pluginsHeader && headerTitle && headerButton),
-        sameRow: headerTitle && headerButton ? Math.abs(headerTitle.top + headerTitle.height / 2 - (headerButton.top + headerButton.height / 2)) < 2 : null,
-        right: headerButton ? Math.round(pluginsHeader.getBoundingClientRect().right - headerButton.right) : null,
-        catalogButton: headerButtons.length === 2 && headerButtons[0].textContent.includes("download"),
-        bottomButtons: settingsPage.querySelectorAll("[data-arachnid-panel] > .arachnid-buttons").length,
-        cardAuthor: settingsPage.querySelector("[data-arachnid-panel] .arachnid-card")?.textContent.includes("_sssHpion007"),
+        header: Boolean(pluginsHeader && headerTitle),
+        headerHasNoButtons: headerButtons.length === 0,
+        actionsFollowHeader: pluginActions?.parentElement === pluginPanel && pluginActions.previousElementSibling === pluginHeaderSource,
+        actionsBeforeContent: pluginActions?.nextElementSibling === pluginCard,
+        actionsInHeader: Boolean(pluginActions?.closest(".arachnid-settings-header")),
+        actionsCenterOffset: pluginActionsBox && pluginPanelBox
+          ? Math.round(Math.abs(pluginActionsBox.left + pluginActionsBox.width / 2 - (pluginPanelBox.left + pluginPanelBox.width / 2)))
+          : null,
+        catalogButton:
+          pluginButtons.length === 2 &&
+          pluginButtons[0].textContent.includes("download") &&
+          pluginButtons[0].lastElementChild.textContent === settingsText.pluginCatalogButton,
+        folderButton: pluginButtons[1]?.lastElementChild.textContent === settingsText.pluginsFolderButton,
+        accessibleLabels:
+          pluginButtons[0]?.getAttribute("aria-label") === settingsText.catalog &&
+          pluginButtons[1]?.getAttribute("aria-label") === settingsText.openPlugins,
+        buttonMetrics: pluginButtonMetrics,
+        themeButtonMetrics: themeActionMetrics,
+        buttonsMatchTheme: pluginButtonsMatchTheme,
+        compactActionLayout: compactPluginActions,
+        actionRows: settingsPage.querySelectorAll("[data-arachnid-panel] > [data-arachnid-plugin-actions]").length,
+        cardAuthor: pluginCard?.textContent.includes("_sssHpion007"),
         qolAuthor: qolFooter.includes("_sssHpion007"),
       };
       await check(
-        "раздел «Плагины»: папка напротив заголовка, автор — _sssHpion007",
+        "arachnid: каталог и папка плагинов под заголовком, по центру; автор — _sssHpion007",
         pluginsLayout.header &&
-          pluginsLayout.sameRow &&
-          pluginsLayout.right === 0 &&
+          pluginsLayout.headerHasNoButtons &&
+          pluginsLayout.actionsFollowHeader &&
+          pluginsLayout.actionsBeforeContent &&
+          !pluginsLayout.actionsInHeader &&
+          pluginsLayout.actionsCenterOffset <= 1 &&
           pluginsLayout.catalogButton &&
-          pluginsLayout.bottomButtons === 0 &&
+          pluginsLayout.folderButton &&
+          pluginsLayout.accessibleLabels &&
+          pluginsLayout.buttonsMatchTheme &&
+          pluginsLayout.compactActionLayout.width === 248 &&
+          pluginsLayout.compactActionLayout.buttonCount === 2 &&
+          pluginsLayout.compactActionLayout.rowCount >= 1 &&
+          pluginsLayout.compactActionLayout.maxCenterOffset <= 1 &&
+          pluginsLayout.compactActionLayout.allButtonsFit &&
+          pluginsLayout.compactActionLayout.scrollWidth <= pluginsLayout.compactActionLayout.clientWidth &&
+          pluginsLayout.actionRows === 1 &&
           pluginsLayout.cardAuthor &&
           pluginsLayout.qolAuthor,
         pluginsLayout,
+        { measured: true },
       );
+
+      // The unthemed client keeps the plugin catalog and folder buttons in the
+      // same heading row; Arachnid uses the centered row verified above.
+      settingsPage.style.setProperty("--arachnid-theme-settings-action-layout", "inline");
+      triggerSettingsScan();
+      const clientPluginActions = await waitFor(() => {
+        const actions = pluginHeaderSource?.querySelector(':scope > [data-arachnid-plugin-actions]');
+        return actions && !actions.classList.contains("arachnid-page-actions") ? actions : null;
+      }, 3000, 50);
+      const clientPluginInlineMetrics = clientPluginActions
+        ? await measureInlineHeadingActions(pluginHeaderSource, ".arachnid-title", '[data-arachnid-plugin-actions]')
+        : null;
+      const clientPluginLayout = {
+        actionsInHeading: clientPluginActions?.parentElement === pluginHeaderSource,
+        themeOnlyRowClassRemoved: !clientPluginActions?.classList.contains("arachnid-page-actions"),
+        inline: clientPluginInlineMetrics,
+      };
+      await check(
+        "клиент: каталог плагинов и папка стоят напротив заголовка «Плагины»",
+        clientPluginLayout.actionsInHeading &&
+          clientPluginLayout.themeOnlyRowClassRemoved &&
+          clientPluginInlineMetrics?.display === "flex" &&
+          clientPluginInlineMetrics.actionsInHeading &&
+          clientPluginInlineMetrics.headingAndActionsCentered &&
+          clientPluginInlineMetrics.actionsAfterHeading &&
+          clientPluginInlineMetrics.actionsRightAligned &&
+          clientPluginInlineMetrics.buttonCount === 2 &&
+          clientPluginInlineMetrics.buttonRows === 1,
+        clientPluginLayout,
+        { measured: true },
+      );
+      settingsPage.style.removeProperty("--arachnid-theme-settings-action-layout");
+      triggerSettingsScan();
+      const themePluginRestored = await waitFor(
+        () =>
+          pluginActions.parentElement === pluginPanel &&
+          pluginActions.previousElementSibling === pluginHeaderSource &&
+          pluginActions.classList.contains("arachnid-page-actions"),
+        3000,
+        50,
+      );
+      await check(
+        "arachnid: каталог плагинов после штатной раскладки остаётся под заголовком",
+        Boolean(themePluginRestored),
+        { restored: Boolean(themePluginRestored) },
+      );
+
+      // The shared-header checks above use the desktop layout fixture. Restore
+      // the unstyled functional fixture so later plugin and hotkey probes remain
+      // independent of the presentation-only header layout.
+      settingsPage.classList.remove("settings_overlay");
+      settingsPage.removeAttribute("style");
+      accountSource.remove();
+      const backCard = settingsPage.querySelector(".settings_sidebar a.button.back");
+      backCard.className = "button";
+      backCard.removeAttribute("aria-hidden");
+      backCard.removeAttribute("style");
+      backCard.innerHTML = '<span class="material-symbols-outlined">arrow_back</span><div><span>Back</span></div>';
+      await waitFor(() => !settingsPage.querySelector(":scope > .arachnid-settings-header"), 3000, 50);
+      for (const element of [
+        headerSidebar,
+        headerSidebarViewport,
+        sidebarContent,
+        sidebarColumn,
+        settingsPage.querySelector(".e2e-prepend"),
+        ...settingsPage.querySelectorAll(".e2e-group, .e2e-list"),
+        headerContent,
+        headerScrollPane,
+        headerMainColumn,
+        headerActionRail,
+      ]) {
+        element.removeAttribute("style");
+      }
+      for (const link of settingsPage.querySelectorAll(".settings_sidebar a.button")) link.removeAttribute("style");
+      let nativeTabNavigationCount = 0;
+      previousTab.addEventListener("click", () => nativeTabNavigationCount++);
+      for (let cycle = 1; cycle <= 3; cycle++) {
+        if (cycle > 1) {
+          pluginsEntry.click();
+          await waitFor(() => settingsPage.querySelector("[data-arachnid-panel] .arachnid-item"), 3000, 50);
+        }
+
+        const nativeTabMutedAgain =
+          previousTab.getAttribute("aria-selected") === "true" && previousTab.hasAttribute("data-arachnid-muted");
+        previousTab.click();
+        const pluginsPageClosed = await waitFor(() => !settingsPage.querySelector("[data-arachnid-panel]"), 3000, 50);
+        await frame();
+        await frame();
+        const restoredStyle = getComputedStyle(previousTab);
+        const previousTabRestored =
+          previousTab.getAttribute("aria-selected") === "true" &&
+          !previousTab.hasAttribute("data-arachnid-muted") &&
+          restoredStyle.backgroundColor === "rgb(255, 0, 0)" &&
+          restoredStyle.color === "rgb(255, 0, 0)";
+        const previousContentRestored = getComputedStyle(previousContent).display !== "none";
+        const cycleResult = {
+          cycle,
+          nativeTabMutedAgain,
+          pluginsPageClosed,
+          previousTabRestored,
+          previousContentRestored,
+          nativeTabNavigationCount,
+          pluginEntrySelected: pluginsEntry.getAttribute("aria-selected"),
+          restoredBackground: restoredStyle.backgroundColor,
+        };
+        await check(
+          `раздел «Плагины»: цикл ${cycle}/3 возвращает выделенный нативный раздел без навигации мимо него`,
+          nativeTabMutedAgain &&
+            pluginsPageClosed &&
+            previousTabRestored &&
+            previousContentRestored &&
+            nativeTabNavigationCount === 0 &&
+            pluginsEntry.getAttribute("aria-selected") === "false",
+          cycleResult,
+        );
+      }
+      activeTabProbe.remove();
+      previousContent.remove();
+      pluginsEntry.click();
+      await waitFor(() => settingsPage.querySelector("[data-arachnid-panel] .arachnid-item"), 3000, 50);
       // плашки плагинов одной высоты; длинное описание — подсказкой при наведении.
       // Раздел может перерисоваться (события плагинов) — плашку ищем заново
       const pluginRows = [...settingsPage.querySelectorAll("[data-arachnid-panel] .arachnid-item[data-fixed]")];
@@ -1651,7 +4493,12 @@ ${sidebarGroup("", [
         if (span) span.textContent = restoreText;
       }
       // каталог: плитки в сетке одной высоты, у плитки — версия и папка внизу
-      headerButtons[0]?.click();
+      const livePluginCatalogButton = await waitFor(
+        () => settingsPage.querySelector("[data-arachnid-plugin-actions] > .arachnid-button"),
+        3000,
+        50,
+      );
+      livePluginCatalogButton?.click();
       const catalogDialog = await waitFor(() => document.querySelector("[data-arachnid-catalog] .arachnid-dialog"), 3000, 50);
       const firstPaint = catalogDialog?.querySelector(".arachnid-catalog-grid .arachnid-tile") ? "tiles" : "none";
       const tiles = await waitFor(
@@ -1701,36 +4548,55 @@ ${sidebarGroup("", [
           qolDialog.querySelectorAll(".arachnid-setting-hint").length === 10,
         qolInputs.map((input) => [input.dataset.arachnidSetting, input.checked, input.disabled]),
       );
-
-      // превью избранных GIF: выбор и очистка папки (превью сделаны в шаге с
-      // избранным, там же выбрано «Хранить на компьютере»)
-      const previewsSelect = qolInput("gif_previews");
-      const clearPreviews = previewsSelect?.closest(".arachnid-column")?.nextElementSibling?.querySelector(".arachnid-button");
-      const usageBefore = await invoke("favorite_gifs_previews");
-      await waitFor(() => clearPreviews && !clearPreviews.disabled, 3000, 50);
-      const statusBefore = clearPreviews?.nextElementSibling?.textContent;
-      clearPreviews?.click();
-      // ответ очистки: папка пуста — кнопка недоступна, подпись другая (превью
-      // делаются заново сразу, поэтому пустую папку саму не поймать)
-      const cleared = await waitFor(
-        () => (clearPreviews.disabled && clearPreviews.nextElementSibling.textContent !== statusBefore ? true : null),
-        3000,
-        50,
-      );
-      // хранятся на компьютере — пропавшие превью делаются заново
-      const remade = await waitFor(async () => {
-        const usage = await invoke("favorite_gifs_previews");
-        const list = (await invoke("favorite_gifs_list")).favorites;
-        return usage.files > 0 && list.length > 0 && list.every((item) => item.preview > 0) ? list.length : null;
-      }, 15000);
+      const qolDescribedRows = [...qolDialog.querySelectorAll(".arachnid-column:has(> .arachnid-setting-hint)")];
+      const qolCardMetrics = qolDescribedRows.map((row) => {
+        const nativeCheckbox = row.querySelector(":scope > .arachnid-checkbox-row > .arachnid-checkbox");
+        const mduiCheckbox = row.querySelector(":scope > mdui-checkbox");
+        const control =
+          nativeCheckbox ?? mduiCheckbox?.shadowRoot?.querySelector('[part~="control"]') ?? null;
+        const title =
+          nativeCheckbox?.closest(".arachnid-checkbox-row") ??
+          mduiCheckbox?.shadowRoot?.querySelector('[part~="label"]') ??
+          null;
+        const card = row.getBoundingClientRect();
+        const toggle = control?.getBoundingClientRect();
+        const titleBox = title?.getBoundingClientRect();
+        const style = getComputedStyle(row);
+        return {
+          radius: style.borderTopLeftRadius,
+          padding: style.padding,
+          minHeight: style.minHeight,
+          background: style.backgroundColor,
+          containerToken: style.getPropertyValue("--md-sys-color-secondary-container").trim(),
+          checkboxKind: nativeCheckbox ? "native" : mduiCheckbox ? "mdui" : null,
+          position: control ? getComputedStyle(control).position : null,
+          titleTopOffset: titleBox ? roundMetric(titleBox.top - card.top) : null,
+          centerDelta: toggle
+            ? roundMetric(Math.abs(toggle.top + toggle.height / 2 - (card.top + card.height / 2)))
+            : null,
+        };
+      });
       await check(
-        "превью избранных GIF: «Очистить папку превью» удаляет их, затем они делаются заново",
-        Boolean(previewsSelect) &&
-          previewsSelect.querySelector(".arachnid-select-value")?.textContent !== "" &&
-          usageBefore.files > 0 &&
-          Boolean(cleared) &&
-          remade > 0,
-        { usageBefore, cleared, remade },
+        "«Quality of Life»: текст вверху каждой карточки, переключатель по центру всего пункта",
+        qolCardMetrics.length === 10 &&
+          qolCardMetrics.every(
+            (metric) =>
+              metric.radius === "14px" &&
+              metric.padding === "13px" &&
+              metric.minHeight === "86px" &&
+              metric.background !== "rgba(0, 0, 0, 0)" &&
+              metric.position === "absolute" &&
+              metric.titleTopOffset >= 12 &&
+              metric.titleTopOffset <= 14 &&
+              metric.centerDelta <= 1,
+          ),
+        { cardCount: qolCardMetrics.length, rows: qolCardMetrics },
+      );
+
+      await check(
+        "локальный список GIF-превью больше не управляется отдельной настройкой",
+        !qolInput("gif_previews"),
+        qolInputs.map((input) => input.dataset.arachnidSetting),
       );
 
       // надёжная загрузка истории: повисший запрос и ответ 429 for-web не
@@ -1907,6 +4773,11 @@ ${sidebarGroup("", [
       })();
       const appBody = document.createElement("div");
       appBody.className = "app_body";
+      // Match the real chat frame's tokens, including its 1px side border.
+      appBody.style.cssText =
+        "--gap-sm:4px;--gap-md:8px;--gap-lg:16px;--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
+        "--md-sys-color-primary:rgb(120, 160, 220);--md-sys-color-on-primary:rgb(20, 30, 40);" +
+        "--md-sys-color-surface-container-lowest:rgb(250, 250, 250)";
       const barPage = document.createElement("div");
       const barHeader = document.createElement("div");
       barHeader.textContent = "# e2e";
@@ -1914,18 +4785,42 @@ ${sidebarGroup("", [
       const barContent = document.createElement("div");
       barContent.style.display = "flex";
       const barMain = document.createElement("main");
-      barMain.style.cssText = "flex-grow:1;display:flex;flex-direction:column";
+      barMain.style.cssText =
+        "box-sizing:border-box;flex-grow:1;display:flex;flex-direction:column;padding-inline:var(--gap-md,8px)";
       // Структура NewMessages в for-web: BelowFloatingHeader > div > FloatingIndicator.
       const newMessagesAnchor = document.createElement("div");
       newMessagesAnchor.style.cssText = "position:relative;z-index:10;height:0";
       const newMessagesSlot = document.createElement("div");
       const newMessagesStyle = document.createElement("style");
-      newMessagesStyle.textContent = "[data-e2e-new-messages]{position:absolute;top:var(--gap-md,8px);width:280px;height:32px}";
+      newMessagesStyle.textContent = `
+        [data-e2e-new-messages] {
+          position: absolute;
+          top: var(--gap-md, 8px);
+          width: 100%;
+          height: 32px;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          gap: var(--gap-md, 8px);
+          padding: var(--gap-md, 8px);
+          border-radius: 16px;
+          backdrop-filter: blur(8px);
+          background-color: color-mix(in srgb, var(--md-sys-color-primary) 55%, transparent);
+          color: var(--md-sys-color-on-primary);
+          box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+        }
+        [data-e2e-new-messages] > md-ripple {
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+        }
+      `;
       document.head.append(newMessagesStyle);
       const newMessagesPill = document.createElement("div");
       newMessagesPill.dataset.e2eNewMessages = "";
       const newMessagesRipple = document.createElement("md-ripple");
       const newMessagesText = document.createElement("span");
+      newMessagesText.style.flex = "1 1 auto";
       newMessagesText.textContent = "New messages";
       const newMessagesJump = document.createElement("span");
       newMessagesJump.textContent = "Jump to the beginning";
@@ -1969,28 +4864,126 @@ ${sidebarGroup("", [
         return { message, audio };
       };
       const nowBar = () => barMain.querySelector(".ap-now");
+      const readBannerMetrics = (element) => {
+        const style = getComputedStyle(element);
+        return {
+          top: style.top,
+          left: style.left,
+          right: style.right,
+          width: style.width,
+          paddingLeft: style.paddingLeft,
+          paddingRight: style.paddingRight,
+          backgroundColor: style.backgroundColor,
+          gap: style.gap,
+          boxShadow: style.boxShadow,
+          backdropFilter: style.backdropFilter,
+          borderTopLeftRadius: style.borderTopLeftRadius,
+          borderTopRightRadius: style.borderTopRightRadius,
+          borderBottomRightRadius: style.borderBottomRightRadius,
+          borderBottomLeftRadius: style.borderBottomLeftRadius,
+        };
+      };
       const firstTrack = audioMessage();
       const listTop = chatList.getBoundingClientRect().top;
-      const newMessagesTopBefore = newMessagesPill.getBoundingClientRect().top;
+      const headerBoxBefore = barHeader.getBoundingClientRect();
+      const mainBoxBefore = barMain.getBoundingClientRect();
+      const newMessagesBoxBefore = newMessagesPill.getBoundingClientRect();
+      const newMessagesTextBoxBefore = newMessagesText.getBoundingClientRect();
+      const newMessagesJumpBoxBefore = newMessagesJump.getBoundingClientRect();
+      const newMessagesCloseBoxBefore = newMessagesCancel.getBoundingClientRect();
+      const newMessagesStyleBefore = readBannerMetrics(newMessagesPill);
+      const newMessagesPrimary = getComputedStyle(appBody).getPropertyValue("--md-sys-color-primary").trim();
       (await waitFor(() => firstTrack.message.querySelector(".ap-cover"), 3000, 50))?.click();
       const barState = {
         shown: Boolean(await waitFor(() => nowBar() && !firstTrack.audio.paused, 5000, 50)),
         title: await waitFor(() => (nowBar()?.querySelector(".ap-now-title")?.textContent === "e2e" ? "e2e" : null), 3000, 50),
       };
-      const barBox = nowBar()?.getBoundingClientRect();
+      await sleep(220); // дать завершиться входной анимации .ap-now
+      const mediaAtHeader = Boolean(
+        await waitFor(() => {
+          const box = nowBar()?.getBoundingClientRect();
+          return Boolean(box && Math.abs(box.top - barHeader.getBoundingClientRect().bottom) <= 0.5);
+        }, 1000, 50),
+      );
+      const bar = nowBar();
+      const barBox = bar?.getBoundingClientRect();
+      const mediaStyle = bar ? readBannerMetrics(bar) : null;
+      const headerBox = barHeader.getBoundingClientRect();
       const mainBox = barMain.getBoundingClientRect();
-      const newMessagesTopAfter = newMessagesPill.getBoundingClientRect().top;
+      const mainStyle = getComputedStyle(barMain);
+      const mediaAnchorBox = bar?.parentElement?.getBoundingClientRect();
+      const newMessagesAnchorBox = newMessagesAnchor.getBoundingClientRect();
+      const newMessagesBoxAfter = newMessagesPill.getBoundingClientRect();
+      const newMessagesStyleAfter = readBannerMetrics(newMessagesPill);
+      const squareCorners = (style) =>
+        Boolean(
+          style &&
+            ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"].every(
+              (corner) => style[corner] === "0px",
+            ),
+        );
+      const fillsWidth = (box, reference) =>
+        Boolean(box && reference && Math.abs(box.left - reference.left) <= 0.5 && Math.abs(box.right - reference.right) <= 0.5);
+      const rectMetrics = (box) =>
+        box && {
+          left: Math.round(box.left * 100) / 100,
+          right: Math.round(box.right * 100) / 100,
+          top: Math.round(box.top * 100) / 100,
+          bottom: Math.round(box.bottom * 100) / 100,
+          width: Math.round(box.width * 100) / 100,
+        };
       barState.inChat = Boolean(barBox && barBox.left >= mainBox.left - 0.5 && barBox.right <= mainBox.right + 0.5 && barBox.width > 0);
       barState.notShifted = Math.abs(chatList.getBoundingClientRect().top - listTop) < 0.5;
-      barState.newMessagesPosition = {
-        before: newMessagesTopBefore,
-        after: newMessagesTopAfter,
-        top: getComputedStyle(newMessagesPill).top,
-        playerBottom: barBox?.bottom ?? null,
-      };
-      barState.newMessagesBelow = Boolean(
-        barBox && newMessagesTopAfter > newMessagesTopBefore && newMessagesTopAfter >= barBox.bottom + 1,
+      barState.mediaAtHeader = Boolean(
+        mediaAtHeader && barBox && Math.abs(barBox.top - headerBox.bottom) <= 0.5,
       );
+      barState.mediaFillsChannel = Boolean(fillsWidth(barBox, headerBox) && fillsWidth(barBox, mainBox));
+      barState.mediaSquareCorners = squareCorners(mediaStyle);
+      barState.mediaNoShadow = mediaStyle?.boxShadow === "none";
+      barState.newMessagesAtHeader =
+        Math.abs(newMessagesBoxBefore.top - headerBoxBefore.bottom) <= 0.5;
+      barState.newMessagesFillsChannelBefore =
+        fillsWidth(newMessagesBoxBefore, headerBoxBefore) && fillsWidth(newMessagesBoxBefore, mainBoxBefore);
+      barState.newMessagesSquareCornersBefore = squareCorners(newMessagesStyleBefore);
+      barState.newMessagesNoCardEffects = [newMessagesStyleBefore, newMessagesStyleAfter].every(
+        (style) => style.boxShadow === "none" && style.backdropFilter === "none",
+      );
+      barState.newMessagesPadded =
+        newMessagesStyleBefore.paddingLeft === "16px" && newMessagesStyleBefore.paddingRight === "16px";
+      barState.newMessagesTextInset = Math.abs(newMessagesTextBoxBefore.left - newMessagesBoxBefore.left - 16) <= 0.5;
+      barState.newMessagesOpaque = [newMessagesStyleBefore, newMessagesStyleAfter].every(
+        (style) => style.backgroundColor === newMessagesPrimary,
+      );
+      barState.newMessagesCloseSeparated = newMessagesCloseBoxBefore.left - newMessagesJumpBoxBefore.right >= 14;
+      barState.newMessagesPosition = {
+        header: rectMetrics(headerBox),
+        main: rectMetrics(mainBox),
+        mainPadding: [mainStyle.paddingLeft, mainStyle.paddingRight],
+        mainBorders: [mainStyle.borderLeftWidth, mainStyle.borderRightWidth],
+        mediaAnchor: rectMetrics(mediaAnchorBox),
+        unreadAnchor: rectMetrics(newMessagesAnchorBox),
+        media: rectMetrics(barBox),
+        mediaStyle: mediaStyle && {
+          top: mediaStyle.top,
+          left: mediaStyle.left,
+          right: mediaStyle.right,
+          width: mediaStyle.width,
+          paddingLeft: mediaStyle.paddingLeft,
+          paddingRight: mediaStyle.paddingRight,
+        },
+        unreadBefore: rectMetrics(newMessagesBoxBefore),
+        unreadBeforeStyle: newMessagesStyleBefore,
+        unreadAfter: rectMetrics(newMessagesBoxAfter),
+        unreadAfterStyle: newMessagesStyleAfter,
+      };
+      barState.newMessagesTouchesMedia = Boolean(
+        barBox && Math.abs(newMessagesBoxAfter.top - barBox.bottom) <= 0.5,
+      );
+      barState.newMessagesFillsChannelAfter = fillsWidth(newMessagesBoxAfter, mainBox);
+      barState.newMessagesSquareCornersAfter = squareCorners(newMessagesStyleAfter);
+      // Capture performance only after geometry checks: running for a second
+      // must not affect the earlier no-layout-shift measurement.
+      barState.mediaProfile = barState.shown ? await mediaFrameProfile(firstTrack.audio) : null;
       chatList.replaceChildren();
       barState.kept = Boolean(
         await waitFor(() => firstTrack.audio.parentElement?.classList.contains("ap-keep") && !firstTrack.audio.paused && nowBar(), 3000, 50),
@@ -2002,16 +4995,40 @@ ${sidebarGroup("", [
       nowBar()?.querySelector(":scope > .ap-edge")?.click();
       barState.closed = Boolean(await waitFor(() => !document.querySelector(".ap-now") && firstTrack.audio.paused, 3000, 50));
       await check(
-        "панель воспроизведения: поверх ленты чата, название трека, звук не прерывается при смене канала, элемент возвращается в сообщение, ✕ закрывает",
+        "плашки канала: без зазоров и скруглений; NewMessages непрозрачна, текст с отступом, элементы не накладываются; плеер работает",
         barState.shown &&
           barState.title === "e2e" &&
           barState.inChat &&
           barState.notShifted &&
-          barState.newMessagesBelow &&
+          barState.mediaAtHeader &&
+          barState.mediaFillsChannel &&
+          barState.mediaSquareCorners &&
+          barState.mediaNoShadow &&
+          barState.newMessagesAtHeader &&
+          barState.newMessagesFillsChannelBefore &&
+          barState.newMessagesSquareCornersBefore &&
+          barState.newMessagesNoCardEffects &&
+          barState.newMessagesPadded &&
+          barState.newMessagesTextInset &&
+          barState.newMessagesOpaque &&
+          barState.newMessagesCloseSeparated &&
+          barState.newMessagesTouchesMedia &&
+          barState.newMessagesFillsChannelAfter &&
+          barState.newMessagesSquareCornersAfter &&
           barState.kept &&
           barState.returned &&
           barState.closed,
         barState,
+        { measured: true },
+      );
+      await check(
+        "профиль WebView2 при воспроизведении и показе медиаплашки: кадры, замены текста и placeBar",
+        Boolean(
+          barState.mediaProfile?.animationFrames &&
+            Object.values(barState.mediaProfile.textRecordsPerSecond).every((count) => count < 5) &&
+            barState.mediaProfile.placeBarMainLookupsPerSecond < 5,
+        ),
+        barState.mediaProfile,
         { measured: true },
       );
 
@@ -2120,9 +5137,9 @@ ${sidebarGroup("", [
       );
       qolInput("favorite_gifs")?.click();
       qolInput("gifs_open_favorites")?.click();
-      const tileBack = await waitFor(() => picker.grid.querySelector(":scope > .arachnid-gifs-category"), 3000, 50);
+      const tileBack = await waitFor(() => nativeCategory.isConnected, 3000, 50);
       await check(
-        "включённое избранное возвращается в открытое окно, не переключая его",
+        "включённое избранное сохраняет штатную плитку и не переключает открытое окно",
         tileBack && !picker.container.querySelector(".arachnid-gifs-view:not([hidden])"),
       );
       const savedQol = await pluginInfo("builtin:qol");
@@ -2479,6 +5496,27 @@ ${sidebarGroup("", [
       folderDialog?.querySelector(".arachnid-dialog-actions > :last-child")?.click();
       await invoke("extensions_reset_plugin", { file: FOLDER });
 
+      const translatorUi = await translatorControlsProbe();
+      const currentTranslatorUi = translatorUi.current;
+      const legacyTranslatorUi = translatorUi.legacy;
+      await check(
+        "переводчик: кнопка и пункт меню работают с Material Symbols и старыми SVG",
+        currentTranslatorUi.button &&
+          currentTranslatorUi.toolbarPlaced &&
+          currentTranslatorUi.toolbarIconName === "translate" &&
+          currentTranslatorUi.translationWorked &&
+          currentTranslatorUi.contextMenuPlaced &&
+          currentTranslatorUi.contextActionWorked &&
+          currentTranslatorUi.actionIconName === "translate" &&
+          legacyTranslatorUi.button &&
+          legacyTranslatorUi.toolbarPlaced &&
+          legacyTranslatorUi.toolbarIconName?.startsWith("m12.87 15.07") &&
+          legacyTranslatorUi.contextMenuPlaced &&
+          legacyTranslatorUi.contextActionWorked &&
+          legacyTranslatorUi.actionIconName?.startsWith("m12.87 15.07"),
+        translatorUi,
+      );
+
       // каталог плагинов: translator из папки plugins/ репозитория скачивается,
       // отмечается установленным и удаляется вместе с настройками
       const catalogState = {};
@@ -2508,8 +5546,12 @@ ${sidebarGroup("", [
 
         // У установленного плагина повторная установка должна быть подписана,
         // а не оставаться одним значком скачивания.
-        const pluginHeader = settingsPage.querySelector("[data-arachnid-panel] > .arachnid-page-header");
-        pluginHeader?.querySelector(".arachnid-button")?.click();
+        const pluginCatalogButton = await waitFor(
+          () => settingsPage.querySelector("[data-arachnid-plugin-actions] > .arachnid-button"),
+          3000,
+          50,
+        );
+        pluginCatalogButton?.click();
         const installedTile = await waitFor(
           () =>
             [...document.querySelectorAll("[data-arachnid-catalog-plugin]")].find(
@@ -2573,6 +5615,10 @@ ${sidebarGroup("", [
           logins[2].friendly_name === "Мой ноутбук",
         logins,
       );
+      const mediaProfile = results.find(
+        (result) => result.name === "профиль WebView2 при воспроизведении и показе медиаплашки: кадры, замены текста и placeBar",
+      );
+      if (mediaProfile) await log(`ИТОГ ПРОФИЛЯ МЕДИАПЛАШКИ: ${JSON.stringify(mediaProfile.details)}`);
       return finish();
     }
   } catch (error) {

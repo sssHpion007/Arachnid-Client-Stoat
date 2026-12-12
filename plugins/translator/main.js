@@ -21,11 +21,12 @@ const OWN = "arachnid-translator";
 // тот же значок — icon.svg плагина
 const TRANSLATE_ICON =
   "m12.87 15.07-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7 1.62-4.33L19.12 17h-3.24z";
-// начала контуров значков for-web, по которым узнаются кнопки и пункты меню
+// Имена значков for-web; старые сборки с SVG поддерживаются по началам путей.
 const ICON = {
-  reply: "M10 9V5l-7 7",
-  unread: "M22 6.98V16",
-  copy: "M16 1H4c-1.1",
+  reply: { symbol: "reply", path: "M10 9V5l-7 7" },
+  react: { symbol: "mood" },
+  unread: { symbol: "mark_chat_unread", path: "M22 6.98V16" },
+  copy: { symbol: "content_copy", path: "M16 1H4c-1.1" },
 };
 
 // ─────────────────────────────── язык ───────────────────────────────
@@ -555,6 +556,12 @@ function watch() {
 // ─────────────────────────────── кнопка ───────────────────────────────
 
 function icon(template, size) {
+  if (template?.matches?.('[class*="material-symbols-"]')) {
+    const symbol = template.cloneNode(false);
+    symbol.textContent = "translate";
+    symbol.style.fontSize = `${size}px`;
+    return symbol;
+  }
   const svg = document.createElementNS(SVG_NS, "svg");
   for (const name of ["width", "height", "class", "style"]) {
     const value = template?.getAttribute(name);
@@ -569,7 +576,19 @@ function icon(template, size) {
   return svg;
 }
 
-const hasIcon = (element, start) => element.querySelector(`path[d^="${start}"]`) !== null;
+function iconNode(element, name) {
+  const icon = ICON[name];
+  if (!element || !icon) return null;
+  const symbols = [...element.querySelectorAll('[class*="material-symbols-"]')];
+  const symbol = symbols.find((node) => node.textContent.trim() === icon.symbol);
+  if (symbol) return symbol;
+  if (!icon.path) return null;
+  return (
+    [...element.querySelectorAll("svg path")].find((path) => path.getAttribute("d")?.startsWith(icon.path)) ?? null
+  );
+}
+
+const hasIcon = (element, name) => Boolean(iconNode(element, name));
 
 function syncButton(button, id) {
   const active = translated.has(id);
@@ -595,19 +614,24 @@ function ensureButton(root) {
     return;
   }
   if (!button) {
-    const sample = [...toolbar.children].find((child) => child.tagName === "DIV" && child.querySelector("svg"));
+    const sample = [...toolbar.children].find(
+      (child) => child.tagName === "DIV" && child.querySelector('[class*="material-symbols-"], svg'),
+    );
     if (!sample) return;
     button = document.createElement("div");
     button.className = `${sample.className} ${OWN}-tool`.trim();
     button.setAttribute("role", "button");
-    button.append(document.createElement("md-ripple"), icon(sample.querySelector("svg"), 20));
+    const sampleIcon = sample.querySelector('[class*="material-symbols-"], svg');
+    button.append(document.createElement("md-ripple"), icon(sampleIcon, 20));
     button.addEventListener("click", (event) => {
       event.stopPropagation();
       const id = messageRoot(button)?.id;
       if (id) void toggle(id);
     });
-    const react = [...toolbar.children].find((child) => child.querySelector("svg circle[cx='15.5']"));
-    const reply = [...toolbar.children].find((child) => hasIcon(child, ICON.reply));
+    const react = [...toolbar.children].find(
+      (child) => hasIcon(child, "react") || child.querySelector("svg circle[cx='15.5']"),
+    );
+    const reply = [...toolbar.children].find((child) => hasIcon(child, "reply"));
     const anchor = react ?? reply;
     if (anchor) anchor.after(button);
     else toolbar.prepend(button);
@@ -648,19 +672,19 @@ document.addEventListener(
 
 /** Пункт «Перевести» после «Копировать текст» (MessageContextMenu for-web) */
 function addMenuItem(node, id) {
-  const unread = node.querySelector(`path[d^="${ICON.unread}"]`)?.closest("a");
+  const unread = iconNode(node, "unread")?.closest("a");
   if (!unread?.parentElement || unread.parentElement.querySelector(`.${OWN}-item`)) return false;
   const root = document.getElementById(id);
   const box = root && contentOf(root);
   if (!box || !collect(box).length) return true;
   const next = unread.nextElementSibling;
-  const sample = next?.tagName === "A" && hasIcon(next, ICON.copy) ? next : unread;
+  const sample = next?.tagName === "A" && hasIcon(next, "copy") ? next : unread;
   const item = sample.cloneNode(true);
   item.removeAttribute("href");
   item.removeAttribute("id");
   item.classList.add(`${OWN}-item`);
-  const svg = item.querySelector("svg");
-  if (svg) svg.replaceWith(icon(svg, 16));
+  const iconTemplate = item.querySelector('[class*="material-symbols-"], svg');
+  if (iconTemplate) iconTemplate.replaceWith(icon(iconTemplate, 16));
   const label = [...item.querySelectorAll("span")].find((span) => span.getAttribute("aria-hidden") !== "true") ?? item;
   label.textContent = plugin.t(translated.has(id) ? "original" : "translate");
   // меню for-web закрывается само по любому щелчку

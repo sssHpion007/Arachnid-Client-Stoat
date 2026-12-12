@@ -20,8 +20,7 @@
 //! плагинов — [`crate::plugin_host`]. Файлы из папок страница получает по
 //! адресам `http://arachnid.localhost/<plugins|themes>/<id>/<путь>` (в Linux
 //! и macOS — `arachnid://localhost/…`); относительные `url()` в стилях папок
-//! ведут туда же. По той же схеме отдаются превью избранных GIF
-//! (`/favorite-gifs/<id>.webp`, [`crate::favorite_gifs`]). Ядро клиента
+//! ведут туда же. Ядро клиента
 //! (мост, настройки, наборы эмодзи) не выключается; встроенные плагины
 //! (`builtin:*`) — выключаются, как и остальные.
 //!
@@ -57,7 +56,6 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use url::Url;
 
 use crate::desktop::{self, TrayLabels};
-use crate::favorite_gifs::{self, FavoriteGifs};
 use crate::instance::Instance;
 use crate::manifest::{self, PluginManifest};
 use crate::plugin_host::{self, FetchRequest, FetchResponse, NativeHost, Storage};
@@ -72,6 +70,9 @@ pub const PLUGINS_DIR: &str = "plugins";
 const QUICK_CSS: &str = "quickcss.css";
 /// Выбранная тема, её настройки и включённые плагины.
 const STATE_FILE: &str = "extensions.json";
+/// Старый ID темы сохранён только для однократного переноса установок.
+pub(crate) const LEGACY_THEME_ID: &str = "mint-switch";
+const ARACHNID_THEME_ID: &str = "arachnid";
 /// Больше этого файл темы или плагина не читается: защита от случайно
 /// положенного архива или видео.
 const MAX_FILE_SIZE: u64 = 8 * 1024 * 1024;
@@ -223,6 +224,76 @@ impl Saved {
     }
 }
 
+/// Перенести установленную тему и её сохранённый выбор со старого ID.
+fn migrate_theme_id(dir: &Path, saved: &mut Saved) -> bool {
+    let themes = dir.join(THEMES_DIR);
+    let legacy = themes.join(LEGACY_THEME_ID);
+    let current = themes.join(ARACHNID_THEME_ID);
+    if legacy.exists() {
+        let current_is_usable = is_usable_theme_folder(&current);
+        if current.exists() && !current_is_usable {
+            let backup = unique_hidden_path(&themes, &format!("invalid-{ARACHNID_THEME_ID}"));
+            if let Err(error) = rename_retrying(&current, &backup) {
+                tracing::warn!(%error, "не удалось сохранить неполную новую папку темы");
+                return false;
+            }
+        }
+        let target = if current_is_usable {
+            // Новая папка уже установлена: сохраняем старую копию скрытой.
+            unique_hidden_path(&themes, &format!("legacy-{LEGACY_THEME_ID}"))
+        } else {
+            current
+        };
+        if let Err(error) = rename_retrying(&legacy, &target) {
+            tracing::warn!(%error, "не удалось переименовать старую папку темы");
+            return false;
+        }
+    }
+
+    let mut changed = false;
+    if saved.theme.as_deref() == Some(LEGACY_THEME_ID) {
+        saved.theme = Some(ARACHNID_THEME_ID.to_owned());
+        changed = true;
+    }
+    if let Some(legacy_settings) = saved.theme_settings.remove(LEGACY_THEME_ID) {
+        let current_settings = saved
+            .theme_settings
+            .entry(ARACHNID_THEME_ID.to_owned())
+            .or_default();
+        for (name, value) in legacy_settings {
+            current_settings.entry(name).or_insert(value);
+        }
+        changed = true;
+    }
+    changed
+}
+
+fn is_usable_theme_folder(path: &Path) -> bool {
+    let Some(text) = read_limited(&path.join(manifest::THEME_MANIFEST)) else {
+        return false;
+    };
+    let Ok(theme) = manifest::parse_theme(path, &text) else {
+        return false;
+    };
+    read_limited(&path.join(theme.main)).is_some()
+}
+
+fn unique_hidden_path(themes: &Path, stem: &str) -> PathBuf {
+    let mut suffix = 0u32;
+    loop {
+        let name = if suffix == 0 {
+            format!(".{stem}")
+        } else {
+            format!(".{stem}-{suffix}")
+        };
+        let path = themes.join(name);
+        if !path.exists() {
+            return path;
+        }
+        suffix += 1;
+    }
+}
+
 // ─────────────────────────────── встроенные ───────────────────────────────
 
 /// Плагин, встроенный в клиент.
@@ -267,29 +338,6 @@ fn checkbox(name: &str, label: &str, default: bool) -> usercss::Setting {
     }
 }
 
-/// Выбор встроенного плагина: варианты — (имя, подпись), первый — по умолчанию.
-fn choice(name: &str, label: &str, options: &[(&str, &str)]) -> usercss::Setting {
-    usercss::Setting {
-        name: name.to_owned(),
-        label: label.to_owned(),
-        kind: usercss::Kind::Select,
-        default: options.first().map_or("", |(name, _)| *name).to_owned(),
-        options: options
-            .iter()
-            .map(|(name, label)| usercss::SelectOption {
-                name: (*name).to_owned(),
-                label: (*label).to_owned(),
-                value: (*name).to_owned(),
-            })
-            .collect(),
-        min: None,
-        max: None,
-        step: None,
-        unit: None,
-        hint: None,
-    }
-}
-
 /// Настройки «Quality of Life»: каждая часть включается отдельно
 /// (`emoji.js`, `gifs.js`, `hotkeys.js`, `history.js`, `player.js`,
 /// `formatting.js`). Подписи
@@ -312,14 +360,6 @@ fn qol_settings() -> Vec<usercss::Setting> {
             "gifs_open_favorites",
             "Открывать окно GIF сразу на избранном",
             false,
-        ),
-        choice(
-            "gif_previews",
-            "Превью избранных GIF",
-            &[
-                ("remote", "Загружать из интернета"),
-                ("local", "Хранить на компьютере"),
-            ],
         ),
         checkbox("hotkeys", "Горячие клавиши", false),
     ]
@@ -561,7 +601,13 @@ pub struct Extensions {
 impl Extensions {
     /// Прочитать `extensions.json` из каталога данных.
     pub fn new(dir: PathBuf, app_url: Url) -> Self {
-        let saved = Saved::load(&dir.join(STATE_FILE));
+        let state_path = dir.join(STATE_FILE);
+        let mut saved = Saved::load(&state_path);
+        if migrate_theme_id(&dir, &mut saved)
+            && let Err(error) = write_atomically(&state_path, &saved)
+        {
+            tracing::warn!(%error, "не удалось сохранить новый ID темы");
+        }
         let storage = Arc::new(Storage::new(dir.join(plugin_host::DATA_DIR)));
         Self {
             dir,
@@ -1033,9 +1079,27 @@ impl Extensions {
         }
     }
 
+    /// Папка тем.
+    pub(crate) fn themes_dir(&self) -> PathBuf {
+        self.dir.join(THEMES_DIR)
+    }
+
     /// Папка плагинов.
     pub(crate) fn plugins_dir(&self) -> PathBuf {
         self.dir.join(PLUGINS_DIR)
+    }
+
+    /// Темы-папки и их версии (`None` — версии нет или папка не читается):
+    /// по ним каталог отмечает установленные.
+    pub(crate) fn theme_folder_versions(&self) -> BTreeMap<String, Option<String>> {
+        self.list(Kind::Theme)
+            .into_iter()
+            .filter(|entry| entry.folder)
+            .map(|entry| {
+                let theme = self.load_theme(&entry);
+                (entry.name, theme.meta.version)
+            })
+            .collect()
     }
 
     /// Плагины-папки и их версии (`None` — версии нет или папка не
@@ -1060,12 +1124,19 @@ impl Extensions {
         }
     }
 
-    /// Поставить скачанную папку `staging` на место плагина-папки `id`.
+    /// Поставить скачанную папку `staging` на место расширения-папки `id`.
     /// Старая версия сначала отодвигается и удаляется, только когда новая
     /// встала на место; не встала — старая возвращается.
-    pub(crate) fn replace_plugin(&self, id: &str, staging: &Path) -> std::io::Result<()> {
-        let target = self.folder(Kind::Plugin, id);
-        let old = self.plugins_dir().join(format!(".old-{id}"));
+    fn replace_folder(&self, kind: Kind, id: &str, staging: &Path) -> std::io::Result<()> {
+        if !manifest::valid_id(id) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "неподходящее имя папки расширения",
+            ));
+        }
+        let directory = self.dir.join(kind.dir());
+        let target = directory.join(id);
+        let old = directory.join(format!(".old-{id}"));
         if old.exists() {
             std::fs::remove_dir_all(&old)?;
         }
@@ -1082,9 +1153,21 @@ impl Extensions {
         if existed {
             let removed = std::fs::remove_dir_all(&old);
             if let Err(error) = removed {
-                tracing::warn!(%error, plugin = id, "старая версия плагина не удалена");
+                tracing::warn!(%error, name = id, "старая версия расширения не удалена");
             }
         }
+        Ok(())
+    }
+
+    /// Заменить тему из каталога; идентификатор и настройки выбранной темы
+    /// при обновлении остаются прежними.
+    pub(crate) fn replace_theme(&self, id: &str, staging: &Path) -> std::io::Result<()> {
+        self.replace_folder(Kind::Theme, id, staging)
+    }
+
+    /// Поставить скачанную папку `staging` на место плагина-папки `id`.
+    pub(crate) fn replace_plugin(&self, id: &str, staging: &Path) -> std::io::Result<()> {
+        self.replace_folder(Kind::Plugin, id, staging)?;
         self.mark_replaced(id);
         Ok(())
     }
@@ -1680,8 +1763,7 @@ fn asset_response(status: u16, mime: &str, body: Vec<u8>) -> tauri::http::Respon
         .unwrap_or_default()
 }
 
-/// Файлы из папок тем и плагинов, превью избранных GIF и перекодированные
-/// видео (схема [`ASSET_SCHEME`]).
+/// Файлы из папок тем и плагинов и перекодированные видео (схема [`ASSET_SCHEME`]).
 pub fn asset_protocol(
     context: tauri::UriSchemeContext<'_, tauri::Wry>,
     request: tauri::http::Request<Vec<u8>>,
@@ -1696,9 +1778,7 @@ pub fn asset_protocol(
         .map(str::to_owned);
     // чтение с диска — не в главном потоке
     tauri::async_runtime::spawn_blocking(move || {
-        let response = if let Some(file) = path.strip_prefix(favorite_gifs::ASSET_PREFIX) {
-            favorite_gif_preview(&app, file)
-        } else if let Some(file) = path.strip_prefix(transcode::ASSET_PREFIX) {
+        let response = if let Some(file) = path.strip_prefix(transcode::ASSET_PREFIX) {
             match app.try_state::<Arc<Transcoder>>() {
                 Some(transcoder) => transcode::asset(&transcoder, file, range.as_deref()),
                 None => asset_response(503, "text/plain", Vec::new()),
@@ -1711,17 +1791,6 @@ pub fn asset_protocol(
         };
         responder.respond(response);
     });
-}
-
-/// Превью избранной GIF (`favorite_gifs.rs`).
-fn favorite_gif_preview(app: &AppHandle, file: &str) -> tauri::http::Response<Vec<u8>> {
-    let preview = app
-        .try_state::<Arc<FavoriteGifs>>()
-        .and_then(|gifs| gifs.preview(file));
-    match preview {
-        Some(body) => asset_response(200, "image/webp", body),
-        None => asset_response(404, "text/plain", b"not found".to_vec()),
-    }
 }
 
 pub(crate) fn write_atomically(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
@@ -1749,7 +1818,7 @@ pub(crate) fn call_page(app: &AppHandle, call: &str) {
 }
 
 /// Передать странице текущие стили.
-fn push_styles(app: &AppHandle) {
+pub(crate) fn push_styles(app: &AppHandle) {
     let styles = app.state::<Arc<Extensions>>().styles();
     if let Ok(json) = serde_json::to_string(&styles) {
         call_page(app, &format!("setStyles({json})"));
@@ -2442,6 +2511,188 @@ mod tests {
     }
 
     #[test]
+    fn downloaded_theme_replaces_its_folder_and_keeps_it_selected() {
+        let dir = temp_dir("theme-replace");
+        let themes = dir.join(THEMES_DIR);
+        let write = |folder: &Path, version: &str, css: &str| {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(
+                folder.join(manifest::THEME_MANIFEST),
+                format!("name = \"Arachnid\"\nversion = \"{version}\"\n"),
+            )
+            .unwrap();
+            std::fs::write(folder.join("theme.css"), css).unwrap();
+        };
+        write(&themes.join("arachnid"), "1.0.0", ".old{color:red}");
+        let extensions = extensions(&dir);
+        assert!(extensions.set_theme(Some("arachnid")));
+
+        let staging = themes.join(".download-arachnid");
+        write(&staging, "1.1.0", ".new{color:green}");
+        extensions.replace_theme("arachnid", &staging).unwrap();
+
+        assert!(!staging.exists());
+        assert!(!themes.join(".old-arachnid").exists());
+        assert_eq!(extensions.active_theme().as_deref(), Some("arachnid"));
+        assert_eq!(
+            extensions.theme_folder_versions().get("arachnid"),
+            Some(&Some("1.1.0".to_owned()))
+        );
+        assert!(
+            extensions
+                .styles()
+                .iter()
+                .any(|style| style.css.contains(".new{color:green}"))
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn legacy_theme_id_migrates_folder_selection_and_settings() {
+        let dir = temp_dir("theme-id-migration");
+        let themes = dir.join(THEMES_DIR);
+        let legacy_folder = themes.join(LEGACY_THEME_ID);
+        std::fs::create_dir_all(&legacy_folder).unwrap();
+        std::fs::write(
+            legacy_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Arachnid\"\nversion = \"1.6.33\"\n",
+        )
+        .unwrap();
+        std::fs::write(legacy_folder.join("theme.css"), "body { color: green; }").unwrap();
+
+        let saved = Saved {
+            theme: Some(LEGACY_THEME_ID.to_owned()),
+            theme_settings: BTreeMap::from([(
+                LEGACY_THEME_ID.to_owned(),
+                BTreeMap::from([("accent".to_owned(), "green".to_owned())]),
+            )]),
+            ..Saved::default()
+        };
+        let state_path = dir.join(STATE_FILE);
+        std::fs::write(&state_path, serde_json::to_string(&saved).unwrap()).unwrap();
+
+        let extensions = extensions(&dir);
+        let current_folder = themes.join(ARACHNID_THEME_ID);
+        assert!(!legacy_folder.exists());
+        assert!(current_folder.join(manifest::THEME_MANIFEST).is_file());
+        assert_eq!(
+            extensions.active_theme().as_deref(),
+            Some(ARACHNID_THEME_ID)
+        );
+        assert!(extensions.styles().iter().any(|style| {
+            style.id == format!("theme:{ARACHNID_THEME_ID}")
+                && style.css.contains("body { color: green; }")
+        }));
+        assert_eq!(
+            extensions
+                .saved()
+                .theme_settings
+                .get(ARACHNID_THEME_ID)
+                .and_then(|settings| settings.get("accent"))
+                .map(String::as_str),
+            Some("green")
+        );
+        let persisted: Saved =
+            serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
+        assert_eq!(persisted.theme.as_deref(), Some(ARACHNID_THEME_ID));
+        assert!(!persisted.theme_settings.contains_key(LEGACY_THEME_ID));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn legacy_theme_replaces_an_incomplete_folder_with_the_new_id() {
+        let dir = temp_dir("theme-id-incomplete-current");
+        let themes = dir.join(THEMES_DIR);
+        let legacy_folder = themes.join(LEGACY_THEME_ID);
+        std::fs::create_dir_all(&legacy_folder).unwrap();
+        std::fs::write(
+            legacy_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Arachnid\"\nversion = \"1.6.33\"\n",
+        )
+        .unwrap();
+        std::fs::write(legacy_folder.join("theme.css"), ".legacy { color: green; }").unwrap();
+        let current_folder = themes.join(ARACHNID_THEME_ID);
+        std::fs::create_dir_all(&current_folder).unwrap();
+        std::fs::write(
+            current_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Broken\"\nmain = \"missing.css\"\n",
+        )
+        .unwrap();
+        let state_path = dir.join(STATE_FILE);
+        let saved = Saved {
+            theme: Some(LEGACY_THEME_ID.to_owned()),
+            ..Saved::default()
+        };
+        std::fs::write(&state_path, serde_json::to_string(&saved).unwrap()).unwrap();
+
+        let extensions = extensions(&dir);
+        let backup = themes.join(format!(".invalid-{ARACHNID_THEME_ID}"));
+        assert!(!legacy_folder.exists());
+        assert!(backup.join(manifest::THEME_MANIFEST).is_file());
+        assert!(current_folder.join("theme.css").is_file());
+        assert_eq!(
+            extensions.active_theme().as_deref(),
+            Some(ARACHNID_THEME_ID)
+        );
+        assert!(extensions.styles().iter().any(|style| {
+            style.id == format!("theme:{ARACHNID_THEME_ID}") && style.css.contains("green")
+        }));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn legacy_theme_folder_is_hidden_as_backup_when_new_id_exists() {
+        let dir = temp_dir("theme-id-collision");
+        let themes = dir.join(THEMES_DIR);
+        let legacy_folder = themes.join(LEGACY_THEME_ID);
+        std::fs::create_dir_all(&legacy_folder).unwrap();
+        std::fs::write(
+            legacy_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Arachnid\"\nversion = \"1.6.32\"\n",
+        )
+        .unwrap();
+        std::fs::write(legacy_folder.join("theme.css"), ".legacy { color: red; }").unwrap();
+        let current_folder = themes.join(ARACHNID_THEME_ID);
+        std::fs::create_dir_all(&current_folder).unwrap();
+        std::fs::write(
+            current_folder.join(manifest::THEME_MANIFEST),
+            "name = \"Arachnid\"\nversion = \"1.6.33\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            current_folder.join("theme.css"),
+            ".current { color: green; }",
+        )
+        .unwrap();
+        let state_path = dir.join(STATE_FILE);
+        let saved = Saved {
+            theme: Some(LEGACY_THEME_ID.to_owned()),
+            ..Saved::default()
+        };
+        std::fs::write(&state_path, serde_json::to_string(&saved).unwrap()).unwrap();
+
+        let extensions = extensions(&dir);
+        let backup = themes.join(format!(".legacy-{LEGACY_THEME_ID}"));
+        assert!(!legacy_folder.exists());
+        assert!(backup.join("theme.css").is_file());
+        assert!(
+            !extensions
+                .list(Kind::Theme)
+                .iter()
+                .any(|entry| entry.name == LEGACY_THEME_ID)
+        );
+        assert_eq!(
+            extensions.active_theme().as_deref(),
+            Some(ARACHNID_THEME_ID)
+        );
+        assert!(extensions.styles().iter().any(|style| {
+            style.id == format!("theme:{ARACHNID_THEME_ID}")
+                && style.css.contains(".current { color: green; }")
+        }));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn new_files_are_disabled() {
         let dir = temp_dir("disabled");
         std::fs::write(dir.join(THEMES_DIR).join("dark.css"), "body{}").unwrap();
@@ -2705,9 +2956,8 @@ mod tests {
         assert_eq!(
             names.join(","),
             "interface,history,media_player,emoji_picker,format_menu,live_formatting,\
-             colored_text_font,favorite_gifs,gifs_open_favorites,gif_previews,hotkeys"
+             colored_text_font,favorite_gifs,gifs_open_favorites,hotkeys"
         );
-        assert_eq!(qol.values["gif_previews"], "remote");
         assert_eq!(qol.values["history"], "1");
         assert_eq!(qol.values["media_player"], "1");
         assert_eq!(qol.values["format_menu"], "1");
@@ -2724,11 +2974,9 @@ mod tests {
 
         assert!(extensions.set_plugin_value("builtin:qol", "gifs_open_favorites", Some("1")));
         assert!(!extensions.set_plugin_value("builtin:qol", "nothing", Some("1")));
-        assert!(extensions.set_plugin_value("builtin:qol", "gif_previews", Some("local")));
-        assert!(!extensions.set_plugin_value("builtin:qol", "gif_previews", Some("cloud")));
+        assert!(!extensions.set_plugin_value("builtin:qol", "gif_previews", Some("local")));
         let values = extensions.plugin_values("builtin:qol").unwrap();
         assert_eq!(values["gifs_open_favorites"], true);
-        assert_eq!(values["gif_previews"], "local");
         assert_eq!(values["interface"], true);
         let script = extensions.plugins().remove(0).1;
         assert!(script.contains("\"gifs_open_favorites\":true"));

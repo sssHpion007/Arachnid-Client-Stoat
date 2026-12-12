@@ -1,0 +1,2350 @@
+/* Arachnid's rounded-square controls: order and state colors belong to this theme. */
+
+/* Let the parent gutter show around the new cards instead of retaining the
+   full-width surface from Content's former sidebar layout. */
+.app_body:has(> div > div + div > main) {
+  padding-left: 0 !important;
+  background: transparent !important;
+}
+
+/* Flatten Content into a two-column grid: the header and chat share the first
+   column, while the member/search panel spans that column's two vertical rows. */
+.app_body > div:has(> div + div > main) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 0;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  margin: var(--gap-md);
+  overflow: visible;
+}
+
+.app_body > div:has(> div + div > main + div) {
+  column-gap: var(--gap-md);
+}
+
+/* ViewAsBanner is an optional first row above Header and Content. */
+.app_body > div:has(> div + div + div > main) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.app_body > div:has(> div + div + div > main) > div:first-child {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  box-sizing: border-box;
+  width: auto;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  margin: 0 !important;
+  padding-inline: var(--gap-md);
+  --arachnid-search-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='10.5'%20cy='10.5'%20r='6.25'%20fill='none'%20stroke='black'%20stroke-width='2'/%3E%3Cpath%20d='m15.2%2015.2%204.3%204.3'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'/%3E%3C/svg%3E");
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
+  border-radius: 18px 18px 0 0 !important;
+  background: var(--md-sys-color-surface-container-lowest) !important;
+}
+
+/* A slim, outline-only action rail, inset 27px from the header edge. The rail
+   fill matches the header; its stroke is reused for the divider before Search. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> button)::before,
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::before {
+  --arachnid-action-divider-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 58%, transparent);
+  content: "";
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  inset-inline-end: calc(var(--gap-md) + 14px);
+  width: 52px;
+  height: 40px;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  border: 1px solid var(--arachnid-action-divider-color);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-lowest);
+  pointer-events: none;
+}
+
+/* Search + n icon buttons: 36px controls, 10px gaps, 8px inside the rail. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(1))::before { width: 98px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(2))::before { width: 144px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(3))::before { width: 190px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]):has(> button:nth-of-type(4))::before { width: 236px; }
+
+/* On phone, Search is a native IconButton instead of the desktop input. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2))::before { width: 98px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(3))::before { width: 144px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(4))::before { width: 190px; }
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(5))::before { width: 236px; }
+
+/* Separate Search slightly inside the shared rail; Spacer absorbs this margin
+   so the entire group shifts left without changing the chat title. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."]) > input[placeholder="Search messages..."] {
+  margin-inline-end: 22px !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2)) > button:last-of-type {
+  margin-inline-end: 22px !important;
+}
+
+/* A subtle divider before the trailing Search control, without adding markup. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::before,
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2))::before {
+  background-image: linear-gradient(
+    var(--arachnid-action-divider-color),
+    var(--arachnid-action-divider-color)
+  );
+  background-position: calc(100% - 49px) center;
+  background-repeat: no-repeat;
+  background-size: 1px 18px;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > button {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > button .material-symbols-outlined {
+  font-size: 20px !important;
+  line-height: 1 !important;
+}
+
+/* Keep the desktop SearchBox hit target compact; channel_sidebar.js opens the real sidebar on click. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."] {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  flex: 0 0 36px;
+  width: 36px !important;
+  min-width: 36px;
+  height: 36px !important;
+  min-height: 36px;
+  max-height: 36px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--borderRadius-full) !important;
+  background: transparent !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  text-indent: -9999px;
+  caret-color: transparent;
+  cursor: pointer;
+  box-shadow: none !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."]::placeholder {
+  color: transparent !important;
+  opacity: 0;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."]:hover {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, transparent) !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."]:active {
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 12%, transparent) !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."]:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+/* Draw the same rounded Material-style magnifier on desktop and phone. The
+   SVG mask avoids depending on a font family that may not be loaded. */
+.app_body > div:has(> div + div > main) > div:has(+ div > main):has(> input[placeholder="Search messages..."])::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  inset-inline-end: calc(var(--gap-md) + 31px);
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  background-color: var(--md-sys-color-on-surface-variant);
+  -webkit-mask-image: var(--arachnid-search-icon-mask);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-image: var(--arachnid-search-icon-mask);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  pointer-events: none;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2)) > button:last-of-type > .material-symbols-outlined {
+  display: none !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(+ div > main):not(:has(> input[placeholder="Search messages..."])):has(> button:nth-of-type(2)) > button:last-of-type::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  background-color: var(--md-sys-color-on-surface-variant);
+  -webkit-mask-image: var(--arachnid-search-icon-mask);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-image: var(--arachnid-search-icon-mask);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  pointer-events: none;
+}
+
+.app_body > div:has(> div + div + div > main) > div:has(+ div > main) {
+  grid-row: 2;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) {
+  display: contents !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) > main {
+  grid-column: 1;
+  grid-row: 2;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border-top: 0;
+  border-radius: 0 0 18px 18px !important;
+  background: var(--md-sys-color-surface-container-lowest) !important;
+}
+
+.app_body > div:has(> div + div + div > main) > div:has(> main) > main {
+  grid-row: 3;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) > main + div {
+  box-sizing: border-box;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-lowest) !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) > main + div > div {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100%;
+}
+
+/* Keep the member-count heading beside the channel header, but start the
+   virtualized list a little lower below it. */
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-member-sidebar] > div:first-child {
+  position: relative;
+  top: -4px;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-member-sidebar] [data-arachnid-member-list] {
+  margin-top: 12px !important;
+}
+
+/* The native scroll bar takes space on one side. Reserve a matching gutter on
+   the other side and remove WideSidebarContainer's one-sided padding so its
+   controls stay centered on the panel instead of drifting left. */
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] {
+  scrollbar-gutter: stable both-edges;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] > div:first-child {
+  padding-right: 0 !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] > div:first-child > [data-arachnid-channel-search-field] {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  gap: 6px;
+  padding: 12px 10px 0;
+}
+
+/* Center the search pane title and match Appearance's moving three-way
+   segmented control using the native SearchSidebar buttons and active state. */
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-title] {
+  text-align: center;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort] {
+  position: relative !important;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  margin: 0 0 8px !important;
+  padding: 5px !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0 !important;
+  direction: ltr;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort]::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block: 5px;
+  inset-inline-start: 5px;
+  width: calc((100% - 10px) / 3);
+  border-radius: 14px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort] > button {
+  position: relative !important;
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  margin: 0 !important;
+  padding: 0 4px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: currentColor;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort] > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]) {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort]:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(0);
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort]:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(100%);
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort]:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(200%);
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort] > button:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort] > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]):hover {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort] > button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-input] {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: none;
+  text-indent: 0;
+  caret-color: auto;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-close] {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-close] .material-symbols-outlined {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-close]:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, var(--md-sys-color-surface-container-high));
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-close]:focus-visible {
+  border-color: var(--md-sys-color-primary);
+  outline: 2px solid color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent);
+  outline-offset: 1px;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-input]::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 1;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-input]:focus-visible {
+  border-color: var(--md-sys-color-primary);
+  outline: 2px solid color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent);
+  outline-offset: 1px;
+}
+
+.app_body > div:has(> div + div + div > main) > div:has(> main) > main + div {
+  grid-row: 2 / span 2;
+}
+
+/* NewMessages precedes the message list; JumpToBottom follows it and sits
+   immediately before the composer when no previews are present. */
+.app_body > div:has(> div + div > main) > div:has(> main) > main >
+  div:not(:first-child):has(> div > div > md-ripple):has(+ div .cm-editor)
+  > div > div {
+  margin-bottom: 0 !important;
+}
+
+/* Keep the composer dimensions and native bottom margin. Its 1px separator +
+   8px top inset leave 9px above the field, versus 12px below; shift only the
+   field contents down by half that difference to center them in the full row. */
+.app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) {
+  align-items: center !important;
+  padding-top: var(--gap-sm);
+  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) > div:has(.cm-editor) {
+  position: relative;
+  top: 1.5px;
+  align-items: center !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) > main >
+  div:has(.cm-editor) > div:has(.cm-editor) div:has(> button) {
+  align-items: center !important;
+}
+
+/* Give the optional send action its own rounded-square silhouette, rather than
+   the one-sided pill radius from the stock composition button. */
+.app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) > button:has(> .material-symbols-outlined) {
+  position: relative;
+  top: 1.5px;
+  border-radius: 12px !important;
+}
+
+/* Continue the channel frame below its title row. The chat's own padding
+   (var(--gap-md)) and 1px side border are compensated so both banners meet
+   the header's outer edges; their stacked tops have no gap or rounded corners. */
+.app_body > div:has(> div + div > main) > div:has(> main) > main > .ap-now-anchor > .ap-now,
+.app_body > div:has(> div + div > main) > div:has(> main) > main >
+  div:has(> div > div > md-ripple) > div > div {
+  top: 0 !important;
+  left: calc(0px - var(--gap-md, 8px) - 1px) !important;
+  right: calc(0px - var(--gap-md, 8px) - 1px) !important;
+  width: auto !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main:has(> .ap-now-anchor) > .ap-now-anchor + * > div > div {
+  top: 48px !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main > div:has(> div > div > md-ripple) > div > div {
+  padding-inline: var(--gap-lg, 16px) !important;
+  gap: var(--gap-md, 8px) !important;
+  background-color: var(--md-sys-color-primary) !important;
+  backdrop-filter: none !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main > div:has(> div > div > md-ripple) > div > div > span:last-of-type {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main > div:has(> div > div > md-ripple) > div > div > :last-child {
+  display: flex;
+  flex: 0 0 16px !important;
+  align-items: center;
+  justify-content: center;
+  width: 16px !important;
+  min-width: 16px !important;
+  margin-inline-start: var(--gap-md, 8px) !important;
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 600px) {
+  .app_body > div:has(> div + div > main) {
+    margin-left: var(--gap-lg);
+    margin-right: var(--gap-md);
+  }
+}
+
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar] a[href*="/channel/"] {
+  border-radius: 14px !important;
+}
+
+/* Invert the selected channel's existing Material container pair: use its
+   current text color for the button and its current fill for the label/icon. */
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-active-channel] {
+  --color: var(--md-sys-color-primary-container) !important;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-on-primary-container) !important;
+  color: var(--md-sys-color-primary-container) !important;
+  fill: var(--md-sys-color-primary-container) !important;
+}
+
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-active-channel] .material-symbols-outlined {
+  color: var(--md-sys-color-primary-container) !important;
+  fill: var(--md-sys-color-primary-container) !important;
+}
+
+/* Give the channel list and server splash matching card containers. Keep the
+   sidebar's outer width unchanged so the chat and its toggle stay on the same grid. */
+@media (min-width: 601px) {
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] {
+    box-sizing: border-box;
+    width: calc(
+      var(--layout-width-channel-sidebar, 240px) -
+      var(--gap-md, 8px)
+    ) !important;
+    margin-block: var(--gap-md, 8px) !important;
+    margin-inline-start: var(--gap-md, 8px) !important;
+    margin-inline-end: 0 !important;
+    display: flex;
+    gap: var(--gap-md, 8px);
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    overflow: visible !important;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] > div:first-child:not([data-arachnid-server-banner]),
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] {
+    box-sizing: border-box;
+    margin: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: 18px !important;
+    background-color: var(--md-sys-color-surface-container-lowest) !important;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-channel-list] {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: 18px !important;
+    background: var(--md-sys-color-surface-container-lowest) !important;
+    overflow: hidden;
+  }
+
+  /* CategorySection supplies its own surface; let the list card remain the only layer. */
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+    [data-arachnid-channel-group] {
+    background: transparent !important;
+  }
+
+  /* Replace Header's short content-row gradient with a full-height hover scrim. */
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner]::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.68), transparent 72%);
+    opacity: 0;
+    transition: opacity 150ms ease;
+    pointer-events: none;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner]:hover::before {
+    opacity: 1;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] > div {
+    position: relative;
+    z-index: 1;
+    background: transparent !important;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] > div > a {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner]:hover > div > a {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* The toggle remains part of HeaderIcon for Solid's click handler, but its
+     chevron is pinned to the sidebar's right edge and vertically centered. */
+  [data-arachnid-sidebar-toggle] > svg:first-child {
+    position: fixed !important;
+    z-index: 10020;
+    top: var(--arachnid-sidebar-toggle-y, 50%);
+    left: calc(
+      var(
+        --arachnid-sidebar-toggle-x,
+        calc(var(--layout-width-server-sidebar, 56px) + var(--layout-width-channel-sidebar, 240px))
+      ) + 1px
+    );
+    box-sizing: border-box;
+    width: 24px !important;
+    height: 36px !important;
+    padding: 7px 1px;
+    transform: translateY(-50%);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
+    border-radius: 12px;
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-surface-variant);
+    fill: currentColor;
+    cursor: pointer;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.16));
+  }
+
+  [data-arachnid-sidebar-toggle] > svg:first-child:hover {
+    background: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
+/* Keep related cards airy, while options inside a popover stay compact. */
+.settings_overlay,
+#floating {
+  --arachnid-theme-gap-compact: 8px;
+  --arachnid-theme-gap-card: 12px;
+}
+
+/* Settings-page transitions and action placement are opt-in to this theme;
+   the client keeps catalog buttons beside section titles by default. */
+.settings_overlay {
+  --arachnid-settings-page-transitions: enabled;
+  --arachnid-theme-settings-dropdown-scroll: preserve;
+  --arachnid-theme-settings-action-layout: below;
+}
+
+.settings_overlay > .settings_sidebar + div,
+.settings_overlay > .settings_sidebar + div > .settings_cont {
+  /* The visible seam is on the outer scrollable content pane; reset the inner pane too. */
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-start-start-radius: 0 !important;
+  border-end-start-radius: 0 !important;
+}
+
+.settings_overlay .arachnid-page-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings_overlay .arachnid-page-heading > .arachnid-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings_overlay .arachnid-page-actions {
+  box-sizing: border-box;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.settings_overlay .arachnid-buttons {
+  gap: var(--arachnid-theme-gap-compact) !important;
+}
+
+@keyframes arachnid-theme-settings-page-forward {
+  from { opacity: 0; translate: 28px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes arachnid-theme-settings-page-backward {
+  from { opacity: 0; translate: -28px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* for-web also animates page content with Motion One's transform (including
+   a vertical rise); suppress it while the theme supplies the single slide. */
+.settings_overlay [data-arachnid-view-enter] {
+  transform: none !important;
+}
+
+.settings_overlay [data-arachnid-view-enter="forward"] {
+  animation: arachnid-theme-settings-page-forward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.settings_overlay [data-arachnid-view-enter="backward"] {
+  animation: arachnid-theme-settings-page-backward 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings_overlay [data-arachnid-view-enter] {
+    animation: none !important;
+  }
+}
+mdui-checkbox::part(control) {
+  box-sizing: border-box;
+  width: 44px;
+  height: 32px;
+  margin: 4px;
+  order: 1;
+  overflow: hidden;
+  border-radius: 11px;
+  background-color: var(
+    --md-sys-color-surface-container-highest,
+    var(--md-sys-color-surface, var(--mdui-color-surface, currentColor))
+  );
+  transition: background-color 180ms ease;
+}
+
+mdui-checkbox[checked]::part(control) {
+  background-color: var(
+    --md-sys-color-on-primary-container,
+    var(--md-sys-color-on-surface, var(--mdui-color-on-primary, currentColor))
+  );
+}
+
+/* The checked icon is the moving thumb. Unchecked stays neutral; checked uses the accent container. */
+mdui-checkbox:not([checked])::part(checked-icon),
+mdui-checkbox[checked]::part(checked-icon) {
+  top: 6px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border-radius: 5px;
+  background-color: var(
+    --md-sys-color-outline,
+    var(--md-sys-color-on-surface-variant, var(--mdui-color-outline, currentColor))
+  );
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0;
+  opacity: 1 !important;
+  transform: none !important;
+  transition:
+    left 180ms ease,
+    background-color 180ms ease;
+}
+
+mdui-checkbox:not([checked])::part(checked-icon) {
+  left: 3px;
+}
+
+mdui-checkbox[checked]::part(checked-icon) {
+  left: 21px;
+  background-color: var(
+    --md-sys-color-primary-container,
+    var(--md-sys-color-surface-container-highest, var(--mdui-color-primary, currentColor))
+  );
+}
+
+mdui-checkbox::part(unchecked-icon),
+mdui-checkbox::part(indeterminate-icon) {
+  display: none !important;
+}
+
+mdui-checkbox[disabled]::part(control) {
+  opacity: 0.55;
+}
+
+mdui-checkbox:focus-visible::part(control) {
+  outline: 2px solid var(--md-sys-color-primary, currentColor);
+  outline-offset: 2px;
+}
+
+/* CategoryButton.Group rows: separate rounded cards, not one clipped pill. */
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) {
+  gap: var(--arachnid-theme-gap-card) !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) > a,
+.settings_cont div:has(> a):not(:has(> a mdui-radio)) > a a {
+  border-radius: 14px !important;
+}
+
+/*
+ * Restyle for-web's existing Light / Dark / System buttons as one segmented
+ * control. The row is identified structurally (title span + exactly three
+ * native buttons), so this works in every UI language and adds no client UI.
+ * Exclude `.arachnid-page-actions`, which can also contain three buttons.
+ * for-web's Button component exposes its groupActive state through Panda's
+ * generated class tokens rather than aria-pressed. These three tokens are the
+ * current filled/active Button recipe from its hash-enabled Panda build.
+ */
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div {
+  position: relative !important;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  padding: 5px !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0 !important;
+  direction: ltr;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block: 5px;
+  inset-inline-start: 5px;
+  width: calc((100% - 10px) / 3);
+  border-radius: 14px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* for-web renders these in Light, Dark, System order; place them Dark/System/Light. */
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button {
+  position: relative !important;
+  z-index: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: currentColor;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+/* Original order: Light, Dark, System. Visual order: Dark, System, Light. */
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(1) { grid-column: 3; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(2) { grid-column: 1; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(3) { grid-column: 2; }
+
+/* Decorative Material Symbols for the existing translated button labels. */
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button::before {
+  display: inline-block;
+  flex: 0 0 auto;
+  font-family: "Material Symbols Outlined";
+  font-size: 18px;
+  font-weight: normal;
+  line-height: 1;
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(1)::before { content: "light_mode"; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(2)::before { content: "dark_mode"; }
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:nth-child(3)::before { content: "computer"; }
+
+/* Active-state sentinel for for-web Button(groupActive); aria-pressed is a forward-compatible fallback. */
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+/* Move the shared highlight with the selected native button. */
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateX(200%);
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateX(0);
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateX(100%);
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* Profile Picture shape: four labeled icon options with the same moving segmented treatment. */
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) {
+  position: relative !important;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px !important;
+  min-height: 56px !important;
+  max-height: 56px !important;
+  padding: 5px !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0 !important;
+  direction: ltr;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg)::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block: 5px;
+  inset-inline-start: 5px;
+  width: calc((100% - 10px) / 4);
+  border-radius: 14px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button {
+  position: relative !important;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: currentColor;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease !important;
+}
+
+/* Standard-group buttons switch to the square shape when active; match filled classes without the round-radius token. */
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(1):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(0);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(2):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(100%);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(3):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(200%);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg):has(> button:nth-child(4):is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+  transform: translateX(300%);
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]) {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:is(.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]):hover {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* Material You contrast and palette: two vertical segmented controls side by side. */
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--gap-md, 12px) !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > * {
+  min-width: 0;
+  grid-column: 1 / -1 !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) {
+  grid-column: 1 !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child {
+  grid-column: 2 !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2),
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child {
+  position: relative !important;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 5px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0 !important;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2)::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block-start: 5px;
+  inset-inline: 5px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button {
+  position: relative !important;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  margin: 0 !important;
+  padding: 0 8px !important;
+  display: flex !important;
+  flex: 0 0 40px !important;
+  align-items: center;
+  justify-content: center;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: currentColor;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 180ms ease !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateY(0);
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateY(100%);
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(3):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateY(200%);
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2):has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child:has(> button:nth-child(4):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]))::before {
+  transform: translateY(300%);
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]),
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:hover,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:hover {
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]):hover {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button:focus-visible,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* Keep Stoat's inline accent colors untouched; restyle only the Material You picker row. */
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) {
+  position: relative;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button {
+  order: 0;
+  box-sizing: border-box;
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 !important;
+  flex: 0 0 40px !important;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-on-surface) 18%, transparent) !important;
+  border-radius: 50% !important;
+  overflow: hidden;
+  animation: none !important;
+  transition: none !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child {
+  order: 0;
+  box-sizing: border-box;
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 !important;
+  flex: 0 0 40px !important;
+  border-radius: 14px !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"]) {
+  box-shadow:
+    0 0 0 2px var(--md-sys-color-surface),
+    0 0 0 4px var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > button:first-child:focus-visible,
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: 3px;
+}
+
+.settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:has(> input[type="color"]) > input[type="color"] ~ button:is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"])::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 14px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -60%) rotate(45deg);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+
+/* The outer group also clips its child, so reduce both radii to avoid a pill-shaped trigger. */
+.arachnid-group:has(> .arachnid-collapse) {
+  gap: var(--arachnid-theme-gap-card) !important;
+  border-radius: 14px !important;
+}
+
+/* Installed-plugin and hotkey rows are separate rounded cards; action buttons match their shape. */
+.arachnid-group:has(> .arachnid-item) {
+  gap: var(--arachnid-theme-gap-card) !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+.arachnid-group:has(> .arachnid-item) > .arachnid-item {
+  border-radius: 14px !important;
+}
+
+.arachnid-button {
+  border-radius: 14px !important;
+}
+
+/* Keep hint text clear of the switch in both the legacy dialog and inline plugin page. */
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-setting-hint,
+.settings_overlay .arachnid-page [data-arachnid-plugin-settings] .arachnid-setting-hint {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px !important;
+  padding-inline-end: 56px;
+}
+
+/* A described checkbox is a card, like a plugin row. Position its control
+   against the whole card so the hint contributes to the vertical centering. */
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint),
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint),
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) {
+  box-sizing: border-box;
+  position: relative;
+  min-width: 0;
+  min-height: 86px;
+  padding: 13px !important;
+  gap: 4px !important;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-secondary-container) !important;
+  color: var(--md-sys-color-on-secondary-container) !important;
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row,
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row,
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0 !important;
+  padding-inline-end: 56px;
+  align-items: flex-start !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  line-height: 1.35;
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row > .arachnid-checkbox,
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row > .arachnid-checkbox,
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-checkbox-row > .arachnid-checkbox {
+  position: absolute !important;
+  inset-block-start: 50%;
+  inset-inline-end: 13px;
+  z-index: 1;
+  margin: 0 !important;
+  transform: translateY(-50%);
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox,
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox,
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox {
+  box-sizing: border-box;
+  position: static !important;
+  width: 100%;
+  min-width: 0;
+  padding-inline-end: 56px;
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(label),
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(label),
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(label) {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  padding-block: 0 !important;
+  color: var(--md-sys-color-on-secondary-container);
+  line-height: 1.35;
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(control),
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(control),
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > mdui-checkbox::part(control) {
+  position: absolute !important;
+  inset-block-start: 50%;
+  inset-inline-end: 13px;
+  z-index: 1;
+  margin: 0 !important;
+  transform: translateY(-50%);
+}
+
+.settings_overlay [data-arachnid-plugin-settings] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-setting-hint,
+.settings_overlay [data-arachnid-appearance="theme"] > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-setting-hint,
+.arachnid-scrim[data-arachnid-plugin-settings] .arachnid-dialog-content > .arachnid-column > .arachnid-column:has(> .arachnid-setting-hint) > .arachnid-setting-hint {
+  margin-top: 0 !important;
+  padding-inline-end: 56px;
+}
+
+/* Dropdown panels float over following settings instead of expanding the page. */
+.arachnid-group:has(> .arachnid-collapse[data-open]) {
+  position: relative;
+  z-index: 10001;
+  overflow: visible !important;
+}
+
+.arachnid-collapse {
+  position: relative;
+}
+
+.arachnid-collapse[data-open] {
+  z-index: 10002;
+}
+
+/* Keep the closed selector trigger rectangular too, instead of inheriting the client's extra-round card shape. */
+.arachnid-collapse > .arachnid-item {
+  border-radius: 14px !important;
+}
+
+.arachnid-collapse[data-open] > .arachnid-item {
+  margin-bottom: 0 !important;
+}
+
+.arachnid-collapse-list {
+  position: absolute !important;
+  inset-inline: 0;
+  top: calc(100% + 8px);
+  z-index: 10003;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px;
+  gap: var(--arachnid-theme-gap-compact, 8px) !important;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 18px;
+  background: var(--md-sys-color-surface-container-low);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  overflow-y: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+}
+
+.arachnid-collapse-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.arachnid-collapse-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+
+.arachnid-collapse-list > .arachnid-item {
+  box-sizing: border-box;
+  min-height: 60px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiary"] {
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiary"][data-clickable]:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.arachnid-collapse-list > .arachnid-item[data-variant="tertiaryAlt"] {
+  border: 1px solid var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+/* The other generated selects already use a fixed popover; match its surface and scroll behavior. */
+.arachnid-select-menu {
+  z-index: 10010 !important;
+  box-sizing: border-box;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px !important;
+  gap: var(--arachnid-theme-gap-compact, 8px) !important;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+}
+
+.arachnid-select-menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.arachnid-select-menu::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+
+.arachnid-select-item {
+  box-sizing: border-box;
+  height: 48px;
+  min-height: 48px;
+  padding-inline: 16px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+}
+
+.arachnid-select-item[aria-selected="true"] {
+  border: 1px solid var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+/* for-web CategoryButton.Group rows with collapsible controls (account/MFA and
+   audio/video devices). Keep the same card rhythm as ordinary button groups;
+   overflow must stay visible so Select's scrollIntoView cannot clip sibling rows. */
+.settings_cont div:has(> div > summary + div) {
+  gap: var(--arachnid-theme-gap-card) !important;
+  border-radius: 14px !important;
+  overflow: visible !important;
+}
+
+.settings_cont div:has(> div.open > summary + div) {
+  position: relative !important;
+  z-index: 10001;
+}
+
+.settings_cont div.open:has(> summary + div) {
+  position: relative !important;
+  z-index: 10002;
+}
+
+.settings_cont div:has(> summary + div) > summary > a {
+  border-radius: 14px !important;
+}
+
+.settings_cont div.open:has(> summary + div) > summary {
+  margin-bottom: 0 !important;
+}
+
+.settings_cont div:has(> summary + div) {
+  position: relative !important;
+}
+
+/* Keep the same panel out of flow both before and after opening. */
+.settings_cont div:has(> summary + div) > summary + div {
+  position: absolute !important;
+  inset-inline: 0;
+  top: calc(100% + 8px);
+  z-index: 10003;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto !important;
+  max-height: 0 !important;
+  padding: 0 !important;
+  gap: var(--arachnid-theme-gap-compact, 8px) !important;
+  border: 1px solid transparent !important;
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+  box-shadow: none;
+  opacity: 0;
+  transform: translateY(-6px);
+  transform-origin: top center;
+  pointer-events: none;
+  visibility: hidden;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+  transition:
+    max-height 180ms cubic-bezier(0.2, 0, 0, 1),
+    padding 180ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 140ms ease,
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    visibility 0s linear 180ms !important;
+}
+
+.settings_cont div.open:has(> summary + div) > summary + div {
+  height: auto !important;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px !important;
+  border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  visibility: visible;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  transition-delay: 0s !important;
+}
+
+.settings_cont div.open:has(> summary + div) > summary + div::-webkit-scrollbar {
+  display: block !important;
+  width: 6px;
+}
+
+.settings_cont div.open:has(> summary + div) > summary + div::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+/*
+ * CategoryButton's tertiary options carry the host app's accent and a 100ms
+ * background-color transition. Style them while the panel is still closed and
+ * remove that transition, so the original yellow/red option colors never flash
+ * through on the first frame of opening.
+ */
+.settings_cont div:has(> summary + div) > summary + div > a {
+  box-sizing: border-box;
+  min-height: 60px;
+  flex: 0 0 auto;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  transition: none !important;
+}
+
+.settings_cont div:has(> summary + div) > summary + div > a:hover:not(:has(mdui-radio[checked])) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.settings_cont div:has(> summary + div) > summary + div > a:has(mdui-radio[checked]) {
+  border: 1px solid var(--md-sys-color-primary) !important;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.settings_cont div:has(> summary + div) > summary + div > a:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* for-web FloatingSelect popovers: font, monospace-font, emoji-pack, and similar menus. */
+#floating > div:has(mdui-menu-item) {
+  z-index: 10010 !important;
+}
+
+#floating div:has(> mdui-menu-item) {
+  box-sizing: border-box;
+  max-height: min(340px, 55vh) !important;
+  padding: 8px !important;
+  gap: var(--arachnid-theme-gap-compact) !important;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 32%, transparent);
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-low) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+  overscroll-behavior: contain;
+}
+
+#floating div:has(> mdui-menu-item)::-webkit-scrollbar {
+  width: 6px;
+}
+
+#floating div:has(> mdui-menu-item)::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--md-sys-color-outline-variant);
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item {
+  box-sizing: border-box;
+  height: 48px !important;
+  min-height: 48px !important;
+  margin: 0;
+  padding: 0 !important;
+  flex: 0 0 auto;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  overflow: hidden;
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item::part(container) {
+  box-sizing: border-box;
+  height: 48px !important;
+  padding-inline: 16px !important;
+  border-radius: 14px !important;
+  background: transparent !important;
+  color: inherit;
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item:hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item:is([selected], [aria-selected="true"]) {
+  border: 1px solid var(--md-sys-color-primary) !important;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 12%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+#floating div:has(> mdui-menu-item) > mdui-menu-item:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: -2px;
+}
+
+/* Give floating field triggers the same rounded-card shape as category selectors. */
+.settings_cont button:has(> label + span + svg) {
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent) !important;
+  border-radius: 14px !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+}
+
+.settings_cont button:has(> label + span + svg):hover {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+.settings_cont button:has(> label + span + svg):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary) !important;
+  outline-offset: 2px;
+}
+
+/* Desktop settings behave like a centered app window; keep Stoat's full-screen tablet/phone layout. */
+@media (min-width: 841px) and (min-height: 601px) {
+  /* Solid Portal inserts a mount node under #floating; target the full-screen wrapper around the panel. */
+  #floating div:has(> .settings_overlay) {
+    /* settings.js reads this opt-in marker for outside-click dismissal and motion timing. */
+    --arachnid-settings-modal-effects: enabled;
+    display: grid !important;
+    place-items: center;
+    isolation: isolate;
+    pointer-events: auto !important;
+    background: transparent;
+  }
+
+  @keyframes arachnid-theme-settings-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes arachnid-theme-settings-backdrop-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+
+  @keyframes arachnid-theme-settings-window-in {
+    from { translate: 0 12px; }
+    to { translate: 0 0; }
+  }
+
+  @keyframes arachnid-theme-settings-window-out {
+    from { translate: 0 0; }
+    to { translate: 0 8px; }
+  }
+
+  #floating div:has(> .settings_overlay)::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    pointer-events: none;
+    background: rgba(0, 0, 0, 0.56);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 1;
+    animation: arachnid-theme-settings-backdrop-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  #floating div:has(> .settings_overlay)[data-arachnid-closing]::before {
+    animation: arachnid-theme-settings-backdrop-out 180ms ease-in both;
+  }
+
+  .settings_overlay {
+    position: relative;
+    z-index: 1;
+    animation: arachnid-theme-settings-window-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    box-sizing: border-box;
+    /* Keep the surface compact; ActionRail overlays the pane instead of reserving a blank strip. */
+    width: min(900px, calc(100vw - 48px)) !important;
+    max-width: calc(100vw - 48px) !important;
+    height: min(820px, calc(100dvh - 48px)) !important;
+    max-height: calc(100dvh - 48px) !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    border-radius: 24px !important;
+    background: var(--md-sys-color-surface-container-highest) !important;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
+    overflow: hidden !important;
+  }
+
+  /* A dedicated first row is the header; the two settings panes scroll below it. */
+  .settings_overlay {
+    --arachnid-theme-settings-header: enabled;
+    display: grid !important;
+    grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) 56px !important;
+    grid-template-rows: 72px minmax(0, 1fr) !important;
+    gap: 0 !important;
+  }
+
+  .arachnid-settings-header {
+    box-sizing: border-box;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    height: 72px;
+    min-height: 72px;
+    display: grid;
+    grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) 56px;
+    align-items: center;
+    position: relative;
+    z-index: 5;
+    border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .arachnid-settings-header-account,
+  .arachnid-settings-header-main,
+  .arachnid-settings-header-close {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+  }
+
+  .arachnid-settings-header-account {
+    grid-column: 1;
+    padding: 0;
+  }
+
+  .arachnid-settings-header-main {
+    grid-column: 2;
+    gap: 16px;
+    padding-inline: 32px 8px;
+  }
+
+  .arachnid-settings-header-main > .arachnid-settings-header-title {
+    box-sizing: border-box;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    min-height: 56px;
+    margin: 0;
+    padding: 0 !important;
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: transparent;
+  }
+
+  /* Match for-web's Text title-large on the account-page fallback only; the
+     account card on the left keeps its original sizing and styling. */
+  .arachnid-settings-header-main > .arachnid-settings-header-title[data-arachnid-header-fallback="account"] {
+    font-family: inherit;
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+    letter-spacing: 0;
+    font-weight: 550;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  .arachnid-settings-header-title > :first-child {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .arachnid-settings-header-main > .arachnid-page-header {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 !important;
+    position: static !important;
+    inset: auto !important;
+    z-index: auto;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    background: transparent;
+  }
+
+  .arachnid-settings-header-main > .arachnid-page-header > .arachnid-title {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* Keep the source controls in the application-owned DOM; visible mirrors in
+     the header forward clicks to them, avoiding Solid's reconciliation tree. */
+  .settings_overlay [data-arachnid-header-source] {
+    display: none !important;
+  }
+
+  .settings_overlay > .settings_sidebar {
+    box-sizing: border-box;
+    grid-column: 1;
+    grid-row: 2;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    align-self: stretch !important;
+    flex: 0 0 auto !important;
+    padding-inline-start: 8px !important;
+    padding-block: 0 !important;
+    overflow: hidden;
+  }
+
+  .settings_overlay .settings_sidebar > div {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 100%;
+    padding: 16px 0 8px !important;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child {
+    position: static;
+    z-index: auto;
+    inset: auto;
+    padding-block-end: 0;
+    background: transparent;
+  }
+
+  .settings_overlay .arachnid-settings-header-account > a.button:has(svg[viewBox="0 0 32 32"]),
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]) {
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    min-height: 56px;
+    margin-inline: 8px;
+    padding: 8px 10px !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    border-radius: 16px !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  .settings_overlay .arachnid-settings-header-account > a.button:has(svg[viewBox="0 0 32 32"]):hover,
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]):hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, var(--md-sys-color-surface-container-high)) !important;
+  }
+
+  .settings_overlay .arachnid-settings-header-account > a.button[data-arachnid-account-active],
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"])[aria-selected="true"] {
+    border-color: color-mix(in srgb, var(--md-sys-color-primary) 35%, transparent) !important;
+    background: var(--md-sys-color-primary-container) !important;
+    color: var(--md-sys-color-on-primary-container) !important;
+    fill: var(--md-sys-color-on-primary-container) !important;
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"])[data-arachnid-muted] {
+    border-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  /* The settings canvas owns its own scrollbar; the title and account never
+     enter this scroll tree, and the sidebar scrolls independently. */
+  .settings_overlay > .settings_sidebar + div {
+    box-sizing: border-box;
+    position: relative !important;
+    grid-column: 2 / 4;
+    grid-row: 2;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    align-self: stretch !important;
+    display: flex !important;
+    overflow: hidden !important;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont {
+    box-sizing: border-box;
+    width: auto !important;
+    height: 100% !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-width: 840px !important;
+    padding: 16px 32px 32px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+    /* An open out-of-flow popover can extend scrollable overflow at the pane's bottom. */
+    scrollbar-gutter: stable;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont::-webkit-scrollbar,
+  .settings_overlay .settings_sidebar > div::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont::-webkit-scrollbar-thumb,
+  .settings_overlay .settings_sidebar > div::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--md-sys-color-outline-variant);
+  }
+
+  .settings_overlay:has(> .arachnid-settings-header .close[data-arachnid-header-mirror="close"]) > .settings_sidebar + div > div:has(> .close) {
+    box-sizing: border-box;
+    position: absolute !important;
+    inset-block: 0 !important;
+    inset-inline-end: 0 !important;
+    z-index: 2;
+    flex: 0 0 56px !important;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    padding: 16px 8px var(--gap-xl) !important;
+    align-self: stretch !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    pointer-events: none;
+  }
+
+  /* Keep page actions interactive while the empty rail lets the settings
+     scroller use the whole right edge of the window. */
+  .settings_overlay:has(> .arachnid-settings-header .close[data-arachnid-header-mirror="close"]) > .settings_sidebar + div > div:has(> .close) > :not(.close) {
+    pointer-events: auto;
+  }
+
+  .arachnid-settings-header-close {
+    grid-column: 3;
+    justify-content: center;
+    padding-inline-end: 8px;
+  }
+
+  .arachnid-settings-header-close > .close {
+    position: static !important;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    margin: 0 !important;
+  }
+
+  .settings_overlay .close > button {
+    box-sizing: border-box;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: var(--borderRadius-full, 9999px) !important;
+    display: grid !important;
+    place-items: center;
+    background: transparent !important;
+    color: var(--md-sys-color-on-surface) !important;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+
+  .settings_overlay .close > button:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 8%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:active:not(:disabled) {
+    background: color-mix(in srgb, currentColor 12%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+
+  .settings_overlay .close > button .material-symbols-outlined {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .settings_overlay .close::after {
+    display: none !important;
+  }
+
+  #floating div:has(> .settings_overlay)[data-arachnid-closing] > .settings_overlay {
+    animation: arachnid-theme-settings-window-out 180ms ease-in both;
+  }
+}
+
+@media (max-width: 840px), (max-height: 600px) {
+  .settings_overlay {
+    position: relative;
+  }
+
+  .settings_overlay::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 72px;
+    pointer-events: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 28%, transparent);
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .settings_sidebar > div > .content {
+    padding-block-start: 8px !important;
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child {
+    position: sticky;
+    z-index: 4;
+    inset-block-start: 8px;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .settings_sidebar > div > .content > div > div:first-child > a.button:has(svg[viewBox="0 0 32 32"]) {
+    order: -1;
+  }
+
+  .settings_overlay .settings_sidebar a.button:has(svg[viewBox="0 0 32 32"]) {
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    min-height: 56px;
+    margin-inline: 8px;
+    padding: 8px 10px !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent) !important;
+    border-radius: 16px !important;
+    background: var(--md-sys-color-surface-container-high) !important;
+    color: var(--md-sys-color-on-surface) !important;
+    fill: var(--md-sys-color-on-surface) !important;
+  }
+
+  .settings_overlay > .settings_sidebar + div {
+    position: relative !important;
+  }
+
+  .settings_overlay > .settings_sidebar + div > .settings_cont {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    padding-block-start: 8px !important;
+    padding-inline-end: 8px !important;
+  }
+
+  /* Keep the close button in the top strip without reserving an empty rail
+     beside the settings scroller for the full height of the sheet. */
+  .settings_overlay > .settings_sidebar + div > div:has(> .close) {
+    box-sizing: border-box !important;
+    position: absolute !important;
+    inset-block-start: 0 !important;
+    inset-block-end: auto !important;
+    inset-inline-end: 0 !important;
+    z-index: 4;
+    width: 56px !important;
+    min-width: 56px !important;
+    max-width: 56px !important;
+    height: 72px !important;
+    min-height: 72px !important;
+    max-height: 72px !important;
+    flex: 0 0 0 !important;
+    padding: 0 !important;
+    pointer-events: none;
+  }
+
+  .settings_overlay .settings_cont > div > .title {
+    position: sticky;
+    z-index: 3;
+    inset-block-start: 0;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 56px;
+    margin: 0;
+    padding-inline: 0 56px !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay .arachnid-page-header {
+    position: sticky;
+    z-index: 3;
+    inset-block-start: 0;
+    min-height: 56px;
+    padding-block: 8px;
+    padding-inline-end: 56px !important;
+    flex-wrap: nowrap;
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  .settings_overlay > .settings_sidebar + div > div:has(> .close) > .close {
+    position: absolute !important;
+    inset-block-start: 16px;
+    inset-inline-end: 8px;
+    z-index: 4;
+    width: 40px;
+    pointer-events: auto;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    margin: 0 !important;
+  }
+
+  .settings_overlay .close > button {
+    box-sizing: border-box;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: var(--borderRadius-full, 9999px) !important;
+    display: grid !important;
+    place-items: center;
+    background: transparent !important;
+    color: var(--md-sys-color-on-surface) !important;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+
+  .settings_overlay .close > button:hover:not(:disabled) {
+    background: color-mix(in srgb, currentColor 8%, transparent) !important;
+  }
+
+  .settings_overlay .close > button:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: 2px;
+  }
+
+  .settings_overlay .close > button .material-symbols-outlined {
+    font-size: 22px;
+    line-height: 1;
+  }
+}
+
+@media (max-width: 840px) {
+  .settings_overlay .arachnid-page-header > .arachnid-button {
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+
+  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label {
+    display: none;
+  }
+}
+
+@media (min-width: 841px) and (max-width: 1100px) {
+  .settings_overlay .arachnid-page-header > .arachnid-button {
+    box-sizing: border-box;
+    width: 40px;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+
+  .settings_overlay .arachnid-page-header > .arachnid-button > .arachnid-button-label {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button {
+    gap: 4px;
+    padding-inline: 4px !important;
+    font-size: 12px;
+  }
+
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button {
+    padding-inline: 4px !important;
+    font-size: 12px;
+  }
+
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button {
+    padding-inline: 2px !important;
+    font-size: 11px;
+  }
+
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button > div:has(> svg) {
+    gap: 4px !important;
+  }
+
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button > div:has(> svg) > svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings_overlay .close > button,
+  mdui-checkbox::part(checked-icon),
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg)::before,
+  .settings_cont span + div:has(> button:nth-child(4):last-child):has(> button:nth-child(1) svg):has(> button:nth-child(2) svg):has(> button:nth-child(3) svg):has(> button:nth-child(4) svg) > button,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div::before,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child) > span + div > button,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2)::before,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child::before,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:nth-last-child(2) > button,
+  .settings_cont div:has(> span + div:not(.arachnid-page-actions) > button:nth-child(3):last-child):has(> div:nth-last-child(2) > button:nth-child(4):last-child):has(> div:last-child > button:nth-child(4):last-child) > div:last-child > button,
+  .settings_cont div:has(> summary + div) > summary + div {
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (min-width: 841px) and (min-height: 601px) {
+  #floating div:has(> .settings_overlay)::before,
+  #floating div:has(> .settings_overlay)[data-arachnid-closing]::before {
+    opacity: 1;
+    animation: none !important;
+  }
+
+  #floating div:has(> .settings_overlay) > .settings_overlay,
+  #floating div:has(> .settings_overlay)[data-arachnid-closing] > .settings_overlay {
+    translate: none !important;
+    animation: none !important;
+  }
+}

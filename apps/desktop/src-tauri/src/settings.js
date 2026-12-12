@@ -40,7 +40,7 @@
   const i18n = window.__arachnidI18n;
   const text = i18n.text("settings");
   /** От какого флажка встроенного плагина зависит его настройка */
-  const BUILTIN_REQUIRES = { "builtin:qol": { gifs_open_favorites: "favorite_gifs", gif_previews: "favorite_gifs" } };
+  const BUILTIN_REQUIRES = { "builtin:qol": { gifs_open_favorites: "favorite_gifs" } };
 
   const BRAND = "Arachnid Client";
   /** Подпись for-web под версией, когда есть window.native */
@@ -113,6 +113,8 @@
   const STYLE = `
 .settings_sidebar a.button[data-arachnid-muted] {
   background: unset !important;
+  color: var(--md-sys-color-on-surface) !important;
+  fill: var(--md-sys-color-on-surface) !important;
 }
 .settings_sidebar a.button[data-arachnid-entry][aria-selected="true"] {
   background: var(--md-sys-color-primary-container) !important;
@@ -125,9 +127,16 @@
 .arachnid-page, .arachnid-column { display: flex; flex-direction: column; gap: var(--gap-md, 12px); }
 .arachnid-page { gap: var(--gap-lg, 16px); padding-bottom: 80px; color: var(--md-sys-color-on-surface); }
 .arachnid-title { line-height: 1.75rem; font-size: 1.375rem; font-weight: 550; }
-/* заголовок страницы for-web с кнопками справа («Внешний вид») */
-[data-arachnid-title-row] { display: flex !important; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-[data-arachnid-title-row] > .arachnid-buttons { line-height: normal; }
+/* Штатный клиент держит действия напротив заголовка; тема может вынести их ниже. */
+[data-arachnid-title-row] {
+  box-sizing: border-box; width: 100%; min-width: 0;
+  display: flex !important; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+[data-arachnid-title-row] > :first-child { flex: 1 1 auto; min-width: 0; }
+[data-arachnid-title-row] > .arachnid-buttons {
+  flex: 0 0 auto; margin-inline-start: auto; line-height: normal;
+}
+[data-arachnid-title-row] > .arachnid-buttons > .arachnid-button { padding-inline: 16px; }
 .arachnid-page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .arachnid-subtitle { line-height: 1.25rem; font-size: 0.875rem; letter-spacing: 0.00625rem; font-weight: 550; }
 .arachnid-label { line-height: 1rem; font-size: 0.75rem; letter-spacing: 0.03125rem; font-weight: 500; color: var(--md-sys-color-on-surface-variant); }
@@ -243,6 +252,7 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-collapse-list mdui-radio { pointer-events: none; }
 .arachnid-radio { width: 20px; height: 20px; margin: 10px; accent-color: currentColor; pointer-events: none; }
 .arachnid-buttons { display: flex; flex-wrap: wrap; gap: var(--gap-sm, 8px); }
+.arachnid-page-actions { box-sizing: border-box; width: 100%; justify-content: center; }
 .arachnid-button {
   height: 40px; padding: 0 24px; border: none; flex-shrink: 0;
   display: inline-flex; align-items: center; gap: 8px;
@@ -262,6 +272,10 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-button[data-variant="text"] { background: transparent; color: var(--md-sys-color-primary); padding: 0 12px; }
 .arachnid-button[data-variant="text"]:hover { background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); }
 .arachnid-checkbox { width: 18px; height: 18px; margin: 3px; accent-color: var(--md-sys-color-primary); flex-shrink: 0; pointer-events: none; }
+.arachnid-checkbox-row {
+  box-sizing: border-box; width: 100%; min-height: 40px; display: flex; align-items: center;
+  justify-content: space-between; gap: 16px; cursor: pointer; font-size: 14px; font-weight: 500;
+}
 .arachnid-select, .arachnid-field {
   position: relative; box-sizing: border-box; width: 100%; min-height: 56px; padding: 8px 16px;
   display: flex; align-items: center; gap: 8px;
@@ -338,10 +352,9 @@ img.arachnid-plugin-icon { object-fit: contain; }
 .arachnid-dialog[data-compact] .arachnid-dialog-content { overflow-y: auto; font-size: 0.875rem; line-height: 1.25rem; }
 /* полоса прокрутки в цветах темы, как у прокручиваемых списков for-web (directives/scrollable.ts) */
 .arachnid-dialog-content, .arachnid-code textarea { scrollbar-color: var(--md-sys-color-primary) transparent; }
-/* пояснение под флажком — с начала его подписи: у mdui-checkbox значок 40px
-   и по 10px над и под подписью */
-.arachnid-setting-hint { padding-inline-start: 40px; margin-top: -6px; }
-label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start: 32px; margin-top: 2px; }
+/* пояснение выровнено по подписи; переключатель находится справа от неё */
+.arachnid-setting-hint { padding-inline-start: 0; margin-top: -6px; }
+label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start: 0; margin-top: 2px; }
 .arachnid-hosts { margin: 0; padding-inline-start: 20px; font-family: var(--fonts-monospace, monospace); overflow-wrap: anywhere; }
 .arachnid-item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 /* сочетание горячей клавиши: клавиши плашками */
@@ -476,7 +489,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const box = h("input", { type: "checkbox", class: "arachnid-checkbox", tabIndex: -1 });
     box.checked = checked;
     if (label === undefined) return box;
-    return h("label", { class: "arachnid-item-content", style: { flexDirection: "row", alignItems: "center", gap: "8px" } }, box, label);
+    return h("label", { class: "arachnid-checkbox-row" }, label, box);
   }
 
   /**
@@ -658,6 +671,98 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
   /** Открытая сейчас шторка выбора: закрывается при открытии другой */
   let openSelect = null;
+
+  const SETTINGS_DROPDOWN_SCROLL_MARKER = "--arachnid-theme-settings-dropdown-scroll";
+
+  // for-web keeps CategoryButton.Select open-state per instance, so opening a
+  // second overlay otherwise leaves the first one visible underneath it. Close
+  // sibling and outside-click menus through their own trigger to keep component
+  // state in sync; this also coordinates Arachnid's custom theme selector.
+  let closingSettingsDropdowns = false;
+
+  function preserveSettingsDropdownScroll(dropdown) {
+    const overlay = dropdown.closest(".settings_overlay");
+    if (
+      !overlay ||
+      getComputedStyle(overlay).getPropertyValue(SETTINGS_DROPDOWN_SCROLL_MARKER).trim() !== "preserve"
+    ) {
+      return;
+    }
+
+    // CategoryButton.Select calls scrollIntoView() on its selected row before
+    // opening a long menu. A positioned theme popover is not part of the page
+    // flow, so that call should scroll only the menu, never its settings pane.
+    const scrollPositions = [];
+    for (let node = dropdown.parentElement; node; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) {
+        scrollPositions.push({ node, top: node.scrollTop, left: node.scrollLeft });
+      }
+    }
+    const windowLeft = window.scrollX;
+    const windowTop = window.scrollY;
+    const restore = () => {
+      for (const position of scrollPositions) {
+        if (!position.node.isConnected) continue;
+        if (position.node.scrollTop !== position.top) position.node.scrollTop = position.top;
+        if (position.node.scrollLeft !== position.left) position.node.scrollLeft = position.left;
+      }
+      if (window.scrollX !== windowLeft || window.scrollY !== windowTop) window.scrollTo(windowLeft, windowTop);
+    };
+
+    // Restore before paint and again after the open-state layout settles. The
+    // menu's own scroll position is intentionally left untouched.
+    queueMicrotask(restore);
+    requestAnimationFrame(restore);
+  }
+
+  function settingsDropdownRoot(start) {
+    let node = start instanceof Element ? start : null;
+    while (node && node !== document.documentElement) {
+      if (node instanceof HTMLDivElement && node.closest(".settings_cont")) {
+        const first = node.firstElementChild;
+        const categorySelect = first?.tagName === "SUMMARY" && first.nextElementSibling?.tagName === "DIV";
+        const arachnidSelect =
+          node.classList.contains("arachnid-collapse") &&
+          first?.classList.contains("arachnid-item") &&
+          node.lastElementChild?.classList.contains("arachnid-collapse-list");
+        if (categorySelect || arachnidSelect) return node;
+      }
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (closingSettingsDropdowns) return;
+      const current = settingsDropdownRoot(event.target);
+      if (
+        current &&
+        !current.classList.contains("open") &&
+        current.firstElementChild?.tagName === "SUMMARY" &&
+        event.target instanceof Element &&
+        current.firstElementChild.contains(event.target)
+      ) {
+        preserveSettingsDropdownScroll(current);
+      }
+      const open = [...document.querySelectorAll(".settings_cont div.open, .settings_cont .arachnid-collapse[data-open]")]
+        .filter((node) => settingsDropdownRoot(node) === node);
+      const otherOpen = open.filter((node) => node !== current);
+      if (!otherOpen.length) return;
+
+      closingSettingsDropdowns = true;
+      try {
+        for (const dropdown of otherOpen) {
+          const trigger = dropdown.firstElementChild;
+          if (trigger instanceof HTMLElement) trigger.click();
+        }
+      } finally {
+        closingSettingsDropdowns = false;
+      }
+    },
+    true,
+  );
 
   /**
    * Выпадающий список как FloatingSelect в for-web: поле с плавающей
@@ -911,9 +1016,77 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   const openFolder = (target) => void invoke("extensions_open", { target });
 
   // ───────────────────────────── раздел «Плагины» ─────────────────────────────
-  /** Открытый свой раздел: { kind, sidebar, entry, column, panel, observer };
-   *  kind — "plugins" или "hotkeys" */
+  /** Открытый свой раздел: { kind, sidebar, entry, column, panel, observer, pluginFile? };
+   *  kind — "plugins" или "hotkeys"; pluginFile — открытые настройки плагина */
   let page = null;
+
+  // CSS темы включает переходы своим маркером; клиент только помечает
+  // сменившееся содержимое, поэтому список слева остаётся неподвижным.
+  const SETTINGS_PAGE_MOTION_MARKER = "--arachnid-settings-page-transitions";
+  const settingsPageMotionCleanups = new WeakMap();
+
+  function hasSettingsPageTheme(element) {
+    const overlay = element?.closest(".settings_overlay");
+    return Boolean(overlay && getComputedStyle(overlay).getPropertyValue(SETTINGS_PAGE_MOTION_MARKER).trim() === "enabled");
+  }
+
+  const SETTINGS_ACTION_LAYOUT_MARKER = "--arachnid-theme-settings-action-layout";
+
+  function usesThemeSettingsActionLayout(element) {
+    const overlay = element?.closest(".settings_overlay");
+    return Boolean(
+      overlay &&
+        getComputedStyle(overlay).getPropertyValue(SETTINGS_ACTION_LAYOUT_MARKER).trim() === "below",
+    );
+  }
+
+  function syncPluginActions(panel = page?.panel) {
+    if (!panel?.isConnected) return;
+    const header = panel.querySelector(":scope > .arachnid-page-header");
+    const actions =
+      panel.querySelector(":scope > [data-arachnid-plugin-actions]") ??
+      header?.querySelector(":scope > [data-arachnid-plugin-actions]");
+    if (!header || !actions) return;
+
+    const belowHeading = usesThemeSettingsActionLayout(panel);
+    actions.classList.toggle("arachnid-page-actions", belowHeading);
+    if (belowHeading) {
+      if (actions.parentElement !== panel || actions.previousElementSibling !== header) header.after(actions);
+    } else if (actions.parentElement !== header || header.lastElementChild !== actions) {
+      header.append(actions);
+    }
+  }
+
+  function animateSettingsPage(element, direction = "forward") {
+    settingsPageMotionCleanups.get(element)?.();
+    element.removeAttribute("data-arachnid-view-enter");
+
+    if (!hasSettingsPageTheme(element)) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Повторное открытие подстраницы использует тот же DOM-узел — reflow
+    // сбрасывает предыдущую CSS-анимацию перед установкой направления.
+    void element.offsetWidth;
+    let timer;
+    const cleanup = () => {
+      clearTimeout(timer);
+      element.removeEventListener("animationend", onAnimationEnd);
+      if (settingsPageMotionCleanups.get(element) === cleanup) settingsPageMotionCleanups.delete(element);
+    };
+    const finish = () => {
+      cleanup();
+      element.removeAttribute("data-arachnid-view-enter");
+    };
+    const onAnimationEnd = (event) => {
+      if (event.target === element) finish();
+    };
+    settingsPageMotionCleanups.set(element, cleanup);
+    element.addEventListener("animationend", onAnimationEnd);
+    timer = setTimeout(finish, 300);
+    // Keep the override marker under reduced motion too: it suppresses
+    // for-web's independent transform transition without starting our slide.
+    element.dataset.arachnidViewEnter = reducedMotion ? "reduced" : direction;
+  }
 
   /**
    * Плагин на языке интерфейса: название, описание и подписи настроек — из
@@ -969,9 +1142,58 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return mask;
   }
 
+  function renderPluginSettingsPage(plugin) {
+    const file = plugin.file;
+    const body = h("div", { class: "arachnid-column", dataset: { arachnidPluginSettings: file } });
+    const values = plugin.values ?? {};
+    const set = (name, value) => {
+      // зависимые флажки доступны, только пока включён их флажок
+      for (const setting of plugin.settings) {
+        if (setting.requires !== name) continue;
+        const input = body.querySelector(`[data-arachnid-setting="${CSS.escape(setting.name)}"]`);
+        if (input) input.disabled = value !== "1";
+      }
+      void change("extensions_set_plugin_value", { file, name, value }, false);
+    };
+    const settings = plugin.settings.map((setting) =>
+      setting.requires === undefined ? setting : { ...setting, disabled: values[setting.requires] !== "1" },
+    );
+    const controls = settingControls(settings, values, set);
+    const extras = (plugin.builtin && BUILTIN_EXTRAS[file]) || {};
+    body.replaceChildren(...controls.flatMap((control, index) => [control, extras[settings[index].name]?.() ?? []]));
+    const resetButton = button(text.resetPlugin, () => void change("extensions_reset_plugin", { file }), "text", "restart_alt");
+    resetButton.title = text.resetPlugin;
+    resetButton.setAttribute("aria-label", text.resetPlugin);
+
+    setChildren(
+      page.panel,
+      h(
+        "div",
+        { class: "arachnid-page-header" },
+        h(
+          "div",
+          { class: "arachnid-page-heading" },
+          iconButton("arrow_back", text.back, closePluginSettings),
+          h("span", { class: "arachnid-title" }, plugin.name ?? file),
+        ),
+        resetButton,
+      ),
+      plugin.description ? h("span", { class: "arachnid-label" }, plugin.description) : null,
+      body,
+    );
+  }
+
   function renderPluginsPage() {
     if (page?.kind !== "plugins" || !page.panel.isConnected) return;
     openSelect?.();
+    if (page.pluginFile) {
+      const selected = overview?.plugins?.find((plugin) => plugin.file === page.pluginFile);
+      if (hasSettingsPageTheme(page.panel) && selected?.settings.length) {
+        renderPluginSettingsPage(localized(selected));
+        return;
+      }
+      page.pluginFile = null;
+    }
     const plugins = (overview?.plugins ?? []).map(localized);
     const menu = desktop.pluginMenu();
 
@@ -1028,24 +1250,27 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         ),
       ];
     });
+    // Контекст раздела уже задан заголовком: короткие подписи не раздувают
+    // кнопки; полные названия остаются в подсказках и aria-label.
+    const catalogButton = button(text.pluginCatalogButton, () => openCatalog(), "filled", "download");
+    Object.assign(catalogButton, { onpointerenter: prefetchCatalog, onfocus: prefetchCatalog });
+    catalogButton.title = text.catalog;
+    catalogButton.setAttribute("aria-label", text.catalog);
+    const folderButton = button(text.pluginsFolderButton, () => openFolder("plugins"), undefined, "folder_open");
+    folderButton.title = text.openPlugins;
+    folderButton.setAttribute("aria-label", text.openPlugins);
 
+    const header = h("div", { class: "arachnid-page-header" }, h("span", { class: "arachnid-title" }, text.plugins));
+    const pageActions = h(
+      "div",
+      { class: "arachnid-buttons", dataset: { arachnidPluginActions: "" } },
+      catalogButton,
+      folderButton,
+    );
     setChildren(
       page.panel,
-      // заголовок, напротив него — папка плагинов
-      h(
-        "div",
-        { class: "arachnid-page-header" },
-        h("span", { class: "arachnid-title" }, text.plugins),
-        h(
-          "div",
-          { class: "arachnid-buttons" },
-          Object.assign(button(text.catalog, () => openCatalog(), "filled", "download"), {
-            onpointerenter: prefetchCatalog,
-            onfocus: prefetchCatalog,
-          }),
-          button(text.openPlugins, () => openFolder("plugins"), undefined, "folder_open"),
-        ),
-      ),
+      header,
+      pageActions,
       h(
         "div",
         { class: "arachnid-card" },
@@ -1079,6 +1304,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           )
         : null,
     );
+    syncPluginActions(page.panel);
   }
 
   // ─────────────────────────── раздел «Горячие клавиши» ───────────────────────────
@@ -1263,9 +1489,13 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     const panel = h("div", { class: "arachnid-page", dataset: { arachnidPanel: "" } });
     column.append(panel);
+    animateSettingsPage(panel);
     column.dataset.arachnidContentPage = kind;
-    // подсветка открытой страницы for-web — класс варианта Panda, а не
-    // атрибут: она гасится, пока открыт раздел
+    // Встроенная страница Stoat остаётся под нашей, но не должна выглядеть
+    // активной параллельно. `aria-selected` управляется сигналом page в
+    // for-web: его нельзя менять напрямую — DOM разойдётся с состоянием
+    // навигации, и после возврата повторные переходы потеряют выбранный
+    // раздел. Сохраняем aria-selected и гасим только визуальный стиль меткой.
     for (const link of selectedLinks(sidebar)) link.setAttribute("data-arachnid-muted", "");
     entry.setAttribute("aria-selected", "true");
 
@@ -1285,6 +1515,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     page = { kind, sidebar, entry, column, panel, observer };
     content.scrollTop = 0;
+    content.querySelector(".settings_cont")?.scrollTo({ top: 0 });
     renderPage();
     void refresh();
     if (kind === "hotkeys") void refreshHotkeys();
@@ -1300,6 +1531,8 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     page.observer.disconnect();
     page.panel.remove();
     delete page.column.dataset.arachnidContentPage;
+    // `aria-selected` ни разу не изменялся: for-web сам синхронизирует его
+    // со своим состоянием страницы. Снимаем только нашу визуальную метку.
     for (const link of page.sidebar.querySelectorAll("[data-arachnid-muted]")) {
       link.removeAttribute("data-arachnid-muted");
     }
@@ -1342,10 +1575,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return best;
   }
 
-  /** Пункты for-web, отмеченные как открытая страница */
+  /** Пункты for-web, отмеченные как открытая страница. Новые версии ставят
+   * `aria-selected`; резервный вариант нужен сборкам, которые меняют класс. */
   function selectedLinks(sidebar) {
+    const links = sidebarLinks(sidebar);
+    const ariaSelected = links.filter((link) => link.getAttribute("aria-selected") === "true");
+    if (ariaSelected.length) return ariaSelected;
     const plain = plainClass(sidebar);
-    return plain === null ? [] : sidebarLinks(sidebar).filter((link) => link.className !== plain);
+    return plain === null ? [] : links.filter((link) => link.className !== plain);
   }
 
   /** Пункт «ПК»: ссылка боковой панели со значком desktop_windows */
@@ -1457,14 +1694,18 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
     if (!sidebar.dataset.arachnidListening) {
       sidebar.dataset.arachnidListening = "";
-      // повторный щелчок по странице, которую for-web считает открытой:
-      // она не перерисуется, поэтому раздел закрывается сам; остальные
-      // страницы for-web заменят раздел сами
+      // Возврат на нативную вкладку, которая оставалась под нашим разделом:
+      // закрываем свою страницу и гасим повторную навигацию for-web на тот же
+      // route (она запускает to-parent, хотя активная страница не меняется).
       sidebar.addEventListener(
         "click",
         (event) => {
           const link = event.target instanceof Element ? event.target.closest("a.button") : null;
-          if (page && link && link.hasAttribute("data-arachnid-muted")) closePage();
+          if (page && link && link.hasAttribute("data-arachnid-muted")) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            closePage();
+          }
         },
         true,
       );
@@ -1653,7 +1894,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   /** Обработанная страница: { root, picker, colours, block, title, label, actions } */
   let appearance = null;
 
-  /** Текст заголовка страницы for-web (без своих кнопок) */
+  /** Текст заголовка for-web без вставленной в него строки действий. */
   const titleText = (title, actions) =>
     [...title.childNodes]
       .filter((node) => node !== actions)
@@ -1662,26 +1903,43 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       .trim();
 
   /**
-   * Кнопки «Папка тем» и «QuickCSS» — справа напротив заголовка «Внешний
-   * вид», как «Папка плагинов» в «Плагинах». Заголовок — первый элемент
-   * колонки (Text с Breadcrumbs): он один на все страницы настроек, поэтому
-   * кнопки стоят в нём, только пока открыт «Внешний вид» и заголовок тот
-   * же — for-web меняет его сразу при переходе, а страница уходит после
-   * анимации.
+   * В клиенте кнопки стоят напротив заголовка «Внешний вид»; Arachnid
+   * переносит их под заголовок. Текущий заголовок общий для всех страниц:
+   * for-web меняет его сразу при переходе, а старую страницу убирает после
+   * анимации, поэтому показываем кнопки только пока он совпадает.
    */
   function syncAppearanceActions() {
     const current = appearance;
     if (!current?.title) return;
-    const shown = current.root.isConnected && current.title.isConnected && titleText(current.title, current.actions) === current.label;
+    const overlay = current.title.closest(".settings_overlay");
+    const ownPageOpen =
+      page?.panel?.isConnected && page.sidebar.closest(".settings_overlay") === overlay;
+    const shown =
+      !ownPageOpen &&
+      current.root.isConnected &&
+      current.title.isConnected &&
+      titleText(current.title, current.actions) === current.label;
     if (!shown) return hideAppearanceActions(current);
-    current.title.setAttribute("data-arachnid-title-row", "");
-    if (current.actions.parentElement !== current.title) current.title.append(current.actions);
+
+    const belowHeading = usesThemeSettingsActionLayout(current.root);
+    current.actions.classList.toggle("arachnid-page-actions", belowHeading);
+    if (belowHeading) {
+      current.title.removeAttribute("data-arachnid-title-row");
+      if (current.actions.parentElement !== current.title.parentElement || current.actions.previousElementSibling !== current.title) {
+        current.title.after(current.actions);
+      }
+    } else {
+      current.title.setAttribute("data-arachnid-title-row", "");
+      if (current.actions.parentElement !== current.title || current.title.lastElementChild !== current.actions) {
+        current.title.append(current.actions);
+      }
+    }
   }
 
   function hideAppearanceActions(current) {
-    if (!current.title) return;
     current.actions.remove();
-    current.title.removeAttribute("data-arachnid-title-row");
+    current.actions.classList.remove("arachnid-page-actions");
+    current.title?.removeAttribute("data-arachnid-title-row");
   }
 
   /** Найти «Внешний вид» в колонке страницы настроек */
@@ -1695,10 +1953,30 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   /** Те же кнопки, что «Папка плагинов» в разделе «Плагины» */
-  const appearanceButtons = () => [
-    button(text.openThemes, () => openFolder("themes"), undefined, "folder_open"),
-    button(text.quickCss, openQuickCss, undefined, "css"),
-  ];
+  const appearanceButtons = () => {
+    const labeledButton = (label, onClick, variant, iconName, accessibleLabel = label) => {
+      const control = button(label, onClick, variant, iconName);
+      control.title = accessibleLabel;
+      control.setAttribute("aria-label", accessibleLabel);
+      return control;
+    };
+    const catalog = labeledButton(
+      text.pluginCatalogButton,
+      () => openCatalog("themes"),
+      "filled",
+      "download",
+      text.themeCatalog,
+    );
+    Object.assign(catalog, {
+      onpointerenter: () => prefetchCatalog("themes"),
+      onfocus: () => prefetchCatalog("themes"),
+    });
+    return [
+      catalog,
+      labeledButton(text.pluginsFolderButton, () => openFolder("themes"), undefined, "folder_open", text.openThemes),
+      labeledButton(text.quickCss, openQuickCss, undefined, "css"),
+    ];
+  };
 
   function enhanceAppearance(content) {
     const column = content.querySelector(".settings_cont")?.firstElementChild;
@@ -1721,8 +1999,8 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     else welcome.after(block);
 
     const actions = h("div", { class: "arachnid-buttons", dataset: { arachnidAppearance: "actions" } }, appearanceButtons());
-    // заголовок страницы — span перед блоком страницы; если его нет
-    // (разметка for-web изменилась), кнопки остаются над выбором темы
+    // В штатной разметке действия будут внутри строки заголовка; если заголовка
+    // нет (for-web изменился), они останутся в начале содержимого, перед выбором темы.
     const title = column.firstElementChild;
     const titled = title?.localName === "span" && !title.contains(root);
     if (!titled) picker.before(actions);
@@ -1747,14 +2025,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const themes = overview?.themes ?? [];
     const active = themes.find((theme) => theme.file === overview?.theme) ?? null;
 
-    // встроенные цвета относятся к стандартному оформлению
-    appearance.colours?.toggleAttribute("data-arachnid-hidden", Boolean(active));
+    // Системные режим и акцент остаются доступными и с CSS-темой:
+    // темы вроде arachnid используют семантические цвета интерфейса.
+    appearance.colours?.removeAttribute("data-arachnid-hidden");
 
-    const details = active
-      ? [active.description, [active.author && text.author(active.author), active.version && text.version(active.version)].filter(Boolean).join(" · ")]
-          .filter(Boolean)
-          .join("\n")
-      : null;
+    const details = active?.version ? text.version(active.version) : null;
 
     setChildren(
       appearance.picker,
@@ -1776,8 +2051,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       details ? h("span", { class: "arachnid-label", style: { whiteSpace: "pre-line" } }, details) : null,
     );
 
-    appearance.block.toggleAttribute("data-arachnid-hidden", !active);
-    appearance.block.replaceChildren(...(active ? themeSettings(active) : []));
+    // A CSS-only theme has nothing to configure: hide the empty panel instead
+    // of implying that the theme itself is missing or failed to load.
+    const showThemeSettings = Boolean(active && (active.error || !active.supported || active.settings.length));
+    appearance.block.toggleAttribute("data-arachnid-hidden", !showThemeSettings);
+    appearance.block.replaceChildren(...(showThemeSettings ? themeSettings(active) : []));
   }
 
   /** Настройки выбранной темы — на месте блока «Colours» */
@@ -1785,7 +2063,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     const title = h("span", { class: "arachnid-subtitle" }, text.themeSettings);
     if (theme.error) return [title, h("span", { class: "arachnid-label" }, text.broken(theme.error))];
     if (!theme.supported) return [title, h("span", { class: "arachnid-label" }, text.unsupported(theme.preprocessor))];
-    if (!theme.settings.length) return [title, h("span", { class: "arachnid-label" }, text.noThemeSettings)];
+    if (!theme.settings.length) return [];
 
     const set = (name, value) =>
       // поле уже показывает новое значение: перерисовывать не нужно
@@ -1976,21 +2254,30 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   }
 
   /**
-   * Настройки плагина — окно, как у QuickCSS: у плагина-папки — из
-   * plugin.toml и его перевода, у встроенного — свои (подписи и пояснения
-   * из словаря клиента). Значение сохраняется сразу.
+   * Arachnid показывает подстраницу в правой панели. Для остальных тем
+   * сохраняется прежний отдельный диалог настроек плагина.
    */
   function openPluginSettings(file) {
+    if (page?.kind !== "plugins" || !page.panel.isConnected) return;
+    const plugin = overview?.plugins?.find((entry) => entry.file === file);
+    if (!plugin?.settings.length) return;
+
+    if (hasSettingsPageTheme(page.panel)) {
+      page.pluginFile = file;
+      renderPluginsPage();
+      animateSettingsPage(page.panel, "forward");
+      return;
+    }
+
     const current = () => {
-      const plugin = overview?.plugins?.find((entry) => entry.file === file);
-      return plugin ? localized(plugin) : null;
+      const entry = overview?.plugins?.find((candidate) => candidate.file === file);
+      return entry ? localized(entry) : null;
     };
-    const plugin = current();
-    if (!plugin || !document.body) return;
+    const fallbackPlugin = localized(plugin);
     const body = h("div", { class: "arachnid-column" });
     const set = (name, value) => {
       // зависимые флажки доступны, только пока включён их флажок
-      for (const setting of plugin.settings) {
+      for (const setting of fallbackPlugin.settings) {
         if (setting.requires !== name) continue;
         const input = body.querySelector(`[data-arachnid-setting="${CSS.escape(setting.name)}"]`);
         if (input) input.disabled = value !== "1";
@@ -2009,7 +2296,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       body.replaceChildren(...controls.flatMap((control, index) => [control, extras[settings[index].name]?.() ?? []]));
     };
     const dialog = openDialog({
-      title: text.pluginSettings(plugin.name ?? file),
+      title: text.pluginSettings(fallbackPlugin.name ?? file),
       compact: true,
       dataset: { arachnidPluginSettings: file },
       content: body,
@@ -2021,7 +2308,15 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     fill();
   }
 
-  // ───── папка превью избранных GIF (favorite_gifs.rs)
+  /** Вернуться к каталогу плагинов, не меняя выбранный пункт слева. */
+  function closePluginSettings() {
+    if (page?.kind !== "plugins" || !page.pluginFile || !page.panel.isConnected) return;
+    page.pluginFile = null;
+    renderPluginsPage();
+    animateSettingsPage(page.panel, "backward");
+  }
+
+  // ───── форматирование размеров в каталоге плагинов
   function formatSize(bytes) {
     const units = i18n.text("packs");
     const number = new Intl.NumberFormat(i18n.intl(), { maximumFractionDigits: 1 });
@@ -2029,32 +2324,8 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return `${number.format(Math.max(1, Math.round(bytes / 1024)))} ${units.kb}`;
   }
 
-  /** «Очистить папку превью» и сколько она занимает */
-  function gifPreviewsFolder() {
-    const status = h("span", { class: "arachnid-label" });
-    const clear = button(text.clearGifPreviews, () => void run(), undefined, "delete");
-    clear.disabled = true;
-    const paint = (usage) => {
-      status.textContent = usage.files ? text.gifPreviewsSize(formatSize(usage.bytes)) : text.gifPreviewsEmpty;
-      clear.disabled = !usage.files;
-    };
-    async function run() {
-      clear.disabled = true;
-      try {
-        paint(await invoke("favorite_gifs_clear_previews"));
-        // избранное (gifs.js) перечитывает список
-        dispatchEvent(new CustomEvent("arachnid:gif-previews-cleared"));
-      } catch (error) {
-        status.textContent = i18n.errorText(error);
-        clear.disabled = false;
-      }
-    }
-    invoke("favorite_gifs_previews").then(paint, (error) => (status.textContent = i18n.errorText(error)));
-    return h("div", { class: "arachnid-buttons", style: { alignItems: "center" } }, clear, status);
-  }
-
   /** Кнопки под настройками встроенного плагина: имя настройки → элемент */
-  const BUILTIN_EXTRAS = { "builtin:qol": { gif_previews: gifPreviewsFolder } };
+  const BUILTIN_EXTRAS = {};
 
   /** Спросить разрешение на сеть и включить плагин */
   function askPermissions(plugin) {
@@ -2116,33 +2387,44 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   // Скачивание — кольцо вокруг значка плагина заполняется по ходу
   // (catalogProgress из catalog.rs), как в Play Маркете.
 
-  /** Открытый каталог: { render, load, progress } */
+  /** Открытые каталоги: { render, load, progress } */
   let catalogView = null;
-  /** Запрос каталога, начатый при наведении на «Каталог»: { language, promise, at } */
+  let themeCatalogView = null;
+  /** Запросы каталога, начатые при наведении на кнопку */
   let catalogPrefetch = null;
+  let themeCatalogPrefetch = null;
   /** Сколько годится запрос, начатый при наведении, мс */
   const CATALOG_PREFETCH_MS = 15000;
   const SVG = "http://www.w3.org/2000/svg";
 
   /** Запрос каталога; `reuse` — взять начатый при наведении */
-  function requestCatalog(refresh, reuse = false) {
+  function requestCatalog(kind, refresh, reuse = false) {
+    const themes = kind === "themes";
     const language = i18n.language() ?? "";
-    const early = catalogPrefetch;
+    const early = themes ? themeCatalogPrefetch : catalogPrefetch;
     if (reuse && !refresh && early?.language === language && Date.now() - early.at < CATALOG_PREFETCH_MS) {
       return early.promise;
     }
-    const promise = invoke("extensions_catalog", { language, refresh });
-    catalogPrefetch = { language, promise, at: Date.now() };
+    const promise = themes
+      ? invoke("extensions_themes_catalog", { refresh })
+      : invoke("extensions_catalog", { language, refresh });
+    const saved = { language, promise, at: Date.now() };
+    if (themes) themeCatalogPrefetch = saved;
+    else catalogPrefetch = saved;
     promise.catch(() => {
-      if (catalogPrefetch?.promise === promise) catalogPrefetch = null;
+      if (themes && themeCatalogPrefetch?.promise === promise) themeCatalogPrefetch = null;
+      else if (!themes && catalogPrefetch?.promise === promise) catalogPrefetch = null;
     });
     return promise;
   }
 
-  /** Навели на «Каталог»: проверка свежести начнётся до щелчка */
-  function prefetchCatalog() {
-    if (catalogView || (catalogPrefetch && Date.now() - catalogPrefetch.at < CATALOG_PREFETCH_MS)) return;
-    void requestCatalog(false).catch(() => {});
+  /** Навели на кнопку каталога: проверка свежести начнётся до щелчка */
+  function prefetchCatalog(kind = "plugins") {
+    const themes = kind === "themes";
+    const view = themes ? themeCatalogView : catalogView;
+    const early = themes ? themeCatalogPrefetch : catalogPrefetch;
+    if (view || (early && Date.now() - early.at < CATALOG_PREFETCH_MS)) return;
+    void requestCatalog(kind, false).catch(() => {});
   }
 
   /** Кольцо хода скачивания: `fraction` 0…1, `null` — ход пока неизвестен */
@@ -2167,10 +2449,20 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     bar.style.strokeDashoffset = known ? String(100 - Math.round(Math.min(1, Math.max(0, fraction)) * 100)) : "";
   }
 
-  function openCatalog() {
+  function openCatalog(kind = "plugins") {
     if (!document.body) return;
-    /** Плагины каталога; `null` — ещё нет ни сохранённых, ни новых */
-    let plugins = null;
+    const themesCatalog = kind === "themes";
+    const currentView = () => (themesCatalog ? themeCatalogView : catalogView);
+    const setCurrentView = (view) => {
+      if (themesCatalog) themeCatalogView = view;
+      else catalogView = view;
+    };
+    const clearPrefetch = () => {
+      if (themesCatalog) themeCatalogPrefetch = null;
+      else catalogPrefetch = null;
+    };
+    /** Расширения каталога; `null` — ещё нет ни сохранённых, ни новых */
+    let entries = null;
     /** Идёт загрузка или проверка свежести */
     let loading = true;
     /** Каталог не получен: текст ошибки */
@@ -2191,11 +2483,13 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       loading = true;
       loadError = null;
       render();
-      if (!plugins && !refresh) {
-        const saved = await invoke("extensions_catalog_saved", { language: language() }).catch(() => null);
+      if (!entries && !refresh) {
+        const saved = themesCatalog
+          ? await invoke("extensions_themes_catalog_saved").catch(() => null)
+          : await invoke("extensions_catalog_saved", { language: language() }).catch(() => null);
         if (run !== generation) return;
         if (saved) {
-          plugins = saved.plugins;
+          entries = themesCatalog ? saved.themes : saved.plugins;
           // сверялся недавно — сеть не нужна вовсе
           if (saved.fresh) {
             loading = false;
@@ -2205,9 +2499,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         }
       }
       try {
-        const list = await requestCatalog(refresh, reuse);
+        const list = await requestCatalog(kind, refresh, reuse);
         if (run !== generation) return;
-        plugins = list;
+        entries = list;
       } catch (error) {
         if (run !== generation) return;
         loadError = i18n.errorText(error);
@@ -2216,21 +2510,27 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       render();
     }
 
-    function install(plugin) {
-      busy = plugin.id;
+    function install(entry) {
+      busy = entry.id;
       progress = null;
       failure = null;
-      catalogPrefetch = null;
+      clearPrefetch();
       render();
-      invoke("extensions_install_plugin", { id: plugin.id, language: language() })
-        .then((list) => (plugins = list))
-        .catch((error) => (failure = { id: plugin.id, message: i18n.errorText(error) }))
+      const command = themesCatalog ? "extensions_install_theme" : "extensions_install_plugin";
+      const args = themesCatalog ? { id: entry.id } : { id: entry.id, language: language() };
+      invoke(command, args)
+        .then((list) => (entries = list))
+        .catch((error) => (failure = { id: entry.id, message: i18n.errorText(error) }))
         .finally(() => {
           busy = null;
           progress = null;
           render();
           void refresh();
         });
+    }
+
+    function useTheme(entry) {
+      void change("extensions_set_theme", { file: entry.id });
     }
 
     const fraction = () => (progress?.total > 0 ? progress.received / progress.total : null);
@@ -2248,36 +2548,48 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       busyNodes.label.textContent = progressLabel();
     }
 
-    function tile(plugin) {
-      const name = plugin.name ?? plugin.id;
-      const local = overview?.plugins?.find((entry) => entry.file === plugin.id);
-      const downloading = busy === plugin.id;
+    function tile(entry) {
+      const name = entry.name ?? entry.id;
+      const local = themesCatalog
+        ? overview?.themes?.find((theme) => theme.file === entry.id)
+        : overview?.plugins?.find((plugin) => plugin.file === entry.id);
+      const activeTheme = themesCatalog && overview?.theme === entry.id;
+      const downloading = busy === entry.id;
       // версия, размер и папка — внизу плитки, всегда на виду
-      const meta = [plugin.version && text.version(plugin.version), plugin.size ? formatSize(plugin.size) : null, plugin.id]
+      const meta = [entry.version && text.version(entry.version), entry.size ? formatSize(entry.size) : null, entry.id]
         .filter(Boolean)
         .join(" · ");
       let status = null;
-      let kind = "status";
-      if (failure?.id === plugin.id) [status, kind] = [text.installFailed(failure.message), "error"];
-      else if (plugin.error) [status, kind] = [text.broken(plugin.error), "error"];
-      else if (plugin.update) [status, kind] = [text.updateAvailable(plugin.installedVersion ?? "?"), "update"];
-      else if (plugin.installed && local && !local.enabled) status = text.installedOff;
-      else if (plugin.installed) status = text.installed;
+      let statusKind = "status";
+      if (failure?.id === entry.id) [status, statusKind] = [text.installFailed(failure.message), "error"];
+      else if (entry.error) [status, statusKind] = [text.broken(entry.error), "error"];
+      else if (entry.update) [status, statusKind] = [text.updateAvailable(entry.installedVersion ?? "?"), "update"];
+      else if (themesCatalog && activeTheme) status = text.themeActive;
+      else if (!themesCatalog && entry.installed && local && !local.enabled) status = text.installedOff;
+      else if (entry.installed) status = text.installed;
 
-      const locked = busy !== null || Boolean(plugin.error);
+      const locked = busy !== null || Boolean(entry.error);
       let actions;
       let label = null;
       if (downloading) {
         label = h("span", { class: "arachnid-tile-progress", role: "status" }, progressLabel());
         actions = [label];
-      } else if (!plugin.installed) {
-        actions = [button(text.install, () => install(plugin), "filled", "download")];
+      } else if (!entry.installed) {
+        actions = [button(text.install, () => install(entry), "filled", "download")];
+      } else if (themesCatalog) {
+        actions = [
+          entry.update
+            ? button(text.update(entry.version), () => install(entry), "filled")
+            : activeTheme
+              ? button(text.reinstall, () => install(entry), "text")
+              : button(text.useTheme, () => useTheme(entry), "filled", "palette"),
+        ];
       } else {
         actions = [
-          plugin.update
-            ? button(text.update(plugin.version), () => install(plugin), "filled")
-            : button(text.reinstall, () => install(plugin), "text"),
-          iconButton("delete", text.removePlugin, () => confirmRemove(plugin.id, name, () => load())),
+          entry.update
+            ? button(text.update(entry.version), () => install(entry), "filled")
+            : button(text.reinstall, () => install(entry), "text"),
+          iconButton("delete", text.removePlugin, () => confirmRemove(entry.id, name, () => load())),
         ];
       }
       for (const control of actions) if (control instanceof HTMLButtonElement) control.disabled = locked;
@@ -2291,7 +2603,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         "div",
         {
           class: "arachnid-tile",
-          dataset: { arachnidCatalogPlugin: plugin.id, ...(downloading ? { downloading: "" } : {}), ...(plugin.installed ? { installed: "" } : {}) },
+          dataset: {
+            [themesCatalog ? "arachnidCatalogTheme" : "arachnidCatalogPlugin"]: entry.id,
+            ...(downloading ? { downloading: "" } : {}),
+            ...(entry.installed ? { installed: "" } : {}),
+          },
           ...tipHandlers(),
         },
         h(
@@ -2301,17 +2617,30 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
             "div",
             { class: "arachnid-tile-icon" },
             ring,
-            h("div", { class: "arachnid-tile-badge" }, plugin.icon ? pluginIcon(plugin.icon) : icon("extension")),
+            h(
+              "div",
+              { class: "arachnid-tile-badge" },
+              !themesCatalog && entry.icon ? pluginIcon(entry.icon) : icon(themesCatalog ? "palette" : "extension"),
+            ),
           ),
           h(
             "div",
             { class: "arachnid-tile-heading", dataset: { tipStart: "" } },
             h("div", { class: "arachnid-tile-name", dataset: { tip: "title" } }, name),
-            plugin.author ? h("div", { class: "arachnid-tile-author" }, text.author(plugin.author)) : null,
+            entry.author ? h("div", { class: "arachnid-tile-author" }, text.author(entry.author)) : null,
           ),
         ),
-        h("div", { class: "arachnid-tile-description", dataset: { tip: "text" } }, plugin.description ?? ""),
-        status ? h("div", { class: "arachnid-tile-status", dataset: { kind, tip: "text", tipKind: kind === "error" ? "error" : "note" } }, status) : null,
+        h("div", { class: "arachnid-tile-description", dataset: { tip: "text" } }, entry.description ?? ""),
+        status
+          ? h(
+              "div",
+              {
+                class: "arachnid-tile-status",
+                dataset: { kind: statusKind, tip: "text", tipKind: statusKind === "error" ? "error" : "note" },
+              },
+              status,
+            )
+          : null,
         h(
           "div",
           { class: "arachnid-tile-foot" },
@@ -2357,7 +2686,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           "div",
           { class: "arachnid-catalog-status", role: "status" },
           h("span", { class: "arachnid-spinner", "aria-hidden": "true" }),
-          h("span", {}, plugins ? text.catalogChecking : text.catalogLoading),
+          h("span", {}, entries ? (themesCatalog ? text.themeCatalogChecking : text.catalogChecking) : (themesCatalog ? text.themeCatalogLoading : text.catalogLoading)),
         );
       }
       if (loadError) {
@@ -2365,7 +2694,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
           "div",
           { class: "arachnid-catalog-status", role: "alert", dataset: { error: "" } },
           icon("cloud_off"),
-          h("span", {}, plugins ? text.catalogStale(loadError) : text.catalogFailed(loadError)),
+          h("span", {}, entries
+            ? (themesCatalog ? text.themeCatalogStale(loadError) : text.catalogStale(loadError))
+            : (themesCatalog ? text.themeCatalogFailed(loadError) : text.catalogFailed(loadError))),
           button(text.retry, () => load({ refresh: true }), "text", "refresh"),
         );
       }
@@ -2373,13 +2704,14 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
 
     function render() {
-      if (catalogView?.body !== body) return;
+      if (currentView()?.body !== body) return;
       busyNodes = null;
       let content;
-      if (plugins) {
-        content = plugins.length
-          ? h("div", { class: "arachnid-catalog-grid" }, plugins.map(tile))
-          : h("span", { class: "arachnid-label" }, text.catalogEmpty);
+      if (entries) {
+        const empty = themesCatalog ? text.themeCatalogEmpty : text.catalogEmpty;
+        content = entries.length
+          ? h("div", { class: "arachnid-catalog-grid" }, entries.map(tile))
+          : h("span", { class: "arachnid-label" }, empty);
       } else if (loading) {
         content = h("div", { class: "arachnid-catalog-grid", "aria-busy": "true" }, Array.from({ length: 4 }, skeleton));
       } else {
@@ -2389,11 +2721,11 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
 
     const view = { body, render, load, progress: onProgress };
-    catalogView = view;
+    setCurrentView(view);
     const dialog = openDialog({
-      title: text.catalog,
+      title: themesCatalog ? text.themeCatalog : text.catalog,
       compact: true,
-      dataset: { arachnidCatalog: "" },
+      dataset: themesCatalog ? { arachnidThemeCatalog: "" } : { arachnidCatalog: "" },
       content: body,
       actions: [
         button(text.refreshCatalog, () => load({ refresh: true }), "text", "refresh"),
@@ -2401,7 +2733,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       ],
       onClose: () => {
         hideTooltip();
-        if (catalogView === view) catalogView = null;
+        if (currentView() === view) setCurrentView(null);
       },
     });
     void load({ reuse: true });
@@ -2614,22 +2946,405 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
   function renderAll() {
     renderPage();
     renderAppearance();
-    // отметка «включите его в списке» зависит от выбора плагинов
+    // отметка о состоянии зависит от установленных тем и плагинов
     catalogView?.render();
+    themeCatalogView?.render();
     // пункт «Горячие клавиши» зависит от настроек «Quality of Life»
     queueScan();
   }
 
+  // ─────────────────────────────── окно настроек for-web ─────────────────
+  // Arachnid отмечает свою desktop-подложку пользовательским CSS-свойством.
+  // Так клик вне окна и короткие Motion One-анимации не меняют другие темы.
+  const SETTINGS_MODAL_MARKER = "--arachnid-settings-modal-effects";
+  const settingsMotionOverlays = new WeakSet();
+
+  function hasSettingsModalEffects(wrapper) {
+    return getComputedStyle(wrapper).getPropertyValue(SETTINGS_MODAL_MARKER).trim() === "enabled";
+  }
+
+  function tuneSettingsModalMotion(overlay, event) {
+    const wrapper = overlay.parentElement;
+    if (!wrapper || !hasSettingsModalEffects(wrapper)) return;
+
+    const isClosing = event.detail?.target?.opacity === 0;
+    if (isClosing) wrapper.setAttribute("data-arachnid-closing", "");
+    else wrapper.removeAttribute("data-arachnid-closing");
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const duration = reducedMotion ? 0 : isClosing ? 180 : 220;
+    const easing = isClosing ? "ease-in" : "cubic-bezier(0.16, 1, 0.3, 1)";
+    const currentScale = Number.parseFloat(getComputedStyle(overlay).getPropertyValue("--motion-scale"));
+    const scaleFrom = isClosing && Number.isFinite(currentScale) ? currentScale : isClosing ? 1 : 0.93;
+    const scaleTo = isClosing ? 0.95 : 1;
+
+    // for-web animates opacity and scale with WAAPI. Retiming those effects here
+    // keeps the panel in step with the CSS scrim and softens its original zoom.
+    for (const animation of overlay.getAnimations()) {
+      const effect = animation.effect;
+      if (!effect) continue;
+
+      try {
+        const keyframes = effect.getKeyframes?.() ?? [];
+        if (
+          typeof effect.setKeyframes === "function" &&
+          keyframes.some((frame) => Object.prototype.hasOwnProperty.call(frame, "--motion-scale"))
+        ) {
+          const frames = keyframes.length > 1 ? keyframes : [keyframes[0] ?? {}, keyframes[0] ?? {}];
+          const last = frames.length - 1;
+          effect.setKeyframes(
+            frames.map((frame, index) => ({
+              ...frame,
+              "--motion-scale": scaleFrom + (scaleTo - scaleFrom) * (index / last),
+              ...(keyframes.length === 1 ? { offset: index } : {}),
+            })),
+          );
+        }
+      } catch {
+        // Keep the client's built-in keyframes if this WebView lacks WAAPI editing.
+      }
+
+      try {
+        effect.updateTiming({ duration, easing });
+      } catch {
+        // The CSS fallback animations still provide the backdrop and translation.
+      }
+    }
+  }
+
+  function prepareSettingsModals(root = document) {
+    const overlays = [];
+    if (root instanceof Element && root.matches(".settings_overlay")) overlays.push(root);
+    overlays.push(...(root.querySelectorAll?.(".settings_overlay") ?? []));
+
+    for (const overlay of overlays) {
+      if (!overlay.closest("#floating")) continue;
+      overlay.parentElement?.removeAttribute("data-arachnid-closing");
+      if (settingsMotionOverlays.has(overlay)) continue;
+      settingsMotionOverlays.add(overlay);
+      overlay.addEventListener("motionstart", (event) => tuneSettingsModalMotion(overlay, event));
+    }
+  }
+
+  function closeSettingsOnBackdrop(event) {
+    const target = event.target;
+    if (!(target instanceof Element) || event.defaultPrevented || event.button !== 0) return;
+
+    const wrapper = target.closest("#floating div:has(> .settings_overlay)");
+    if (
+      !wrapper ||
+      target !== wrapper ||
+      wrapper.hasAttribute("data-arachnid-closing") ||
+      !hasSettingsModalEffects(wrapper)
+    ) {
+      return;
+    }
+
+    const overlay = wrapper.querySelector(":scope > .settings_overlay");
+    const closeButton = overlay?.querySelector(".close button:not(:disabled)");
+    if (!(closeButton instanceof HTMLButtonElement)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    wrapper.setAttribute("data-arachnid-closing", "");
+    closeButton.click();
+  }
+
+  const settingsHeaderRecords = new WeakMap();
+  const activeSettingsHeaderRecords = new Set();
+  const desktopSettingsHeaderMedia = window.matchMedia("(min-width: 841px) and (min-height: 601px)");
+
+  function settingsHeaderEnabled(overlay) {
+    return (
+      desktopSettingsHeaderMedia.matches &&
+      getComputedStyle(overlay).getPropertyValue("--arachnid-theme-settings-header").trim() === "enabled"
+    );
+  }
+
+  function createSettingsHeader(overlay) {
+    const header = h("div", { class: "arachnid-settings-header", dataset: { arachnidSettingsHeader: "" } });
+    const account = h("div", { class: "arachnid-settings-header-account" });
+    const main = h("div", { class: "arachnid-settings-header-main" });
+    const close = h("div", { class: "arachnid-settings-header-close" });
+    header.append(account, main, close);
+    const record = { overlay, header, account, main, close, mirrors: {}, fallbackTitle: null };
+    overlay.insertBefore(header, overlay.firstChild);
+    settingsHeaderRecords.set(overlay, record);
+    activeSettingsHeaderRecords.add(record);
+    return record;
+  }
+
+  function setHeaderChildren(parent, children) {
+    if (parent.childNodes.length === children.length && children.every((child, index) => parent.childNodes[index] === child)) return;
+    parent.replaceChildren(...children);
+  }
+
+  function releaseSettingsHeaderMirror(record, key) {
+    const mirror = record.mirrors[key];
+    if (!mirror) return;
+    mirror.observer.disconnect();
+    mirror.clone?.remove();
+    const { source } = mirror;
+    if (source) {
+      if (mirror.previousMarker === null) source.removeAttribute("data-arachnid-header-source");
+      else source.setAttribute("data-arachnid-header-source", mirror.previousMarker);
+      if (mirror.previousAriaHidden === null) source.removeAttribute("aria-hidden");
+      else source.setAttribute("aria-hidden", mirror.previousAriaHidden);
+    }
+    record.mirrors[key] = null;
+  }
+
+  function settingsHeaderMirror(record, key, source, makeClone) {
+    let mirror = record.mirrors[key];
+    if (mirror?.source !== source) {
+      releaseSettingsHeaderMirror(record, key);
+      if (!source) return null;
+      mirror = {
+        source,
+        clone: null,
+        dirty: true,
+        previousMarker: source.getAttribute("data-arachnid-header-source"),
+        previousAriaHidden: source.getAttribute("aria-hidden"),
+        observer: new MutationObserver(() => {
+          mirror.dirty = true;
+          queueScan();
+        }),
+      };
+      source.setAttribute("data-arachnid-header-source", key);
+      source.setAttribute("aria-hidden", "true");
+      mirror.observer.observe(source, { attributes: true, childList: true, characterData: true, subtree: true });
+      record.mirrors[key] = mirror;
+    }
+    if (!source) return null;
+    if (mirror.dirty || !mirror.clone) {
+      mirror.clone = makeClone(source);
+      mirror.dirty = false;
+    }
+    return mirror.clone;
+  }
+
+  function makeAccountHeaderMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.removeAttribute("aria-selected");
+    clone.classList.add("arachnid-settings-header-account-card");
+    clone.setAttribute("role", "link");
+    clone.setAttribute("tabindex", "0");
+    const activate = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      source.click();
+    };
+    clone.addEventListener("click", activate);
+    clone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") activate(event);
+    });
+    return clone;
+  }
+
+  function makeSettingsTitleMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.classList.add("arachnid-settings-header-title");
+    clone.setAttribute("role", "heading");
+    clone.setAttribute("aria-level", "1");
+    const cloneToSource = new Map();
+    const pairTree = (sourceNode, cloneNode) => {
+      if (sourceNode instanceof Element && cloneNode instanceof Element) cloneToSource.set(cloneNode, sourceNode);
+      const sourceChildren = [...sourceNode.childNodes];
+      const cloneChildren = [...cloneNode.childNodes];
+      for (let index = 0; index < Math.min(sourceChildren.length, cloneChildren.length); index++) {
+        pairTree(sourceChildren[index], cloneChildren[index]);
+      }
+    };
+    pairTree(source, clone);
+    for (const actions of clone.querySelectorAll(".arachnid-buttons")) actions.remove();
+    clone.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      let target = event.target instanceof Element ? event.target : event.target.parentElement;
+      while (target && clone.contains(target)) {
+        const sourceTarget = cloneToSource.get(target);
+        if (sourceTarget) {
+          sourceTarget.click();
+          return;
+        }
+        if (target === clone) break;
+        target = target.parentElement;
+      }
+      source.click();
+    });
+    return clone;
+  }
+
+  function makePluginHeaderMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.dataset.arachnidHeaderMirror = "plugin";
+    const sourceControls = [...source.querySelectorAll("button, a, [role=button]")];
+    for (const [index, control] of [...clone.querySelectorAll("button, a, [role=button]")].entries()) {
+      control.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        sourceControls[index]?.click();
+      });
+    }
+    const title = clone.querySelector(".arachnid-title");
+    if (title) {
+      title.setAttribute("role", "heading");
+      title.setAttribute("aria-level", "1");
+    }
+    return clone;
+  }
+
+  function makeCloseHeaderMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.dataset.arachnidHeaderMirror = "close";
+    const sourceButtons = [...source.querySelectorAll("button")];
+    for (const [index, button] of [...clone.querySelectorAll("button")].entries()) {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        sourceButtons[index]?.click();
+      });
+    }
+    return clone;
+  }
+
+  function accountSectionTitle(source) {
+    const avatar = source?.querySelector('svg[viewBox="0 0 32 32"]');
+    const content = avatar?.parentElement?.lastElementChild;
+    const textNodes = [...(content?.childNodes ?? [])]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent.trim())
+      .filter(Boolean);
+    return textNodes.join(" ") || content?.lastElementChild?.textContent.trim() || "";
+  }
+
+  function restoreSettingsHeader(record) {
+    if (!record) return;
+    for (const key of Object.keys(record.mirrors)) releaseSettingsHeaderMirror(record, key);
+    record.header.remove();
+    settingsHeaderRecords.delete(record.overlay);
+    activeSettingsHeaderRecords.delete(record);
+  }
+
+  function syncSettingsHeader(overlay, sidebar, content) {
+    const current = settingsHeaderRecords.get(overlay);
+    if (!settingsHeaderEnabled(overlay) || !content) {
+      if (current) restoreSettingsHeader(current);
+      return;
+    }
+    const record = current ?? createSettingsHeader(overlay);
+    const accountSource = sidebar.querySelector('a.button:has(svg[viewBox="0 0 32 32"])');
+    const accountClone = settingsHeaderMirror(record, "account", accountSource, makeAccountHeaderMirror);
+    if (accountClone) {
+      const selected = accountSource.getAttribute("aria-selected") === "true";
+      accountClone.toggleAttribute("data-arachnid-account-active", selected);
+      if (selected) accountClone.setAttribute("aria-current", "page");
+      else accountClone.removeAttribute("aria-current");
+      setHeaderChildren(record.account, [accountClone]);
+    } else {
+      setHeaderChildren(record.account, []);
+    }
+
+    const closeSource = content.querySelector(":scope > div > .close");
+    const closeClone = settingsHeaderMirror(record, "close", closeSource, makeCloseHeaderMirror);
+    setHeaderChildren(record.close, closeClone ? [closeClone] : []);
+
+    const accountSelected = accountSource?.getAttribute("aria-selected") === "true";
+    const settingsColumn = content.querySelector(".settings_cont")?.firstElementChild;
+    const titleCandidate = settingsColumn?.firstElementChild;
+    // for-web's Text consumes `class="title"` as a typography variant and
+    // emits a generated CSS class, not a stable `.title` DOM class. In
+    // SettingsContent the Breadcrumbs Text is the first span in the column;
+    // the account page omits it and uses the account-card fallback below.
+    const titleSource = !accountSelected && titleCandidate?.localName === "span" ? titleCandidate : null;
+    const titleClone = settingsHeaderMirror(record, "title", titleSource, makeSettingsTitleMirror);
+    const pluginHeaderSource =
+      page?.sidebar === sidebar && page.panel.isConnected
+        ? page.panel.querySelector(":scope > .arachnid-page-header")
+        : null;
+    const pluginHeaderClone = settingsHeaderMirror(record, "plugin", pluginHeaderSource, makePluginHeaderMirror);
+
+    if (pluginHeaderClone) {
+      setHeaderChildren(record.main, [pluginHeaderClone]);
+      return;
+    }
+
+    if (!titleClone && accountSelected) {
+      if (!record.fallbackTitle) {
+        record.fallbackTitle = h("span", {
+          class: "title arachnid-settings-header-title",
+          role: "heading",
+          "aria-level": "1",
+          dataset: { arachnidHeaderFallback: "account" },
+        });
+      }
+      record.fallbackTitle.textContent = accountSectionTitle(accountSource);
+    }
+    const activeTitle = titleClone ?? (accountSelected ? record.fallbackTitle : null);
+    setHeaderChildren(record.main, activeTitle ? [activeTitle] : []);
+  }
+
+  let settingsPageObserver = null;
+  let settingsPageColumn = null;
+  let settingsPageScroller = null;
+
+  function observeSettingsPageContent(content) {
+    const scroller = content?.querySelector(".settings_cont") ?? null;
+    const column = scroller?.firstElementChild ?? null;
+    if (column === settingsPageColumn && scroller === settingsPageScroller) return;
+    settingsPageObserver?.disconnect();
+    settingsPageObserver = null;
+    settingsPageColumn = column;
+    settingsPageScroller = scroller;
+    if (!column) return;
+
+    settingsPageObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof HTMLElement) || node.dataset.arachnidPanel !== undefined) continue;
+          // The only non-empty direct child added by for-web's page Presence
+          // is the current page view; headings and its empty spacer are ignored.
+          if (node.localName !== "div" || (!node.childElementCount && !node.textContent.trim())) continue;
+          if (desktopSettingsHeaderMedia.matches) scroller.scrollTop = 0;
+          animateSettingsPage(node, "forward");
+        }
+      }
+    });
+    settingsPageObserver.observe(column, { childList: true });
+  }
+
   function scan() {
     if (page && !page.panel.isConnected) closePage();
+    for (const record of [...activeSettingsHeaderRecords]) {
+      if (!record.overlay.isConnected) restoreSettingsHeader(record);
+    }
     const sidebars = document.querySelectorAll(".settings_sidebar");
+    let activeContent = null;
     for (const sidebar of sidebars) {
-      if (!isUserSettings(sidebar)) continue;
+      const overlay = sidebar.closest(".settings_overlay");
+      if (!isUserSettings(sidebar)) {
+        if (overlay) syncSettingsHeader(overlay, sidebar, null);
+        continue;
+      }
       ensureEntry(sidebar);
       arrangeSidebar(sidebar);
       const content = sidebar.nextElementSibling;
-      if (content) enhanceAppearance(content);
+      if (content) {
+        activeContent = content;
+        enhanceAppearance(content);
+      }
+      if (page?.panel?.isConnected && page.sidebar === sidebar) syncPluginActions(page.panel);
+      if (overlay) syncSettingsHeader(overlay, sidebar, content);
     }
+    observeSettingsPageContent(activeContent);
     syncAppearanceActions();
   }
 
@@ -2653,8 +3368,9 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
     appearance?.actions.replaceChildren(...appearanceButtons());
     renderAll();
-    // названия и описания каталога — на новом языке
+    // подписи каталогов — на новом языке интерфейса
     void catalogView?.load();
+    void themeCatalogView?.load();
   });
 
   desktop.subscribe((type, detail) => {
@@ -2664,11 +3380,24 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     else if (type === "open-quickcss") openQuickCss();
     else if (type === "hotkeys") void refreshHotkeys();
     else if (type === "catalog-progress") catalogView?.progress(detail);
+    else if (type === "theme-catalog-progress") themeCatalogView?.progress(detail);
   });
 
   function start() {
     mountStyle();
-    new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("click", closeSettingsOnBackdrop, true);
+    prepareSettingsModals();
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node instanceof Element) prepareSettingsModals(node);
+        }
+      }
+      queueScan();
+    }).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(queueScan).observe(document.head, { childList: true, subtree: true });
+    if (desktopSettingsHeaderMedia.addEventListener) desktopSettingsHeaderMedia.addEventListener("change", queueScan);
+    else desktopSettingsHeaderMedia.addListener(queueScan);
     queueScan();
   }
 
