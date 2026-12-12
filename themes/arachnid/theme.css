@@ -255,8 +255,9 @@
   margin-bottom: 0 !important;
 }
 
-/* Preserve the composer’s native lower inset while restoring its top inset;
-   only the preceding JumpToBottom loses its extra margin. */
+/* Keep the composer dimensions and native bottom margin. Its 1px separator +
+   8px top inset leave 9px above the field, versus 12px below; shift only the
+   field contents down by half that difference to center them in the full row. */
 .app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) {
   align-items: center !important;
   padding-top: var(--gap-sm);
@@ -264,6 +265,8 @@
 }
 
 .app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) > div:has(.cm-editor) {
+  position: relative;
+  top: 1.5px;
   align-items: center !important;
   border-radius: 0 !important;
   background: transparent !important;
@@ -277,6 +280,8 @@
 /* Give the optional send action its own rounded-square silhouette, rather than
    the one-sided pill radius from the stock composition button. */
 .app_body > div:has(> div + div > main) > div:has(> main) > main > div:has(.cm-editor) > button:has(> .material-symbols-outlined) {
+  position: relative;
+  top: 1.5px;
   border-radius: 12px !important;
 }
 

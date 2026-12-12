@@ -2287,6 +2287,9 @@ ${sidebarGroup("", [
           Math.round(
             (box.top + box.height / 2 - container.top - container.height / 2) * 100,
           ) / 100;
+        const composerMarginBottom = Number.parseFloat(chatComposerStyle.marginBottom);
+        const composerFootprintHeight = composerBox.height + composerMarginBottom;
+        const composerFootprintCenter = composerBox.top + composerFootprintHeight / 2;
         return {
           hostPaddingLeft: getComputedStyle(chatFrameProbe).paddingLeft,
           pageDisplay: chatPageStyle.display,
@@ -2377,8 +2380,16 @@ ${sidebarGroup("", [
           memberGap: Math.round((memberBox.left - mainBox.right) * 100) / 100,
           composerSeparator: chatComposerStyle.borderTopWidth,
           composerHeight: Math.round(composerBox.height * 100) / 100,
+          composerFootprintHeight: Math.round(composerFootprintHeight * 100) / 100,
           composerPaddingTop: chatComposerStyle.paddingTop,
           composerMarginBottom: chatComposerStyle.marginBottom,
+          composerSurfaceHeight: Math.round(composerSurfaceBox.height * 100) / 100,
+          composerSurfaceTopInset: Math.round((composerSurfaceBox.top - composerBox.top) * 100) / 100,
+          composerFootprintCenterOffset:
+            Math.round(
+              (composerSurfaceBox.top + composerSurfaceBox.height / 2 - composerFootprintCenter) *
+                100,
+            ) / 100,
           composerBottomGap:
             Math.round(
               (mainBox.bottom - Number.parseFloat(chatMainStyle.borderBottomWidth) -
@@ -2403,6 +2414,7 @@ ${sidebarGroup("", [
             verticalCenterOffset(startButtonBox, composerSurfaceBox),
             verticalCenterOffset(editorBox, composerSurfaceBox),
             verticalCenterOffset(endButtonBox, composerSurfaceBox),
+            verticalCenterOffset(sendButtonBox, composerSurfaceBox),
           ],
           sendButtonSize: [
             Math.round(sendButtonBox.width * 100) / 100,
@@ -2578,19 +2590,23 @@ ${sidebarGroup("", [
       );
       const composerGeometryMatches = (metrics) =>
         metrics.jumpToComposerGap === 0 &&
-        metrics.jumpToInputGap === 9 &&
+        Math.abs(metrics.jumpToInputGap - 10.5) < 0.5 &&
         metrics.jumpToBottomMargin === "0px" &&
         metrics.newMessagesMargin === "7px" &&
         metrics.composerHeight === 65 &&
+        metrics.composerFootprintHeight === 77 &&
         metrics.composerPaddingTop === "8px" &&
         metrics.composerMarginBottom === "12px" &&
-        metrics.composerBottomGap === 12 &&
+        metrics.composerSurfaceHeight === 56 &&
+        Math.abs(metrics.composerSurfaceTopInset - 10.5) < 0.5 &&
+        Math.abs(metrics.composerBottomGap - 10.5) < 0.5 &&
+        Math.abs(metrics.composerFootprintCenterOffset) < 0.5 &&
         metrics.composerAlignItems === "center" &&
         metrics.composerSurfaceAlignItems === "center" &&
         metrics.composerControlAlignItems.every((value) => value === "center") &&
         metrics.composerControlCenterOffsets.every((offset) => Math.abs(offset) < 0.5);
       await check(
-        "arachnid: сохранён штатный нижний отступ composer; JumpToBottom касается composer, элементы по центру",
+        "arachnid: высота composer сохранена, содержимое сдвинуто вниз и центрировано по вертикали",
         composerGeometryMatches(chatFrameMetrics) &&
           composerGeometryMatches(chatFrameNoBannerMetrics) &&
           newMessagesMarginWithoutJumpWithMedia === "7px" &&
