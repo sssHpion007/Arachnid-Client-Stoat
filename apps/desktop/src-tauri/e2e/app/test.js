@@ -24,7 +24,9 @@
 //    удаляется кнопками шторки; эмодзи в реакциях крупнее и по центру
 //    плашки, плашка той же высоты; значки ролей видны целиком, во всю
 //    высоту и с шириной по пропорциям картинки; заголовок группы участников
-//    помещается в строку списка, с зазором до карточки участника;
+//    помещается в строку списка, с зазором до карточки участника; поиск
+//    открывает боковую панель по клику, передаёт ей запрос и проверяет
+//    геометрию отдельных панелей участников и поиска в WebView2;
 // 4. избранные GIF: чтение и запись официального account-sync `favourites`,
 //    проверка конфликта и сохранности эмодзи; штатная категория Stoat открывает
 //    расширенный поиск, добавление по ссылке, reorder, описание, отправку и
@@ -2245,8 +2247,63 @@ ${sidebarGroup("", [
         chatComposerProbe,
       );
       const memberSidebarProbe = document.createElement("div");
-      memberSidebarProbe.style.cssText = "width:160px;flex:0 0 160px;";
-      chatContentProbe.append(chatMainProbe, memberSidebarProbe);
+      memberSidebarProbe.style.cssText = "box-sizing:border-box;width:160px;flex:0 0 160px;";
+      const memberContentProbe = document.createElement("div");
+      memberContentProbe.style.cssText =
+        "box-sizing:border-box;width:100%;min-height:100%;display:flex;flex-direction:column;";
+      const memberHeadingProbe = document.createElement("div");
+      memberHeadingProbe.style.cssText = "margin-top:12px;margin-left:14px;";
+      memberHeadingProbe.textContent = "Online — 1";
+      memberContentProbe.append(memberHeadingProbe);
+      memberSidebarProbe.append(memberContentProbe);
+
+      // Exercise the injected document-level click bridge against the same
+      // Header > Content > main + sidebar shape as TextChannel. The small
+      // controlled-state adapter models the real SearchBox onChange contract:
+      // nonempty header input opens search, and each committed query refreshes
+      // the results area.
+      let channelSearchState = { state: "default", query: "" };
+      let searchResultsProbe = null;
+      const renderChannelSidebar = (query) => {
+        const wasSearch = channelSearchState.state === "search";
+        channelSearchState = query === "" ? { state: "default", query: "" } : { state: "search", query };
+        memberSidebarProbe.style.width = channelSearchState.state === "search" ? "360px" : "160px";
+        if (channelSearchState.state === "default") {
+          searchResultsProbe = null;
+          memberSidebarProbe.replaceChildren(memberContentProbe);
+          return;
+        }
+        if (wasSearch && searchResultsProbe?.isConnected) {
+          searchResultsProbe.textContent = `Result for: ${query}`;
+          return;
+        }
+        const wideSidebar = document.createElement("div");
+        wideSidebar.style.cssText =
+          "box-sizing:border-box;width:360px;min-height:100%;padding-right:12px;";
+        const sidebarTitle = document.createElement("div");
+        sidebarTitle.style.cssText = "box-sizing:border-box;padding:12px;";
+        sidebarTitle.textContent = "Search Results";
+        const sortRow = document.createElement("div");
+        sortRow.style.cssText = "display:flex;gap:4px;";
+        for (const label of ["Relevance", "Latest", "Oldest"]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          sortRow.append(button);
+        }
+        const searchResults = document.createElement("div");
+        searchResults.dataset.e2eSearchResults = "";
+        searchResults.textContent = `Result for: ${query}`;
+        searchResultsProbe = searchResults;
+        wideSidebar.append(sidebarTitle, sortRow, searchResults);
+        memberSidebarProbe.replaceChildren(wideSidebar);
+      };
+      chatSearchProbe.addEventListener("change", () => renderChannelSidebar(chatSearchProbe.value));
+      const voiceCallCardProbe = document.createElement("div");
+      // TextChannel may render this before <main>; sidebar discovery must use
+      // the sibling after <main>, not the first non-main child.
+      voiceCallCardProbe.style.display = "none";
+      chatContentProbe.append(voiceCallCardProbe, chatMainProbe, memberSidebarProbe);
       chatPageProbe.append(viewAsBannerProbe, chatHeaderProbe, chatContentProbe);
       chatFrameProbe.append(chatPageProbe);
       document.body.append(chatFrameProbe);
@@ -2262,6 +2319,7 @@ ${sidebarGroup("", [
         const chatHeaderStyle = getComputedStyle(chatHeaderProbe);
         const chatMainStyle = getComputedStyle(chatMainProbe);
         const memberSidebarStyle = getComputedStyle(memberSidebarProbe);
+        const memberContentStyle = getComputedStyle(memberContentProbe);
         const chatComposerStyle = getComputedStyle(chatComposerProbe);
         const chatComposerSurfaceStyle = getComputedStyle(chatComposerSurfaceProbe);
         const chatNewMessagesStyle = getComputedStyle(chatNewMessagesProbe.pill);
@@ -2275,6 +2333,8 @@ ${sidebarGroup("", [
         const headerBox = chatHeaderProbe.getBoundingClientRect();
         const mainBox = chatMainProbe.getBoundingClientRect();
         const memberBox = memberSidebarProbe.getBoundingClientRect();
+        const memberContentBox = memberContentProbe.getBoundingClientRect();
+        const memberHeadingBox = memberHeadingProbe.getBoundingClientRect();
         const composerBox = chatComposerProbe.getBoundingClientRect();
         const composerSurfaceBox = chatComposerSurfaceProbe.getBoundingClientRect();
         const jumpToBottomBox = chatJumpToBottomProbe.pill.getBoundingClientRect();
@@ -2363,6 +2423,7 @@ ${sidebarGroup("", [
           ],
           mainBackground: chatMainStyle.backgroundColor,
           mainPaddingTop: chatMainStyle.paddingTop,
+          mainPanelHeight: Math.round(mainBox.height * 100) / 100,
           memberGridRow: memberSidebarStyle.gridRowStart,
           memberGridColumn: memberSidebarStyle.gridColumnStart,
           memberBorderWidths: [
@@ -2371,7 +2432,20 @@ ${sidebarGroup("", [
             memberSidebarStyle.borderBottomWidth,
             memberSidebarStyle.borderLeftWidth,
           ],
+          memberRadii: [
+            memberSidebarStyle.borderTopLeftRadius,
+            memberSidebarStyle.borderTopRightRadius,
+            memberSidebarStyle.borderBottomRightRadius,
+            memberSidebarStyle.borderBottomLeftRadius,
+          ],
           memberBackground: memberSidebarStyle.backgroundColor,
+          memberPanelWidth: Math.round(memberBox.width * 100) / 100,
+          memberPanelHeight: Math.round(memberBox.height * 100) / 100,
+          memberContentTop: memberContentStyle.top,
+          memberContentTopOffset: Math.round((memberContentBox.top - memberBox.top) * 100) / 100,
+          memberHeadingTopOffset: Math.round((memberHeadingBox.top - memberBox.top) * 100) / 100,
+          memberPanelMarked: memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar"),
+          memberHeadingMarked: memberHeadingProbe.hasAttribute("data-arachnid-member-heading"),
           headerAndMainAligned:
             Math.abs(headerBox.left - mainBox.left) < 0.5 &&
             Math.abs(headerBox.right - mainBox.right) < 0.5,
@@ -2433,6 +2507,116 @@ ${sidebarGroup("", [
       await frame();
       await frame();
       const chatFrameNoBannerMetrics = readChatFrameMetrics();
+
+      // Click the real icon-shaped header input, then type only in the newly
+      // inserted side-panel field. Its change is forwarded through the native
+      // SearchBox contract and refreshes the modeled result list.
+      chatSearchProbe.click();
+      let channelSearchInput = await waitFor(
+        () => memberSidebarProbe.querySelector("[data-arachnid-channel-search-input]"),
+        3000,
+        25,
+      );
+      const sidebarOpenedByClick = Boolean(channelSearchInput) &&
+        channelSearchState.state === "search" &&
+        memberSidebarProbe.hasAttribute("data-arachnid-search-sidebar") &&
+        channelSearchInput.value === "" &&
+        document.activeElement === channelSearchInput &&
+        channelSearchInput.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe;
+      const sidebarOpenDetails = {
+        inputFound: Boolean(channelSearchInput),
+        state: channelSearchState.state,
+        initialQuery: channelSearchState.query,
+        fieldIsInSidebar: channelSearchInput?.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe,
+        fieldValue: channelSearchInput?.value,
+        fieldFocused: document.activeElement === channelSearchInput,
+      };
+      await check(
+        "поиск: нажатие на кнопку-лупу открывает боковую панель с пустым полем",
+        sidebarOpenedByClick,
+        sidebarOpenDetails,
+      );
+
+      const sidebarQuery = "stoat search query 42";
+      if (channelSearchInput) {
+        channelSearchInput.value = sidebarQuery;
+        channelSearchInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      const sidebarQueryUpdated = await waitFor(
+        () =>
+          channelSearchState.state === "search" &&
+          channelSearchState.query === sidebarQuery &&
+          searchResultsProbe?.textContent === `Result for: ${sidebarQuery}`,
+        3000,
+        25,
+      );
+      channelSearchInput = memberSidebarProbe.querySelector("[data-arachnid-channel-search-input]");
+      const searchPanelStyle = getComputedStyle(memberSidebarProbe);
+      const searchPanelBox = memberSidebarProbe.getBoundingClientRect();
+      const searchFieldBox = channelSearchInput?.closest("[data-arachnid-channel-search-field]")?.getBoundingClientRect();
+      const searchInputBox = channelSearchInput?.getBoundingClientRect();
+      const searchGeometry = {
+        state: channelSearchState.state,
+        query: channelSearchState.query,
+        result: searchResultsProbe?.textContent,
+        panelWidth: Math.round(searchPanelBox.width * 100) / 100,
+        panelHeight: Math.round(searchPanelBox.height * 100) / 100,
+        panelTopDelta: Math.round((searchPanelBox.top - chatMainProbe.getBoundingClientRect().top) * 100) / 100,
+        panelGap: Math.round((searchPanelBox.left - chatMainProbe.getBoundingClientRect().right) * 100) / 100,
+        panelBorderWidths: [
+          searchPanelStyle.borderTopWidth,
+          searchPanelStyle.borderRightWidth,
+          searchPanelStyle.borderBottomWidth,
+          searchPanelStyle.borderLeftWidth,
+        ],
+        panelRadius: searchPanelStyle.borderTopLeftRadius,
+        panelBackground: searchPanelStyle.backgroundColor,
+        fieldTopInset: searchFieldBox ? Math.round((searchFieldBox.top - searchPanelBox.top) * 100) / 100 : null,
+        inputTopInset: searchInputBox ? Math.round((searchInputBox.top - searchPanelBox.top) * 100) / 100 : null,
+        inputSize: searchInputBox
+          ? [Math.round(searchInputBox.width * 100) / 100, Math.round(searchInputBox.height * 100) / 100]
+          : null,
+        inputInSearchPanel: channelSearchInput?.closest("[data-arachnid-search-sidebar]") === memberSidebarProbe,
+      };
+      await check(
+        "поиск: запрос из поля панели передаётся поиску и обновляет результаты",
+        sidebarQueryUpdated && channelSearchInput?.value === sidebarQuery,
+        { ...searchGeometry, forwarded: sidebarQueryUpdated },
+      );
+      await check(
+        "поиск: отдельная панель выровнена рядом с чатом, поле имеет реальную геометрию",
+        searchGeometry.panelWidth === 360 &&
+          Math.abs(searchGeometry.panelHeight - chatMainProbe.getBoundingClientRect().height) < 0.5 &&
+          Math.abs(searchGeometry.panelTopDelta) < 0.5 &&
+          searchGeometry.panelGap === 12 &&
+          searchGeometry.panelBorderWidths.every((width) => width === "1px") &&
+          searchGeometry.panelRadius === "18px" &&
+          searchGeometry.panelBackground === "rgb(250, 250, 250)" &&
+          searchGeometry.fieldTopInset === 1 &&
+          searchGeometry.inputTopInset === 13 &&
+          searchGeometry.inputSize?.[0] >= 280 &&
+          searchGeometry.inputSize?.[1] === 40 &&
+          searchGeometry.inputInSearchPanel,
+        searchGeometry,
+        { measured: true },
+      );
+
+      chatSearchProbe.value = "";
+      chatSearchProbe.dispatchEvent(new Event("change", { bubbles: true }));
+      const membersRestored = await waitFor(
+        () =>
+          channelSearchState.state === "default" &&
+          memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar") &&
+          !memberSidebarProbe.querySelector("[data-arachnid-channel-search-field]"),
+        3000,
+        25,
+      );
+      await check("поиск: очистка штатного запроса возвращает список участников", membersRestored, {
+        state: channelSearchState.state,
+        memberPanelMarked: memberSidebarProbe.hasAttribute("data-arachnid-member-sidebar"),
+        searchFieldPresent: Boolean(memberSidebarProbe.querySelector("[data-arachnid-channel-search-field]")),
+      });
+
       chatJumpToBottomProbe.anchor.remove();
       await frame();
       await frame();
@@ -2546,8 +2730,16 @@ ${sidebarGroup("", [
         metrics.mainPaddingTop === "0px" &&
         metrics.memberGridRow === contentRow &&
         metrics.memberGridColumn === "2" &&
-        metrics.memberBorderWidths.every((width) => width === "0px") &&
-        metrics.memberBackground === "rgba(0, 0, 0, 0)" &&
+        metrics.memberBorderWidths.every((width) => width === "1px") &&
+        metrics.memberRadii.every((radius) => radius === "18px") &&
+        metrics.memberBackground === "rgb(250, 250, 250)" &&
+        metrics.memberPanelWidth === 160 &&
+        Math.abs(metrics.memberPanelHeight - metrics.mainPanelHeight) < 0.5 &&
+        metrics.memberContentTop === "-4px" &&
+        metrics.memberContentTopOffset === -3 &&
+        metrics.memberHeadingTopOffset === 9 &&
+        metrics.memberPanelMarked &&
+        metrics.memberHeadingMarked &&
         metrics.headerAndMainAligned &&
         metrics.headerTouchesMain &&
         metrics.memberStartsBesideMain &&

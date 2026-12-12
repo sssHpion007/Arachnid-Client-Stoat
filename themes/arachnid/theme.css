@@ -123,7 +123,7 @@
   line-height: 1 !important;
 }
 
-/* Use a compact 36px desktop SearchBox target; its search behavior stays intact. */
+/* Keep the desktop SearchBox hit target compact; channel_sidebar.js opens the real sidebar on click. */
 .app_body > div:has(> div + div > main) > div:has(+ div > main) > input[placeholder="Search messages..."] {
   position: relative;
   z-index: 1;
@@ -238,12 +238,75 @@
   grid-row: 3;
 }
 
-.app_body > div:has(> div + div > main) > div:has(> main) > div:not(main) {
+.app_body > div:has(> div + div > main) > div:has(> main) > main + div {
+  box-sizing: border-box;
   grid-column: 2;
   grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  align-self: stretch;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border-radius: 18px !important;
+  background: var(--md-sys-color-surface-container-lowest) !important;
 }
 
-.app_body > div:has(> div + div + div > main) > div:has(> main) > div:not(main) {
+.app_body > div:has(> div + div > main) > div:has(> main) > main + div > div {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100%;
+}
+
+/* MemberSidebar no longer shares its top edge with a search input; lift its
+   content a little inside the new frame, without affecting the search panel. */
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-member-sidebar] > div:first-child {
+  position: relative;
+  top: -4px;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] > div:first-child > [data-arachnid-channel-search-field] {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 12px 0;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-input] {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: none;
+  text-indent: 0;
+  caret-color: auto;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-input]::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 1;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-channel-search-input]:focus-visible {
+  border-color: var(--md-sys-color-primary);
+  outline: 2px solid color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent);
+  outline-offset: 1px;
+}
+
+.app_body > div:has(> div + div + div > main) > div:has(> main) > main + div {
   grid-row: 3;
 }
 
