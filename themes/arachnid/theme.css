@@ -307,7 +307,7 @@
   height: 56px !important;
   min-height: 56px !important;
   max-height: 56px !important;
-  margin: 12px 0 !important;
+  margin: 0 0 8px !important;
   padding: 5px !important;
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr));
