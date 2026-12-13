@@ -520,12 +520,10 @@
 }
 
 /* Use the same moving two-way segmented control for the GIF/Emoji tabs. The
-   role-based selector covers the current TabGroup; CompositionButton keeps the
+   current TabGroup is identified by role=tablist; CompositionButton keeps the
    same appearance in clients that still render the legacy picker row. */
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-) {
+#floating .CompositionButton,
+#floating [role="tablist"] {
   position: relative !important;
   isolation: isolate;
   box-sizing: border-box;
@@ -546,10 +544,8 @@
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-)::before {
+#floating .CompositionButton::before,
+#floating [role="tablist"]::before {
   content: "";
   position: absolute;
   z-index: 0;
@@ -562,10 +558,8 @@
   transition: transform 320ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-) > :is(button, [role="tab"]) {
+#floating .CompositionButton > button,
+#floating [role="tablist"] > [role="tab"] {
   position: relative !important;
   z-index: 1;
   box-sizing: border-box;
@@ -593,56 +587,50 @@
   transition: color 180ms ease;
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-) > :is(button, [role="tab"])::after {
+#floating .CompositionButton > button::after,
+#floating [role="tablist"] > [role="tab"]::after {
   display: none !important;
   content: none !important;
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-) > :is(button, [role="tab"]):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]) {
+#floating .CompositionButton > button.eOBqVF.cjWqMF.dArcBN,
+#floating .CompositionButton > button[aria-pressed="true"],
+#floating .CompositionButton > button[aria-selected="true"],
+#floating [role="tablist"] > [role="tab"][aria-selected="true"] {
   color: var(--md-sys-color-on-primary) !important;
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-):has(> :is(button, [role="tab"]):nth-child(1):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+#floating .CompositionButton:has(> button:nth-child(1).eOBqVF.cjWqMF.dArcBN)::before,
+#floating .CompositionButton:has(> button:nth-child(1)[aria-pressed="true"])::before,
+#floating .CompositionButton:has(> button:nth-child(1)[aria-selected="true"])::before,
+#floating [role="tablist"]:has(> [role="tab"]:nth-child(1)[aria-selected="true"])::before {
   transform: translateX(0);
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-):has(> :is(button, [role="tab"]):nth-child(2):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]))::before {
+#floating .CompositionButton:has(> button:nth-child(2).eOBqVF.cjWqMF.dArcBN)::before,
+#floating .CompositionButton:has(> button:nth-child(2)[aria-pressed="true"])::before,
+#floating .CompositionButton:has(> button:nth-child(2)[aria-selected="true"])::before,
+#floating [role="tablist"]:has(> [role="tab"]:nth-child(2)[aria-selected="true"])::before {
   transform: translateX(100%);
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-) > :is(button, [role="tab"]):hover {
+#floating .CompositionButton > button:hover,
+#floating [role="tablist"] > [role="tab"]:hover {
   background: transparent !important;
   box-shadow: none !important;
   filter: none !important;
   color: var(--md-sys-color-on-surface) !important;
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-) > :is(button, [role="tab"]):is(.eOBqVF.cjWqMF.dArcBN, [aria-pressed="true"], [aria-selected="true"]):hover {
+#floating .CompositionButton > button.eOBqVF.cjWqMF.dArcBN:hover,
+#floating .CompositionButton > button[aria-pressed="true"]:hover,
+#floating .CompositionButton > button[aria-selected="true"]:hover,
+#floating [role="tablist"] > [role="tab"][aria-selected="true"]:hover {
   color: var(--md-sys-color-on-primary) !important;
 }
 
-#floating :is(
-  .CompositionButton:has(> button:nth-child(2):last-child),
-  [role="tablist"]:has(> [role="tab"][data-title="GIFs"]):has(> [role="tab"][data-title="Emoji"])
-) > :is(button, [role="tab"]):focus-visible {
+#floating .CompositionButton > button:focus-visible,
+#floating [role="tablist"] > [role="tab"]:focus-visible {
   outline: 2px solid var(--md-sys-color-primary) !important;
   outline-offset: -2px;
 }
