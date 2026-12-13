@@ -12,18 +12,27 @@
   const SEARCH_CLOSE = "data-arachnid-channel-search-close";
   const SEARCH_TITLE = "data-arachnid-search-title";
   const SEARCH_SORT_ROW = "data-arachnid-search-sort";
+  const SEARCH_RESULTS = "data-arachnid-search-results";
   const SEARCH_SIDEBAR = "data-arachnid-search-sidebar";
   const MEMBER_SIDEBAR = "data-arachnid-member-sidebar";
   const MEMBER_HEADING = "data-arachnid-member-heading";
   const MEMBER_LIST = "data-arachnid-member-list";
   const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
   const SERVER_BANNER = "data-arachnid-server-banner";
+  const SERVER_LIST = "data-arachnid-server-list";
   const CHANNEL_LIST = "data-arachnid-channel-list";
   const CHANNEL_GROUP = "data-arachnid-channel-group";
   const ACTIVE_CHANNEL = "data-arachnid-active-channel";
   const PENDING_CHANNEL = "data-arachnid-pending-channel";
   const SIDEBAR_TOGGLE = "data-arachnid-sidebar-toggle";
   const SIDEBAR_TOOLTIP = "data-arachnid-sidebar-tooltip";
+  const WINDOW_TITLEBAR = "data-arachnid-window-titlebar";
+  const WINDOW_SERVER_TITLE = "data-arachnid-window-server-title";
+  const WINDOW_SERVER_ICON = "data-arachnid-window-server-icon";
+  const WINDOW_SERVER_NAME = "data-arachnid-window-server-name";
+  const NEW_MESSAGES = "data-arachnid-new-messages";
+  const NEW_MESSAGES_LEFT = "--arachnid-new-messages-left";
+  const NEW_MESSAGES_RIGHT = "--arachnid-new-messages-right";
   // Непустой невидимый запрос нужен только чтобы перевести sidebarState
   // в штатное состояние `search`; видимое поле при этом остаётся пустым.
   const OPEN_QUERY = "\u200b";
@@ -34,6 +43,10 @@
   let field = null;
   let contentObserver = null;
   let sidebarObserver = null;
+  let searchResultsObserver = null;
+  let searchResultsHost = null;
+  let searchResultsRoot = null;
+  let searchResultsSortRow = null;
   let documentObserver = null;
   let navigationObserver = null;
   let navigationResizeObserver = null;
@@ -41,6 +54,18 @@
   let navigationPanel = null;
   let floatingObserver = null;
   let floatingRoot = null;
+  let newMessagesResizeObserver = null;
+  let newMessagesMain = null;
+  let newMessagesParent = null;
+  let newMessagesPill = null;
+  let titlebarBase = null;
+  let titlebarCard = null;
+  let titlebarIcon = null;
+  let titlebarName = null;
+  let titlebarMainBar = null;
+  let titlebarRoute = null;
+  let titlebarCustomFrame = null;
+  let titlebarDirty = true;
   // Keep the clicked row selected until the SPA route catches up; neutralize
   // the old MenuButton variant until Solid updates its attention state.
   let activeChannelLink = null;
@@ -95,6 +120,80 @@
     }) ?? null;
   }
 
+  /** Put the live search-result nodes in their own scrollable region. */
+  function ensureSearchResults(root, sortRow) {
+    if (!root?.contains(sortRow) || !sortRow.parentElement) return null;
+    const host = sortRow.parentElement;
+    let results = [...host.children].find((item) => item.hasAttribute(SEARCH_RESULTS)) ?? null;
+    if (!results) {
+      results = document.createElement("div");
+      results.setAttribute(SEARCH_RESULTS, "");
+      results.setAttribute("role", "region");
+      results.tabIndex = 0;
+      sortRow.after(results);
+    }
+
+    const title = root.querySelector(`[${SEARCH_TITLE}]`)?.textContent.trim();
+    if (title && results.getAttribute("aria-label") !== title) {
+      results.setAttribute("aria-label", title);
+    }
+
+    // Solid can reconcile new siblings against the original host. Keep such
+    // insertions in the result viewport as well, preserving their DOM order.
+    const before = [];
+    const after = [];
+    let passedResults = false;
+    for (let node = sortRow.nextSibling; node; node = node.nextSibling) {
+      if (node === results) {
+        passedResults = true;
+        continue;
+      }
+      (passedResults ? after : before).push(node);
+    }
+    for (let index = before.length - 1; index >= 0; index--) results.prepend(before[index]);
+    for (const node of after) results.append(node);
+    return results;
+  }
+
+  function stopWatchingSearchResults(root = searchResultsRoot, restore = true) {
+    searchResultsObserver?.disconnect();
+    searchResultsObserver = null;
+    searchResultsHost = null;
+    searchResultsRoot = null;
+    searchResultsSortRow = null;
+
+    for (const results of root?.querySelectorAll(`[${SEARCH_RESULTS}]`) ?? []) {
+      const parent = results.parentNode;
+      if (restore && parent) {
+        while (results.firstChild) parent.insertBefore(results.firstChild, results);
+      }
+      results.remove();
+    }
+  }
+
+  function watchSearchResults(root, sortRow) {
+    const host = sortRow?.parentElement;
+    if (!host) {
+      stopWatchingSearchResults(root);
+      return;
+    }
+    if (host !== searchResultsHost) {
+      searchResultsObserver?.disconnect();
+      searchResultsHost = host;
+      searchResultsObserver = new MutationObserver(() => {
+        if (!searchResultsRoot?.isConnected || !searchResultsSortRow?.isConnected) {
+          stopWatchingSearchResults();
+          return;
+        }
+        ensureSearchResults(searchResultsRoot, searchResultsSortRow);
+      });
+      searchResultsObserver.observe(host, { childList: true });
+    }
+    searchResultsRoot = root;
+    searchResultsSortRow = sortRow;
+    ensureSearchResults(root, sortRow);
+  }
+
   function isSearchSidebar(ctx, root) {
     if (!root) return false;
     if (findSearchSortRow(root)) return true;
@@ -118,6 +217,7 @@
   function stopWatchingSidebar() {
     sidebarObserver?.disconnect();
     sidebarObserver = null;
+    stopWatchingSearchResults();
     sidebar = null;
   }
 
@@ -222,9 +322,12 @@
       root.removeAttribute(MEMBER_SIDEBAR);
       sortRow?.setAttribute(SEARCH_SORT_ROW, "");
       title?.setAttribute(SEARCH_TITLE, "");
+      if (sortRow) watchSearchResults(root, sortRow);
+      else stopWatchingSearchResults(root);
       return;
     }
 
+    stopWatchingSearchResults(root);
     root.removeAttribute(SEARCH_SIDEBAR);
     if (root.style.width.trim() === "360px") {
       root.removeAttribute(MEMBER_SIDEBAR);
@@ -257,6 +360,186 @@
     if (!element) return;
     if (active && !element.hasAttribute(attribute)) element.setAttribute(attribute, "");
     else if (!active && element.hasAttribute(attribute)) element.removeAttribute(attribute);
+  }
+
+  function serverIdFromPath(pathname = window.location.pathname) {
+    return /^\/server\/([^/]+)/.exec(normalizedRoute(pathname))?.[1] ?? null;
+  }
+
+  function serverIdFromHref(href) {
+    try {
+      return serverIdFromPath(new URL(href, window.location.href).pathname);
+    } catch {
+      return null;
+    }
+  }
+
+  function serverIconUrl(mainBar, serverId) {
+    const rail = mainBar?.firstElementChild;
+    for (const link of rail?.querySelectorAll('a[href*="/server/"]') ?? []) {
+      if (serverIdFromHref(link.getAttribute("href") ?? link.href) !== serverId) continue;
+      const image = link.querySelector("img");
+      if (image) return image.currentSrc || image.src || image.getAttribute("src") || "";
+    }
+    return "";
+  }
+
+  function clearWindowServerTitle(removeBase = true) {
+    titlebarCard?.remove();
+    titlebarCard = null;
+    titlebarIcon = null;
+    titlebarName = null;
+    if (removeBase) {
+      titlebarBase?.removeAttribute(WINDOW_TITLEBAR);
+      titlebarBase = null;
+      titlebarMainBar = null;
+      titlebarRoute = null;
+      titlebarCustomFrame = null;
+      titlebarDirty = true;
+    }
+  }
+
+  function syncWindowServerTitle(mainBar) {
+    const customFrame = window.desktopConfig?.get?.()?.customFrame === true;
+    const route = normalizedRoute();
+    if (!customFrame) {
+      if (titlebarBase || titlebarCard) clearWindowServerTitle();
+      titlebarMainBar = mainBar;
+      titlebarRoute = route;
+      titlebarCustomFrame = customFrame;
+      titlebarDirty = false;
+      return;
+    }
+
+    const appRoot = document.querySelector(".app_root");
+    // Interface.tsx renders AppRoot > Titlebar's Motion wrapper > Base.
+    const base = appRoot?.firstElementChild?.firstElementChild ?? null;
+    if (!base) {
+      if (titlebarBase || titlebarCard) clearWindowServerTitle();
+      titlebarMainBar = mainBar;
+      titlebarRoute = route;
+      titlebarCustomFrame = customFrame;
+      titlebarDirty = false;
+      return;
+    }
+    if (base !== titlebarBase) {
+      clearWindowServerTitle();
+      titlebarBase = base;
+      titlebarBase.setAttribute(WINDOW_TITLEBAR, "");
+      titlebarDirty = true;
+    }
+    if (
+      !titlebarDirty &&
+      titlebarMainBar === mainBar &&
+      titlebarRoute === route &&
+      titlebarCustomFrame === customFrame &&
+      (!titlebarCard || titlebarCard.parentElement === titlebarBase)
+    ) {
+      return;
+    }
+    titlebarMainBar = mainBar;
+    titlebarRoute = route;
+    titlebarCustomFrame = customFrame;
+    titlebarDirty = false;
+
+    const serverId = serverIdFromPath();
+    const panel = mainBar?.querySelector(".channel_bar.server");
+    const nameSource = panel?.firstElementChild?.querySelector("a");
+    const name = nameSource?.textContent.replace(/\s+/g, " ").trim() ?? "";
+    const channelLink = panel?.querySelector('a[href*="/channel/"]');
+    const panelServerId = channelLink
+      ? serverIdFromHref(channelLink.getAttribute("href") ?? channelLink.href)
+      : null;
+    if (!serverId || !name || (panelServerId && panelServerId !== serverId)) {
+      clearWindowServerTitle(false);
+      return;
+    }
+
+    if (!titlebarCard) {
+      titlebarCard = document.createElement("div");
+      titlebarCard.setAttribute(WINDOW_SERVER_TITLE, "");
+      titlebarIcon = document.createElement("img");
+      titlebarIcon.setAttribute(WINDOW_SERVER_ICON, "");
+      titlebarIcon.alt = "";
+      titlebarIcon.draggable = false;
+      titlebarName = document.createElement("span");
+      titlebarName.setAttribute(WINDOW_SERVER_NAME, "");
+      titlebarCard.append(titlebarIcon, titlebarName);
+    }
+    if (titlebarCard.parentElement !== titlebarBase) titlebarBase.append(titlebarCard);
+
+    titlebarName.textContent = name;
+    const iconUrl = serverIconUrl(mainBar, serverId);
+    if (iconUrl) {
+      if (titlebarIcon.getAttribute("src") !== iconUrl) titlebarIcon.src = iconUrl;
+      titlebarIcon.hidden = false;
+    } else {
+      titlebarIcon.removeAttribute("src");
+      titlebarIcon.hidden = true;
+    }
+  }
+
+  function findNewMessagesPill(main) {
+    if (!main) return null;
+    for (const ripple of main.querySelectorAll("md-ripple")) {
+      const pill = ripple.parentElement;
+      if (pill?.firstElementChild !== ripple) continue;
+      const close = pill.lastElementChild?.querySelector(".material-symbols-outlined");
+      if (close?.textContent.trim() === "close") return pill;
+    }
+    return null;
+  }
+
+  function clearNewMessagesWidth() {
+    newMessagesResizeObserver?.disconnect();
+    newMessagesResizeObserver = null;
+    if (newMessagesPill) {
+      newMessagesPill.removeAttribute(NEW_MESSAGES);
+      newMessagesPill.style.removeProperty(NEW_MESSAGES_LEFT);
+      newMessagesPill.style.removeProperty(NEW_MESSAGES_RIGHT);
+    }
+    newMessagesMain = null;
+    newMessagesParent = null;
+    newMessagesPill = null;
+  }
+
+  function syncNewMessagesWidth(main) {
+    if (!main?.isConnected) {
+      clearNewMessagesWidth();
+      return;
+    }
+    const pill =
+      newMessagesMain === main && newMessagesPill?.isConnected && main.contains(newMessagesPill)
+        ? newMessagesPill
+        : findNewMessagesPill(main);
+    const parent = pill?.offsetParent ?? pill?.parentElement ?? null;
+    if (!pill || !parent) {
+      clearNewMessagesWidth();
+      return;
+    }
+
+    if (main !== newMessagesMain || parent !== newMessagesParent || pill !== newMessagesPill) {
+      clearNewMessagesWidth();
+      newMessagesMain = main;
+      newMessagesParent = parent;
+      newMessagesPill = pill;
+      newMessagesPill.setAttribute(NEW_MESSAGES, "");
+      if (typeof ResizeObserver !== "undefined") {
+        newMessagesResizeObserver = new ResizeObserver(() => {
+          if (newMessagesMain) syncNewMessagesWidth(newMessagesMain);
+        });
+        newMessagesResizeObserver.observe(main);
+        newMessagesResizeObserver.observe(parent);
+      }
+    }
+
+    const chat = main.getBoundingClientRect();
+    const containingBlock = parent.getBoundingClientRect();
+    if (!chat.width || !containingBlock.width) return;
+    const left = Math.round((chat.left - containingBlock.left) * 100) / 100;
+    const right = Math.round((containingBlock.right - chat.right) * 100) / 100;
+    pill.style.setProperty(NEW_MESSAGES_LEFT, `${left}px`);
+    pill.style.setProperty(NEW_MESSAGES_RIGHT, `${right}px`);
   }
 
   function channelPath(link) {
@@ -427,10 +710,16 @@
     syncSidebarTooltip();
   }
 
+  function syncNavigationAfterWindowChange() {
+    titlebarDirty = true;
+    syncNavigation();
+  }
+
   function syncNavigation() {
     if (!enabled) return;
     const mainBar = document.querySelector(".main_bar");
     if (mainBar !== navigationRoot) {
+      titlebarDirty = true;
       navigationObserver?.disconnect();
       navigationResizeObserver?.disconnect();
       navigationObserver = null;
@@ -439,12 +728,15 @@
       navigationPanel = null;
 
       if (mainBar) {
-        navigationObserver = new MutationObserver(syncNavigation);
+        navigationObserver = new MutationObserver(() => {
+          titlebarDirty = true;
+          syncNavigation();
+        });
         navigationObserver.observe(mainBar, {
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ["class", "href", "style"],
+          attributeFilter: ["class", "href", "src", "srcset", "style"],
         });
         if (typeof ResizeObserver !== "undefined") {
           navigationResizeObserver = new ResizeObserver(syncNavigation);
@@ -454,6 +746,16 @@
     }
 
     const panel = mainBar?.querySelector(".channel_bar.server") ?? null;
+    // ServerListBase > invisibleScrollable > home/unreads/separator + server rail.
+    const serverListRoot = mainBar?.firstElementChild?.firstElementChild;
+    const serverList = [...(serverListRoot?.children ?? [])].find((item) =>
+      item.querySelector('a[href*="/server/"]'),
+    ) ?? null;
+    for (const item of document.querySelectorAll(`[${SERVER_LIST}]`)) {
+      mark(item, SERVER_LIST, item === serverList);
+    }
+    mark(serverList, SERVER_LIST, Boolean(serverList));
+
     if (panel !== navigationPanel) {
       if (navigationPanel) navigationResizeObserver?.unobserve(navigationPanel);
       navigationPanel = panel;
@@ -496,6 +798,8 @@
     }
     mark(toggle, SIDEBAR_TOGGLE, Boolean(toggle));
     updateSidebarTogglePosition(mainBar, panel);
+    syncWindowServerTitle(mainBar);
+    syncNewMessagesWidth(context?.main);
     syncSidebarTooltip();
   }
 
@@ -646,8 +950,8 @@
     if (enabled) return;
     enabled = true;
     document.addEventListener("click", onClick, true);
-    window.addEventListener("resize", syncNavigation);
-    window.addEventListener("popstate", syncNavigation);
+    window.addEventListener("resize", syncNavigationAfterWindowChange);
+    window.addEventListener("popstate", syncNavigationAfterWindowChange);
     watchFloatingRoot();
     documentObserver = new MutationObserver((records) => {
       if (!floatingRoot?.isConnected) watchFloatingRoot();
@@ -681,8 +985,8 @@
     if (!enabled) return;
     enabled = false;
     document.removeEventListener("click", onClick, true);
-    window.removeEventListener("resize", syncNavigation);
-    window.removeEventListener("popstate", syncNavigation);
+    window.removeEventListener("resize", syncNavigationAfterWindowChange);
+    window.removeEventListener("popstate", syncNavigationAfterWindowChange);
     documentObserver?.disconnect();
     documentObserver = null;
     floatingObserver?.disconnect();
@@ -699,9 +1003,12 @@
     navigationResizeObserver = null;
     navigationRoot = null;
     navigationPanel = null;
+    clearWindowServerTitle();
+    clearNewMessagesWidth();
     for (const [selector, attribute] of [
       [SERVER_SIDEBAR, SERVER_SIDEBAR],
       [SERVER_BANNER, SERVER_BANNER],
+      [SERVER_LIST, SERVER_LIST],
       [CHANNEL_LIST, CHANNEL_LIST],
       [CHANNEL_GROUP, CHANNEL_GROUP],
       [ACTIVE_CHANNEL, ACTIVE_CHANNEL],

@@ -25,8 +25,10 @@
 //    плашки, плашка той же высоты; значки ролей видны целиком, во всю
 //    высоту и с шириной по пропорциям картинки; заголовок группы участников
 //    помещается в строку списка, с зазором до карточки участника; поиск
-//    открывает боковую панель по клику, передаёт ей запрос и проверяет
-//    геометрию отдельных панелей участников и поиска в WebView2;
+//    открывает боковую панель по клику, изолирует прокрутку результатов и
+//    проверяет геометрию панелей; NewMessages заполняет ширину чата даже при
+//    узкой области прокрутки, заголовок сервера центрирован в кастомной рамке,
+//    а список серверов отделён собственной карточкой;
 // 4. избранные GIF: чтение и запись официального account-sync `favourites`,
 //    проверка конфликта и сохранности эмодзи; штатная категория Stoat открывает
 //    расширенный поиск, добавление по ссылке, reorder, описание, отправку и
@@ -2164,7 +2166,10 @@ ${sidebarGroup("", [
         "border-radius:24px;background-color:rgb(220 0 0);";
       const floatingIndicatorProbe = (position, marginBottom) => {
         const anchor = document.createElement("div");
-        anchor.style.cssText = "position:relative;height:0;flex:0 0 0;z-index:10";
+        // Leave out a scrollbar-width strip in the top banner's containing
+        // block to ensure NewMessages expands back to the chat's full bounds.
+        anchor.style.cssText =
+          `position:relative;height:0;flex:0 0 0;z-index:10;${position === "top" ? "width:calc(100% - 14px);" : ""}`;
         const wrapper = document.createElement("div");
         wrapper.style.cssText =
           `position:absolute;width:100%;${position === "bottom" ? "bottom:0" : "top:8px"}`;
@@ -2177,8 +2182,16 @@ ${sidebarGroup("", [
         label.style.flex = "1 1 auto";
         label.textContent = "Messages";
         const action = document.createElement("span");
-        action.textContent = "Jump";
+        action.textContent = position === "top" ? "Jump to the beginning" : "Jump";
         pill.append(ripple, label, action);
+        if (position === "top") {
+          const cancel = document.createElement("div");
+          const close = document.createElement("span");
+          close.className = "material-symbols-outlined";
+          close.textContent = "close";
+          cancel.append(close);
+          pill.append(cancel);
+        }
         wrapper.append(pill);
         anchor.append(wrapper);
         return { anchor, pill };
@@ -2274,6 +2287,8 @@ ${sidebarGroup("", [
       // the results area.
       let channelSearchState = { state: "default", query: "" };
       let searchResultsProbe = null;
+      let searchWideProbe = null;
+      let lateSearchResultProbe = null;
       const renderChannelSidebar = (query) => {
         const wasSearch = channelSearchState.state === "search";
         channelSearchState = query === "" ? { state: "default", query: "" } : { state: "search", query };
@@ -2285,6 +2300,9 @@ ${sidebarGroup("", [
         }
         if (wasSearch && searchResultsProbe?.isConnected) {
           searchResultsProbe.textContent = `Result for: ${query}`;
+          lateSearchResultProbe = document.createElement("div");
+          lateSearchResultProbe.textContent = `Additional result for: ${query}`;
+          searchWideProbe?.append(lateSearchResultProbe);
           return;
         }
         const wideSidebar = document.createElement("div");
@@ -2307,6 +2325,7 @@ ${sidebarGroup("", [
         searchResults.style.minHeight = "700px";
         searchResults.textContent = `Result for: ${query}`;
         searchResultsProbe = searchResults;
+        searchWideProbe = wideSidebar;
         wideSidebar.append(sidebarTitle, sortRow, searchResults);
         memberSidebarProbe.replaceChildren(wideSidebar);
       };
@@ -2345,6 +2364,8 @@ ${sidebarGroup("", [
         const actionGroupStyle = getComputedStyle(chatHeaderProbe, "::before");
         const headerBox = chatHeaderProbe.getBoundingClientRect();
         const mainBox = chatMainProbe.getBoundingClientRect();
+        const newMessagesBox = chatNewMessagesProbe.pill.getBoundingClientRect();
+        const newMessagesContainerBox = chatNewMessagesProbe.pill.parentElement.getBoundingClientRect();
         const memberBox = memberSidebarProbe.getBoundingClientRect();
         const memberContentBox = memberContentProbe.getBoundingClientRect();
         const memberHeadingBox = memberHeadingProbe.getBoundingClientRect();
@@ -2502,6 +2523,17 @@ ${sidebarGroup("", [
             Math.round((composerSurfaceBox.top - jumpToBottomBox.bottom) * 100) / 100,
           jumpToBottomMargin: chatJumpToBottomStyle.marginBottom,
           newMessagesMargin: chatNewMessagesStyle.marginBottom,
+          newMessagesMarked: chatNewMessagesProbe.pill.hasAttribute("data-arachnid-new-messages"),
+          newMessagesPosition: chatNewMessagesStyle.position,
+          newMessagesFillsMain:
+            Math.abs(newMessagesBox.left - mainBox.left) < 0.5 &&
+            Math.abs(newMessagesBox.right - mainBox.right) < 0.5,
+          newMessagesFillsHeader:
+            Math.abs(newMessagesBox.left - headerBox.left) < 0.5 &&
+            Math.abs(newMessagesBox.right - headerBox.right) < 0.5,
+          newMessagesWidth: Math.round(newMessagesBox.width * 100) / 100,
+          newMessagesContainerWidth: Math.round(newMessagesContainerBox.width * 100) / 100,
+          mainWidth: Math.round(mainBox.width * 100) / 100,
           composerAlignItems: chatComposerStyle.alignItems,
           composerSurfaceAlignItems: chatComposerSurfaceStyle.alignItems,
           composerSurfaceRadius: chatComposerSurfaceStyle.borderTopLeftRadius,
@@ -2604,8 +2636,24 @@ ${sidebarGroup("", [
       const searchWideStyle = searchSortProbe?.parentElement
         ? getComputedStyle(searchSortProbe.parentElement)
         : null;
-      const searchResultsBox = searchResultsProbe?.getBoundingClientRect();
+      const searchResultsContainer = await waitFor(() => {
+        const container = memberSidebarProbe.querySelector("[data-arachnid-search-results]");
+        return container && (!lateSearchResultProbe || container.contains(lateSearchResultProbe))
+          ? container
+          : null;
+      }, 1500, 25);
+      const searchResultsStyle = searchResultsContainer ? getComputedStyle(searchResultsContainer) : null;
+      const searchResultsBox = searchResultsContainer?.getBoundingClientRect();
       const searchPanelCenter = (searchPanelBox.left + searchPanelBox.right) / 2;
+      const searchSortTopBeforeScroll = searchSortBox?.top ?? 0;
+      if (searchResultsContainer) searchResultsContainer.scrollTop = 48;
+      await frame();
+      const resultsScrollIsolated = Boolean(
+        searchResultsContainer?.scrollTop > 0 &&
+        memberSidebarProbe.scrollTop === 0 &&
+        Math.abs((searchSortProbe?.getBoundingClientRect().top ?? 0) - searchSortTopBeforeScroll) < 0.5,
+      );
+      if (searchResultsContainer) searchResultsContainer.scrollTop = 0;
       const searchGeometry = {
         state: channelSearchState.state,
         query: channelSearchState.query,
@@ -2631,9 +2679,22 @@ ${sidebarGroup("", [
         ],
         panelRadius: searchPanelStyle.borderTopLeftRadius,
         panelBackground: searchPanelStyle.backgroundColor,
-        scrollbarGutter: searchPanelStyle.scrollbarGutter,
-        scrollHeight: memberSidebarProbe.scrollHeight,
-        clientHeight: memberSidebarProbe.clientHeight,
+        panelOverflowY: searchPanelStyle.overflowY,
+        panelScrollbarGutter: searchPanelStyle.scrollbarGutter,
+        panelScrollHeight: memberSidebarProbe.scrollHeight,
+        panelClientHeight: memberSidebarProbe.clientHeight,
+        resultsOverflowY: searchResultsStyle?.overflowY ?? null,
+        resultsScrollbarGutter: searchResultsStyle?.scrollbarGutter ?? null,
+        resultsBorderTopWidth: searchResultsStyle?.borderTopWidth ?? null,
+        resultsBorderTopColor: searchResultsStyle?.borderTopColor ?? null,
+        resultsScrollHeight: searchResultsContainer?.scrollHeight ?? 0,
+        resultsClientHeight: searchResultsContainer?.clientHeight ?? 0,
+        resultsScrollIsolated,
+        resultsInResultsContainer: searchResultsProbe?.parentElement === searchResultsContainer,
+        lateResultInResultsContainer: lateSearchResultProbe?.parentElement === searchResultsContainer,
+        sortResultsGap: searchResultsBox && searchSortBox
+          ? Math.round((searchResultsBox.top - searchSortBox.bottom) * 100) / 100
+          : null,
         widePaddingRight: searchWideStyle?.paddingRight ?? null,
         fieldCenterOffset: searchFieldBox
           ? Math.round(((searchFieldBox.left + searchFieldBox.right) / 2 - searchPanelCenter) * 100) / 100
@@ -2702,8 +2763,18 @@ ${sidebarGroup("", [
           searchGeometry.panelBorderWidths.every((width) => width === "1px") &&
           searchGeometry.panelRadius === "18px" &&
           searchGeometry.panelBackground === "rgb(250, 250, 250)" &&
-          searchGeometry.scrollbarGutter === "stable both-edges" &&
-          searchGeometry.scrollHeight > searchGeometry.clientHeight &&
+          searchGeometry.panelOverflowY === "hidden" &&
+          searchGeometry.panelScrollbarGutter === "auto" &&
+          searchGeometry.resultsOverflowY === "auto" &&
+          searchGeometry.resultsScrollbarGutter === "stable" &&
+          searchGeometry.resultsBorderTopWidth === "1px" &&
+          searchGeometry.resultsBorderTopColor !== "rgba(0, 0, 0, 0)" &&
+          searchGeometry.resultsScrollHeight > searchGeometry.resultsClientHeight &&
+          searchGeometry.resultsScrollIsolated &&
+          searchGeometry.resultsInResultsContainer &&
+          searchGeometry.lateResultInResultsContainer &&
+          searchGeometry.sortResultsGap >= 8 &&
+          searchGeometry.sortResultsGap <= 20 &&
           searchGeometry.widePaddingRight === "0px" &&
           Math.abs(searchGeometry.fieldCenterOffset) < 0.5 &&
           Math.abs(searchGeometry.titleCenterOffset) < 0.5 &&
@@ -2837,6 +2908,158 @@ ${sidebarGroup("", [
       await frame();
       await frame();
       chatFrameProbe.remove();
+      await frame();
+      await frame();
+
+      // Mirror for-web's AppRoot > Titlebar Motion wrapper > Base DOM and the
+      // real Sidebar > ServerList > scroll viewport > server rail structure.
+      // This catches accidental placement in the native window title or on the
+      // scroll viewport instead of inside the custom titlebar/ordered rail.
+      const serverIdProbe = "e2e-server";
+      const serverNameProbe = "Arachnid E2E Server";
+      const originalRouteProbe = `${location.pathname}${location.search}${location.hash}`;
+      const titlebarRootProbe = document.createElement("div");
+      titlebarRootProbe.className = "app_root";
+      titlebarRootProbe.style.cssText =
+        "position:fixed;left:-10000px;top:0;width:800px;height:40px;" +
+        "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
+        "--md-sys-color-surface-container-lowest:rgb(250 250 250);" +
+        "--md-sys-color-surface-container-high:rgb(230 230 230);" +
+        "--md-sys-color-on-surface:rgb(30 30 30);";
+      const titlebarMotionProbe = document.createElement("div");
+      titlebarMotionProbe.style.cssText = "width:800px;height:29px;";
+      const titlebarBaseProbe = document.createElement("div");
+      titlebarBaseProbe.style.cssText =
+        "box-sizing:border-box;display:flex;align-items:center;width:800px;height:29px;";
+      titlebarMotionProbe.append(titlebarBaseProbe);
+      titlebarRootProbe.append(titlebarMotionProbe);
+
+      const serverMainBarProbe = document.createElement("div");
+      serverMainBarProbe.className = "main_bar";
+      serverMainBarProbe.style.cssText =
+        "position:fixed;left:-10000px;top:48px;display:flex;width:120px;height:420px;" +
+        "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
+        "--md-sys-color-surface-container-lowest:rgb(250 250 250);";
+      const serverListBaseProbe = document.createElement("div");
+      const serverScrollProbe = document.createElement("div");
+      serverScrollProbe.style.cssText = "width:56px;height:400px;";
+      const homeEntryProbe = document.createElement("a");
+      homeEntryProbe.href = "/app";
+      homeEntryProbe.textContent = "Home";
+      const serverRailProbe = document.createElement("div");
+      serverRailProbe.style.width = "56px";
+      const serverEntryProbe = document.createElement("a");
+      serverEntryProbe.href = `/server/${serverIdProbe}`;
+      const serverAvatarProbe = document.createElement("img");
+      serverAvatarProbe.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+      serverEntryProbe.append(serverAvatarProbe);
+      serverRailProbe.append(serverEntryProbe);
+      serverScrollProbe.append(homeEntryProbe, serverRailProbe);
+      serverListBaseProbe.append(serverScrollProbe);
+      const serverPanelProbe = document.createElement("div");
+      serverPanelProbe.className = "channel_bar server";
+      const serverPanelHeaderProbe = document.createElement("div");
+      const serverNameLinkProbe = document.createElement("a");
+      serverNameLinkProbe.href = `/server/${serverIdProbe}`;
+      serverNameLinkProbe.textContent = serverNameProbe;
+      serverPanelHeaderProbe.append(serverNameLinkProbe);
+      const serverChannelLinkProbe = document.createElement("a");
+      serverChannelLinkProbe.href = `/server/${serverIdProbe}/channel/e2e-channel`;
+      serverPanelProbe.append(serverPanelHeaderProbe, serverChannelLinkProbe);
+      serverMainBarProbe.append(serverListBaseProbe, serverPanelProbe);
+
+      let titlebarMetrics = null;
+      let serverRailMetrics = null;
+      try {
+        history.replaceState(null, "", `/server/${serverIdProbe}/channel/e2e-channel`);
+        document.body.prepend(serverMainBarProbe, titlebarRootProbe);
+        const titlebarBadgeProbe = await waitFor(
+          () => titlebarBaseProbe.querySelector("[data-arachnid-window-server-title]"),
+          2000,
+          25,
+        );
+        const serverRailMarked = await waitFor(
+          () => serverRailProbe.hasAttribute("data-arachnid-server-list"),
+          2000,
+          25,
+        );
+        await frame();
+        const titlebarBadgeStyle = titlebarBadgeProbe ? getComputedStyle(titlebarBadgeProbe) : null;
+        const titlebarBadgeBox = titlebarBadgeProbe?.getBoundingClientRect();
+        const titlebarBaseBox = titlebarBaseProbe.getBoundingClientRect();
+        const titlebarIconProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-icon]");
+        const titlebarNameProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-name]");
+        const serverRailStyle = getComputedStyle(serverRailProbe);
+        titlebarMetrics = {
+          customFrame: window.desktopConfig?.get?.()?.customFrame === true,
+          titlebarMarked: titlebarBaseProbe.hasAttribute("data-arachnid-window-titlebar"),
+          badgeInCustomTitlebar: titlebarBadgeProbe?.parentElement === titlebarBaseProbe,
+          title: titlebarNameProbe?.textContent ?? null,
+          iconMirrorsServer: Boolean(
+            titlebarIconProbe &&
+              !titlebarIconProbe.hidden &&
+              titlebarIconProbe.getAttribute("src") === serverAvatarProbe.getAttribute("src"),
+          ),
+          centerOffset: titlebarBadgeBox
+            ? Math.round(
+                ((titlebarBadgeBox.left + titlebarBadgeBox.right) / 2 -
+                  (titlebarBaseBox.left + titlebarBaseBox.right) / 2) *
+                  100,
+              ) / 100
+            : null,
+          badgeBorderWidth: titlebarBadgeStyle?.borderTopWidth ?? null,
+          badgeRadius: titlebarBadgeStyle?.borderTopLeftRadius ?? null,
+          badgePosition: titlebarBadgeStyle?.position ?? null,
+          badgeAriaHidden: titlebarBadgeProbe?.getAttribute("aria-hidden") ?? null,
+        };
+        serverRailMetrics = {
+          marked: serverRailMarked && serverRailProbe.hasAttribute("data-arachnid-server-list"),
+          borderWidths: [
+            serverRailStyle.borderTopWidth,
+            serverRailStyle.borderRightWidth,
+            serverRailStyle.borderBottomWidth,
+            serverRailStyle.borderLeftWidth,
+          ],
+          borderRadius: serverRailStyle.borderTopLeftRadius,
+          paddingBlock: [serverRailStyle.paddingTop, serverRailStyle.paddingBottom],
+          marginBlock: [serverRailStyle.marginTop, serverRailStyle.marginBottom],
+          background: serverRailStyle.backgroundColor,
+          containsServerEntry: serverRailProbe.contains(serverEntryProbe),
+        };
+        await check(
+          "заголовок окна: логотип и название сервера по центру кастомной рамки",
+          titlebarMetrics.customFrame &&
+            titlebarMetrics.titlebarMarked &&
+            titlebarMetrics.badgeInCustomTitlebar &&
+            titlebarMetrics.title === serverNameProbe &&
+            titlebarMetrics.iconMirrorsServer &&
+            Math.abs(titlebarMetrics.centerOffset) < 0.5 &&
+            titlebarMetrics.badgeBorderWidth === "1px" &&
+            titlebarMetrics.badgeRadius === "10px" &&
+            titlebarMetrics.badgePosition === "absolute" &&
+            titlebarMetrics.badgeAriaHidden === null,
+          titlebarMetrics,
+          { measured: true },
+        );
+        await check(
+          "список серверов: отдельная рамка вокруг именно рейки серверов",
+          serverRailMetrics.marked &&
+            serverRailMetrics.containsServerEntry &&
+            serverRailMetrics.borderWidths.every((width) => width === "1px") &&
+            serverRailMetrics.borderRadius === "18px" &&
+            serverRailMetrics.paddingBlock.join() === "4px,4px" &&
+            serverRailMetrics.marginBlock.join() === "4px,4px" &&
+            serverRailMetrics.background !== "rgba(0, 0, 0, 0)",
+          serverRailMetrics,
+          { measured: true },
+        );
+      } finally {
+        history.replaceState(null, "", originalRouteProbe);
+        serverMainBarProbe.remove();
+        titlebarRootProbe.remove();
+        await frame();
+      }
+
       const chatFrameMatches = (metrics, headerRow, contentRow) =>
         metrics.hostPaddingLeft === "0px" &&
         metrics.pageDisplay === "grid" &&
@@ -2986,6 +3209,18 @@ ${sidebarGroup("", [
           newMessagesMarginWithoutJumpWithMedia,
           newMessagesMarginWithoutJumpAtTop,
         },
+        { measured: true },
+      );
+      const newMessagesFillsChat = (metrics) =>
+        metrics.newMessagesMarked &&
+        metrics.newMessagesPosition === "absolute" &&
+        metrics.newMessagesContainerWidth < metrics.mainWidth &&
+        metrics.newMessagesFillsMain &&
+        metrics.newMessagesFillsHeader;
+      await check(
+        "плашка новых сообщений: заполняет чат, не сжимаясь из-за узкой области прокрутки",
+        newMessagesFillsChat(chatFrameMetrics) && newMessagesFillsChat(chatFrameNoBannerMetrics),
+        { withViewAsBanner: chatFrameMetrics, withoutViewAsBanner: chatFrameNoBannerMetrics },
         { measured: true },
       );
       // Measure the full mobile panel at the reported 272x1038 viewport. The

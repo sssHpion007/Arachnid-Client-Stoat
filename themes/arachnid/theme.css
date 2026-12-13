@@ -1,5 +1,63 @@
 /* Arachnid's rounded-square controls: order and state colors belong to this theme. */
 
+/* Center the active server identity in the native custom titlebar. It is a
+   drag-safe badge, balanced between the existing brand and window controls. */
+.app_root [data-arachnid-window-titlebar] {
+  position: relative !important;
+}
+
+[data-arachnid-window-server-title] {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(420px, calc(100% - 240px));
+  height: 25px;
+  padding: 0 10px;
+  transform: translate(-50%, -50%);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 42%, transparent);
+  border-radius: 10px;
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: drag;
+}
+
+[data-arachnid-window-server-icon] {
+  box-sizing: border-box;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--md-sys-color-surface-container-high);
+  object-fit: cover;
+}
+
+[data-arachnid-window-server-name] {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--md-sys-color-on-surface);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  [data-arachnid-window-server-title] {
+    display: none;
+  }
+}
+
 /* Let the parent gutter show around the new cards instead of retaining the
    full-width surface from Content's former sidebar layout. */
 .app_body:has(> div > div + div > main) {
@@ -271,27 +329,66 @@
   margin-top: 12px !important;
 }
 
-/* The native scroll bar takes space on one side. Reserve a matching gutter on
-   the other side and remove WideSidebarContainer's one-sided padding so its
-   controls stay centered on the panel instead of drifting left. */
+/* Keep the search heading and sort controls outside the scrolling area; only
+   the result list receives a native scrollbar and its matching gutter. */
 .app_body > div:has(> div + div > main) > div:has(> main) >
   main + div[data-arachnid-search-sidebar] {
-  scrollbar-gutter: stable both-edges;
+  overflow: hidden !important;
+  scrollbar-gutter: auto !important;
 }
 
 .app_body > div:has(> div + div > main) > div:has(> main) >
   main + div[data-arachnid-search-sidebar] > div:first-child {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100% !important;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   padding-right: 0 !important;
+  overflow: hidden;
 }
 
 .app_body > div:has(> div + div > main) > div:has(> main) >
   main + div[data-arachnid-search-sidebar] > div:first-child > [data-arachnid-channel-search-field] {
   box-sizing: border-box;
   display: flex;
+  flex: 0 0 auto;
   width: 100%;
   min-width: 0;
   gap: 6px;
   padding: 12px 10px 0;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-title],
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-sort] {
+  flex: 0 0 auto;
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-results] {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 8px 0 12px;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--md-sys-color-primary) transparent;
+  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 38%, transparent);
+}
+
+.app_body > div:has(> div + div > main) > div:has(> main) >
+  main + div[data-arachnid-search-sidebar] [data-arachnid-search-results] > a {
+  display: block;
+  min-width: 0;
 }
 
 /* Center the search pane title and match Appearance's moving three-way
@@ -528,6 +625,13 @@
   box-shadow: none !important;
 }
 
+.app_body > div:has(> div + div > main) > div:has(> main) > main >
+  div:has(> div > div > md-ripple) > div > div[data-arachnid-new-messages] {
+  position: absolute !important;
+  left: var(--arachnid-new-messages-left, calc(0px - var(--gap-md, 8px) - 1px)) !important;
+  right: var(--arachnid-new-messages-right, calc(0px - var(--gap-md, 8px) - 1px)) !important;
+}
+
 .app_body > div:has(> div + div > main) > div:has(> main) >
   main:has(> .ap-now-anchor) > .ap-now-anchor + * > div > div {
   top: 48px !important;
@@ -564,6 +668,19 @@
   .app_body > div:has(> div + div > main) {
     margin-left: var(--gap-lg);
     margin-right: var(--gap-md);
+  }
+}
+
+/* Frame the ordered server rail as its own card without changing the 56px
+   navigation column or clipping the selected-server indicator. */
+@media (min-width: 601px) {
+  .main_bar [data-arachnid-server-list] {
+    box-sizing: border-box;
+    margin-block: 4px;
+    padding-block: 4px;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: 18px;
+    background: var(--md-sys-color-surface-container-lowest);
   }
 }
 
