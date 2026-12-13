@@ -398,8 +398,8 @@
   bottom: 0;
   left: 0;
   box-sizing: border-box;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container);
+  border-top: 1px solid var(--md-sys-color-outline-variant, CanvasText);
+  background: var(--md-sys-color-surface-container, Canvas);
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
 .arachnid-emoji-dock > .arachnid-emoji-rail-button[hidden] {

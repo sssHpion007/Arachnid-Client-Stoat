@@ -2356,6 +2356,7 @@ ${sidebarGroup("", [
       );
       const activeCategoryIcon = themedActiveCategory?.firstElementChild;
       const activeCategoryStyle = activeCategoryIcon && {
+        active: themedActiveCategory?.hasAttribute("data-active"),
         background: getComputedStyle(activeCategoryIcon).backgroundColor,
         color: getComputedStyle(activeCategoryIcon).color,
       };
