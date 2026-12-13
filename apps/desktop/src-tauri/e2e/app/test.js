@@ -1397,6 +1397,14 @@
       setPreviewFavourites(savedPreviewFavourites);
       picker.render();
       await frame();
+      previewCellFor("😂")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await waitFor(() => {
+        const name = previewNameElement();
+        return name?.textContent.trim() === ":joy:" &&
+          !name.parentElement?.querySelector(":scope > .material-symbols-outlined")
+          ? name
+          : null;
+      }, 3000, 25);
       const standardPreviewCell = standard.querySelector(".arachnid-emoji-cell:not([hidden])");
       standardPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       await frame();
