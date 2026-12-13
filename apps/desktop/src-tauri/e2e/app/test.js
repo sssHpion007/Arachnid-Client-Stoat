@@ -1547,6 +1547,16 @@
         currentTabListProbe.append(tab);
       }
       floatingLayer.append(picker.base, currentTabListProbe);
+      // Theme changes cross the native bridge; wait until its stylesheet is
+      // mounted before reading WebView2 computed styles.
+      await waitFor(
+        () => {
+          const style = getComputedStyle(currentTabListProbe);
+          return style.display === "grid" && style.height === "56px";
+        },
+        5000,
+        25,
+      );
       const currentTabListStyle = getComputedStyle(currentTabListProbe);
       const currentTabStyle = getComputedStyle(currentTabListProbe.firstElementChild);
       await check(
