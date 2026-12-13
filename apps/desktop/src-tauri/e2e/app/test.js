@@ -453,9 +453,11 @@
     previewIcon.append(previewImage);
     const previewName = h("span", "display:block;font-size:14px;font-weight:600;line-height:1.2");
     const previewNameRow = h("div", "display:flex;align-items:center;gap:4px;min-width:0", previewName);
+    const previewFrom = h("span", "display:block;font-size:12px;line-height:1.2;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis");
+    previewFrom.textContent = "from Test Server";
     const previewDetails = h("div", "min-width:0", previewNameRow);
     const previewContent = h("div", "display:flex;align-items:center;gap:4px;flex:1;min-width:0", previewIcon, previewDetails);
-    const preview = h("div", "display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:36px;padding:4px 16px;box-sizing:border-box", previewContent);
+    const preview = h("div", "display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:36px;padding:var(--gap-xs,4px) var(--gap-md,16px);box-sizing:border-box", previewContent);
     const column = h("div", "display:flex;flex-direction:column;width:360px", grid, preview);
     const base = h(
       "div",
@@ -477,6 +479,7 @@
         : null;
       if (star) star.className = "material-symbols-outlined";
       previewNameRow.replaceChildren(...(star ? [star, previewName] : [previewName]));
+      previewDetails.replaceChildren(...(alt === "😂" ? [previewNameRow, previewFrom] : [previewNameRow]));
     }
 
     function sectionItem(id, iconName, index) {
@@ -1331,51 +1334,67 @@
         images[0]?.src,
       );
 
-      const previewCell = Array.from(picker.gridList.querySelectorAll("img.emoji"))
-        .find((image) => image.alt === "😀")?.parentElement;
+      const previewCellFor = (alt) =>
+        Array.from(picker.gridList.querySelectorAll("img.emoji")).find((image) => image.alt === alt)?.parentElement;
       const previewNameElement = () =>
         Array.from(picker.preview.querySelectorAll("span")).find(
           (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
         );
-      const hoverPreviewCell = () => previewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-      hoverPreviewCell();
-      const plainPreviewName = await waitFor(() => {
-        const name = previewNameElement();
-        return name?.parentElement?.hasAttribute("data-arachnid-emoji-preview-name-row") ? name : null;
-      }, 3000, 25);
-      const previewIconBox = picker.preview.querySelector("[data-arachnid-emoji-preview-icon]");
-      const plainPreviewRect = plainPreviewName?.getBoundingClientRect();
-      const previewIconRect = previewIconBox?.getBoundingClientRect();
-      const plainPreviewMetrics = {
-        nameLeft: plainPreviewRect?.left,
-        verticalCenterDelta: plainPreviewRect && previewIconRect
-          ? previewIconRect.top + previewIconRect.height / 2 - (plainPreviewRect.top + plainPreviewRect.height / 2)
-          : null,
-      };
       const savedPreviewFavourites = [...emojiPickerState.favourites];
-      emojiPickerState.favourites.add("😀");
-      picker.renderRail();
-      hoverPreviewCell();
-      const favouritePreviewName = await waitFor(() => {
-        const name = previewNameElement();
-        return name?.parentElement?.querySelector(":scope > .material-symbols-outlined") ? name : null;
-      }, 3000, 25);
-      const favouritePreviewRect = favouritePreviewName?.getBoundingClientRect();
-      const favouriteIconRect = previewIconBox?.getBoundingClientRect();
-      const favouritePreviewMetrics = {
-        nameLeft: favouritePreviewRect?.left,
-        verticalCenterDelta: favouritePreviewRect && favouriteIconRect
-          ? favouriteIconRect.top + favouriteIconRect.height / 2 - (favouritePreviewRect.top + favouritePreviewRect.height / 2)
-          : null,
+      const previewBaseline = savedPreviewFavourites.filter((alt) => alt !== "😀" && alt !== "😂");
+      const setPreviewFavourites = (favourites) => {
+        emojiPickerState.favourites.clear();
+        for (const alt of favourites) emojiPickerState.favourites.add(alt);
+        picker.renderRail();
       };
-      emojiPickerState.favourites.clear();
-      for (const alt of savedPreviewFavourites) emojiPickerState.favourites.add(alt);
-      picker.renderRail();
-      hoverPreviewCell();
-      await waitFor(() => {
-        const name = previewNameElement();
-        return name && !name.parentElement?.querySelector(":scope > .material-symbols-outlined");
-      }, 3000, 25);
+      const previewIconBox = picker.preview.querySelector("[data-arachnid-emoji-preview-icon]");
+      async function showPreviewState(alt, favorite, source) {
+        setPreviewFavourites(favorite ? [...previewBaseline, alt] : previewBaseline);
+        previewCellFor(alt)?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        const expectedName = alt === "😀" ? ":smile:" : ":joy:";
+        return waitFor(() => {
+          const name = previewNameElement();
+          const nameRow = name?.parentElement;
+          const star = nameRow?.querySelector(":scope > .material-symbols-outlined");
+          const from = picker.preview.querySelector("[data-arachnid-emoji-preview-from]");
+          const rightSourceState = Boolean(from) === source && (!source || from.hasAttribute("data-arachnid-emoji-preview-from"));
+          return name?.textContent.trim() === expectedName &&
+            nameRow?.hasAttribute("data-arachnid-emoji-preview-name-row") &&
+            Boolean(star) === favorite &&
+            rightSourceState &&
+            !picker.preview.hasAttribute("data-arachnid-emoji-hidden")
+            ? name
+            : null;
+        }, 3000, 25);
+      }
+      const previewMetrics = (name) => {
+        const nameRow = name?.parentElement;
+        const label = name?.getBoundingClientRect();
+        const row = nameRow?.getBoundingClientRect();
+        const icon = previewIconBox?.getBoundingClientRect();
+        const bar = picker.preview.getBoundingClientRect();
+        return {
+          nameLeft: label?.left,
+          nameTop: label?.top,
+          rowHeight: row?.height,
+          iconHeight: icon?.height,
+          iconCenterDelta: row && icon ? icon.top + icon.height / 2 - (row.top + row.height / 2) : null,
+          labelCenterDelta: label && icon ? icon.top + icon.height / 2 - (label.top + label.height / 2) : null,
+          barTop: bar.top,
+          barHeight: bar.height,
+          hasSource: Boolean(picker.preview.querySelector("[data-arachnid-emoji-preview-from]")),
+          hasStar: Boolean(nameRow?.querySelector(":scope > .material-symbols-outlined")),
+        };
+      };
+      const plainPreviewName = await showPreviewState("😀", false, false);
+      const plainPreviewMetrics = previewMetrics(plainPreviewName);
+      const favouritePreviewName = await showPreviewState("😀", true, false);
+      const favouritePreviewMetrics = previewMetrics(favouritePreviewName);
+      const sourcePreviewName = await showPreviewState("😂", false, true);
+      const sourcePreviewMetrics = previewMetrics(sourcePreviewName);
+      const favouriteSourcePreviewName = await showPreviewState("😂", true, true);
+      const favouriteSourcePreviewMetrics = previewMetrics(favouriteSourcePreviewName);
+      setPreviewFavourites(savedPreviewFavourites);
       picker.render();
       await frame();
       const standardPreviewCell = standard.querySelector(".arachnid-emoji-cell:not([hidden])");
@@ -1387,24 +1406,45 @@
       const ownPreviewCenterDelta = ownPreviewImageRect && ownPreviewNameRect
         ? ownPreviewImageRect.top + ownPreviewImageRect.height / 2 - (ownPreviewNameRect.top + ownPreviewNameRect.height / 2)
         : null;
-      const previewNameShift = Math.abs(favouritePreviewMetrics.nameLeft - plainPreviewMetrics.nameLeft);
+      const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
+      const nameYSpread = Math.max(...previewStates.map((item) => item.nameTop)) - Math.min(...previewStates.map((item) => item.nameTop));
+      const nameXShift = Math.max(
+        Math.abs(favouritePreviewMetrics.nameLeft - plainPreviewMetrics.nameLeft),
+        Math.abs(favouriteSourcePreviewMetrics.nameLeft - sourcePreviewMetrics.nameLeft),
+      );
+      const barTopSpread = Math.max(...previewStates.map((item) => item.barTop)) - Math.min(...previewStates.map((item) => item.barTop));
+      const barHeightSpread = Math.max(...previewStates.map((item) => item.barHeight)) - Math.min(...previewStates.map((item) => item.barHeight));
       await check(
-        "окно эмодзи: имя не смещается при появлении звезды, значок emoji выровнен по центру",
-        Boolean(plainPreviewName && favouritePreviewName && previewIconBox) &&
-          Number.isFinite(previewNameShift) &&
-          previewNameShift <= 1 &&
-          Number.isFinite(plainPreviewMetrics.verticalCenterDelta) &&
-          Math.abs(plainPreviewMetrics.verticalCenterDelta) <= 1.1 &&
-          Number.isFinite(favouritePreviewMetrics.verticalCenterDelta) &&
-          Math.abs(favouritePreviewMetrics.verticalCenterDelta) <= 1.1 &&
+        "окно эмодзи: строка имени не прыгает со звездой и подписью, значок занимает такую же 24px область",
+        Boolean(plainPreviewName && favouritePreviewName && sourcePreviewName && favouriteSourcePreviewName && previewIconBox) &&
+          nameYSpread <= 1 &&
+          nameXShift <= 1 &&
+          barTopSpread <= 1 &&
+          barHeightSpread <= 1 &&
+          previewStates.every((item) =>
+            Math.abs(item.rowHeight - 24) <= 1 &&
+            Math.abs(item.iconHeight - item.rowHeight) <= 1 &&
+            Math.abs(item.iconCenterDelta) <= 1 &&
+            Math.abs(item.labelCenterDelta) <= 1
+          ) &&
+          previewStates[0].hasSource === false &&
+          previewStates[1].hasStar === true &&
+          previewStates[2].hasSource === true &&
+          previewStates[3].hasStar === true &&
           Boolean(ownPreview && !ownPreview.hasAttribute("data-arachnid-emoji-hidden")) &&
-          Number.isFinite(ownPreviewCenterDelta) &&
-          Math.abs(ownPreviewCenterDelta) <= 1.1,
+          Math.abs(ownPreviewImageRect?.height - ownPreviewNameRect?.height) <= 1 &&
+          Math.abs(ownPreviewCenterDelta) <= 1,
         {
           plain: plainPreviewMetrics,
           favourite: favouritePreviewMetrics,
-          nameShift: previewNameShift,
+          source: sourcePreviewMetrics,
+          favouriteSource: favouriteSourcePreviewMetrics,
+          nameYSpread,
+          nameXShift,
+          barTopSpread,
+          barHeightSpread,
           ownPreviewCenterDelta,
+          ownPreviewHeights: [ownPreviewImageRect?.height, ownPreviewNameRect?.height],
         },
       );
 

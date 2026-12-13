@@ -482,21 +482,55 @@
   flex-shrink: 0;
   display: block;
   object-fit: contain;
-  transform: translateY(1px);
+}
+.arachnid-emoji-preview > span {
+  display: block;
+  height: 24px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--colour-foreground);
+}
+/* Keep Stoat's native preview bar and both optional metadata rows geometrically
+   stable. The first row is always 24 px; the source row occupies the second. */
+[data-arachnid-emoji-native-preview] {
+  box-sizing: border-box !important;
+  height: calc(25px + 0.9rem + var(--gap-xs, 4px) + var(--gap-xs, 4px)) !important;
+  min-height: calc(25px + 0.9rem + var(--gap-xs, 4px) + var(--gap-xs, 4px)) !important;
+  max-height: calc(25px + 0.9rem + var(--gap-xs, 4px) + var(--gap-xs, 4px)) !important;
+  align-items: flex-start !important;
+}
+[data-arachnid-emoji-preview-content] {
+  align-items: flex-start !important;
 }
 [data-arachnid-emoji-preview-icon] {
+  box-sizing: border-box;
   display: flex;
   flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   align-items: center;
   justify-content: center;
-  transform: translateY(1px);
+  align-self: flex-start;
+}
+[data-arachnid-emoji-preview-details] {
+  min-width: 0;
+  align-self: flex-start;
 }
 [data-arachnid-emoji-preview-name-row] {
   display: grid !important;
   grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: 24px;
   column-gap: var(--gap-sm);
   align-items: center;
+  height: 24px;
+  min-height: 24px;
   min-width: 0;
+  box-sizing: border-box;
 }
 [data-arachnid-emoji-preview-name-row] > .material-symbols-outlined {
   grid-column: 1;
@@ -515,15 +549,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.arachnid-emoji-preview > span {
-  min-width: 0;
+[data-arachnid-emoji-preview-from] {
+  line-height: 1.2;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--colour-foreground);
 }
 [data-arachnid-emoji-hidden] { display: none !important; }
 .arachnid-emoji-menu {
@@ -1117,18 +1147,32 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     preview?.after(ownPreview);
 
     const nativePreviewAttribute = "data-arachnid-emoji-native-preview";
+    const nativePreviewContentAttribute = "data-arachnid-emoji-preview-content";
     const nativePreviewIconAttribute = "data-arachnid-emoji-preview-icon";
+    const nativePreviewDetailsAttribute = "data-arachnid-emoji-preview-details";
     const nativePreviewNameRowAttribute = "data-arachnid-emoji-preview-name-row";
+    const nativePreviewFromAttribute = "data-arachnid-emoji-preview-from";
+    const nativePreviewMarkedAttributes = [
+      nativePreviewContentAttribute,
+      nativePreviewIconAttribute,
+      nativePreviewDetailsAttribute,
+      nativePreviewNameRowAttribute,
+      nativePreviewFromAttribute,
+    ];
     function markNativePreview() {
       if (!preview) return;
+      const content = preview.firstElementChild;
+      content?.setAttribute(nativePreviewContentAttribute, "");
+      content?.firstElementChild?.setAttribute(nativePreviewIconAttribute, "");
+      const details = content?.children[1];
+      details?.setAttribute(nativePreviewDetailsAttribute, "");
+      details?.children[1]?.setAttribute(nativePreviewFromAttribute, "");
       const name = Array.from(preview.querySelectorAll("span")).find(
         (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
       );
       if (name?.parentElement && name.parentElement !== preview) {
         name.parentElement.setAttribute(nativePreviewNameRowAttribute, "");
       }
-      const iconBox = preview.firstElementChild?.firstElementChild;
-      iconBox?.setAttribute(nativePreviewIconAttribute, "");
     }
     const nativePreviewWatch = preview ? new MutationObserver(markNativePreview) : null;
     if (preview) {
@@ -1591,9 +1635,9 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       nativeRailWatch.disconnect();
       nativePreviewWatch?.disconnect();
       preview?.removeAttribute(nativePreviewAttribute);
-      for (const marked of preview?.querySelectorAll(`[${nativePreviewIconAttribute}], [${nativePreviewNameRowAttribute}]`) ?? []) {
-        marked.removeAttribute(nativePreviewIconAttribute);
-        marked.removeAttribute(nativePreviewNameRowAttribute);
+      const nativePreviewMarkedSelector = nativePreviewMarkedAttributes.map((attribute) => `[${attribute}]`).join(",");
+      for (const marked of preview?.querySelectorAll(nativePreviewMarkedSelector) ?? []) {
+        for (const attribute of nativePreviewMarkedAttributes) marked.removeAttribute(attribute);
       }
       railList.removeAttribute(nativeRailAttribute);
       listWatch.disconnect();
