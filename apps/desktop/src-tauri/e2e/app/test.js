@@ -451,11 +451,13 @@
     const previewIcon = h("div", "width:24px;height:24px;flex-shrink:0");
     const previewImage = h("img", "width:100%;height:100%;object-fit:contain");
     previewIcon.append(previewImage);
-    const previewName = h("span", "display:block;font-size:14px;font-weight:600;line-height:1.2");
+    // for-web wraps the star/name Row in PreviewName; PreviewFrom is its sibling.
+    const previewName = h("span");
     const previewNameRow = h("div", "display:flex;align-items:center;gap:4px;min-width:0", previewName);
+    const previewNameBlock = h("span", "display:block;font-size:14px;font-weight:600;line-height:1.2", previewNameRow);
     const previewFrom = h("span", "display:block;font-size:12px;line-height:1.2;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis");
     previewFrom.textContent = "from Test Server";
-    const previewDetails = h("div", "min-width:0", previewNameRow);
+    const previewDetails = h("div", "min-width:0", previewNameBlock);
     const previewContent = h("div", "display:flex;align-items:center;gap:4px;flex:1;min-width:0", previewIcon, previewDetails);
     const preview = h("div", "display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:36px;padding:var(--gap-xs,4px) var(--gap-md,16px);box-sizing:border-box", previewContent);
     const column = h("div", "display:flex;flex-direction:column;width:360px", grid, preview);
@@ -479,7 +481,7 @@
         : null;
       if (star) star.className = "material-symbols-outlined";
       previewNameRow.replaceChildren(...(star ? [star, previewName] : [previewName]));
-      previewDetails.replaceChildren(...(alt === "😂" ? [previewNameRow, previewFrom] : [previewNameRow]));
+      previewDetails.replaceChildren(...(alt === "😂" ? [previewNameBlock, previewFrom] : [previewNameBlock]));
     }
 
     function sectionItem(id, iconName, index) {
@@ -1205,11 +1207,13 @@
       await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
       const railBox = picker.rail.getBoundingClientRect();
       const buttonBox = standardButton?.getBoundingClientRect();
+      const nativePreviewBox = picker.preview.getBoundingClientRect();
       const standardIcon = standardButton?.firstElementChild;
       const docked = {
         visible: Boolean(buttonShown && standardButton && !standardButton.hidden),
         bottom: buttonBox && Math.round(railBox.bottom - buttonBox.bottom),
-        height: buttonBox && Math.round(buttonBox.height),
+        height: buttonBox && Math.round(buttonBox.height * 10) / 10,
+        previewHeight: nativePreviewBox && Math.round(nativePreviewBox.height * 10) / 10,
         width: buttonBox && Math.round(buttonBox.width),
         opaque: standardButton ? getComputedStyle(standardButton).backgroundColor !== "rgba(0, 0, 0, 0)" : false,
         icon: standardIcon && {
@@ -1227,7 +1231,8 @@
         "окно эмодзи: кнопка стандартных внизу, переводит к разделам и возвращается при прокрутке вверх",
         docked.visible &&
           docked.bottom === 0 &&
-          docked.height === 40 &&
+          Math.abs(docked.height - docked.previewHeight) <= 1 &&
+          docked.height > 40 &&
           docked.width === 40 &&
           docked.opaque &&
           docked.icon?.glyph === "mood" &&
@@ -1235,7 +1240,7 @@
           /FILL.{0,5}1/.test(docked.icon.variation) &&
           jumped &&
           categoriesTop >= 0 &&
-          categoriesTop < railBox.height - 40 &&
+          categoriesTop < railBox.height - docked.height &&
           returned,
         { ...docked, jumped, categoriesTop, returned },
       );
@@ -1372,17 +1377,24 @@
         const label = name?.getBoundingClientRect();
         const row = nameRow?.getBoundingClientRect();
         const icon = previewIconBox?.getBoundingClientRect();
+        const from = picker.preview.querySelector("[data-arachnid-emoji-preview-from]");
+        const source = from?.getBoundingClientRect();
+        const dock = standardButton?.getBoundingClientRect();
         const bar = picker.preview.getBoundingClientRect();
         return {
           nameLeft: label?.left,
           nameTop: label?.top,
+          rowTop: row?.top,
           rowHeight: row?.height,
           iconHeight: icon?.height,
           iconCenterDelta: row && icon ? icon.top + icon.height / 2 - (row.top + row.height / 2) : null,
           labelCenterDelta: label && icon ? icon.top + icon.height / 2 - (label.top + label.height / 2) : null,
+          sourceLeft: source?.left,
+          sourceTop: source?.top,
+          dockHeight: dock?.height,
           barTop: bar.top,
           barHeight: bar.height,
-          hasSource: Boolean(picker.preview.querySelector("[data-arachnid-emoji-preview-from]")),
+          hasSource: Boolean(from),
           hasStar: Boolean(nameRow?.querySelector(":scope > .material-symbols-outlined")),
         };
       };
@@ -1425,13 +1437,26 @@
       );
       const barTopSpread = Math.max(...previewStates.map((item) => item.barTop)) - Math.min(...previewStates.map((item) => item.barTop));
       const barHeightSpread = Math.max(...previewStates.map((item) => item.barHeight)) - Math.min(...previewStates.map((item) => item.barHeight));
+      const dockHeightSpread = Math.max(...previewStates.map((item) => Math.abs(item.dockHeight - item.barHeight)));
+      const sourceAlignmentError = Math.max(
+        Math.abs(sourcePreviewMetrics.sourceLeft - sourcePreviewMetrics.nameLeft),
+        Math.abs(favouriteSourcePreviewMetrics.sourceLeft - favouriteSourcePreviewMetrics.nameLeft),
+      );
+      const sourceVerticalGap = Math.min(
+        sourcePreviewMetrics.sourceTop - sourcePreviewMetrics.rowTop - sourcePreviewMetrics.rowHeight,
+        favouriteSourcePreviewMetrics.sourceTop - favouriteSourcePreviewMetrics.rowTop - favouriteSourcePreviewMetrics.rowHeight,
+      );
       await check(
-        "окно эмодзи: строка имени не прыгает со звездой и подписью, значок занимает такую же 24px область",
+        "окно эмодзи: строка имени стабильна, подпись выровнена, кнопка и preview одной высоты",
         Boolean(plainPreviewName && favouritePreviewName && sourcePreviewName && favouriteSourcePreviewName && previewIconBox) &&
           nameYSpread <= 1 &&
           nameXShift <= 1 &&
           barTopSpread <= 1 &&
           barHeightSpread <= 1 &&
+          dockHeightSpread <= 1 &&
+          sourceAlignmentError <= 1 &&
+          sourceVerticalGap >= 0 &&
+          sourceVerticalGap <= 3 &&
           previewStates.every((item) =>
             Math.abs(item.rowHeight - 24) <= 1 &&
             Math.abs(item.iconHeight - item.rowHeight) <= 1 &&
@@ -1454,6 +1479,9 @@
           nameXShift,
           barTopSpread,
           barHeightSpread,
+          dockHeightSpread,
+          sourceAlignmentError,
+          sourceVerticalGap,
           ownPreviewCenterDelta,
           ownPreviewHeights: [ownPreviewImageRect?.height, ownPreviewNameRect?.height],
         },

@@ -343,6 +343,10 @@
   const icon = (name) =>
     h("span", { class: "material-symbols-outlined", "aria-hidden": "true" }, name);
 
+  // Высота native preview включает строку имени, строку сервера и отступы;
+  // нижняя кнопка стандартных эмодзи использует ту же величину.
+  const NATIVE_PREVIEW_HEIGHT = "calc(25px + 0.9rem + var(--gap-xs, 4px) + var(--gap-xs, 4px))";
+
   // Цвета — переменные Material 3 for-web, подходят к любой теме. Заголовки,
   // ячейки и полоса предпросмотра повторяют свои элементы for-web
   // (EmojiOption, EmojiPreviewBar, PreviewEmoji, PreviewName). Реакции и
@@ -398,6 +402,9 @@
   bottom: 0;
   left: 0;
   box-sizing: border-box;
+  height: ${NATIVE_PREVIEW_HEIGHT};
+  min-height: ${NATIVE_PREVIEW_HEIGHT};
+  max-height: ${NATIVE_PREVIEW_HEIGHT};
   border-top: 1px solid var(--md-sys-color-outline-variant, CanvasText);
   background: var(--md-sys-color-surface-container, Canvas);
   transition: transform 0.2s ease, opacity 0.2s ease;
@@ -496,12 +503,13 @@
   color: var(--colour-foreground);
 }
 /* Keep Stoat's native preview bar and both optional metadata rows geometrically
-   stable. The first row is always 24 px; the source row occupies the second. */
+   stable. The name row is 24 px, the server line starts in its text column, and
+   both rows retain their layout slot even as preview content changes. */
 [data-arachnid-emoji-native-preview] {
   box-sizing: border-box !important;
-  height: calc(25px + 0.9rem + var(--gap-xs, 4px) + var(--gap-xs, 4px)) !important;
-  min-height: calc(25px + 0.9rem + var(--gap-xs, 4px) + var(--gap-xs, 4px)) !important;
-  max-height: calc(25px + 0.9rem + var(--gap-xs, 4px) + var(--gap-xs, 4px)) !important;
+  height: ${NATIVE_PREVIEW_HEIGHT} !important;
+  min-height: ${NATIVE_PREVIEW_HEIGHT} !important;
+  max-height: ${NATIVE_PREVIEW_HEIGHT} !important;
   align-items: flex-start !important;
 }
 [data-arachnid-emoji-preview-content] {
@@ -518,14 +526,28 @@
   align-self: flex-start;
 }
 [data-arachnid-emoji-preview-details] {
+  display: grid !important;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: 24px auto;
+  column-gap: var(--gap-sm, 4px);
+  row-gap: 0;
+  align-content: start;
   min-width: 0;
   align-self: flex-start;
+}
+[data-arachnid-emoji-preview-name-block] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  height: 24px;
+  min-height: 24px;
+  min-width: 0;
+  overflow: hidden;
 }
 [data-arachnid-emoji-preview-name-row] {
   display: grid !important;
   grid-template-columns: 24px minmax(0, 1fr);
   grid-template-rows: 24px;
-  column-gap: var(--gap-sm);
+  column-gap: var(--gap-sm, 4px);
   align-items: center;
   height: 24px;
   min-height: 24px;
@@ -550,6 +572,10 @@
   white-space: nowrap;
 }
 [data-arachnid-emoji-preview-from] {
+  grid-column: 2;
+  grid-row: 2;
+  display: block;
+  min-width: 0;
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -1150,12 +1176,14 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     const nativePreviewContentAttribute = "data-arachnid-emoji-preview-content";
     const nativePreviewIconAttribute = "data-arachnid-emoji-preview-icon";
     const nativePreviewDetailsAttribute = "data-arachnid-emoji-preview-details";
+    const nativePreviewNameBlockAttribute = "data-arachnid-emoji-preview-name-block";
     const nativePreviewNameRowAttribute = "data-arachnid-emoji-preview-name-row";
     const nativePreviewFromAttribute = "data-arachnid-emoji-preview-from";
     const nativePreviewMarkedAttributes = [
       nativePreviewContentAttribute,
       nativePreviewIconAttribute,
       nativePreviewDetailsAttribute,
+      nativePreviewNameBlockAttribute,
       nativePreviewNameRowAttribute,
       nativePreviewFromAttribute,
     ];
@@ -1166,6 +1194,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       content?.firstElementChild?.setAttribute(nativePreviewIconAttribute, "");
       const details = content?.children[1];
       details?.setAttribute(nativePreviewDetailsAttribute, "");
+      details?.firstElementChild?.setAttribute(nativePreviewNameBlockAttribute, "");
       details?.children[1]?.setAttribute(nativePreviewFromAttribute, "");
       const name = Array.from(preview.querySelectorAll("span")).find(
         (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
