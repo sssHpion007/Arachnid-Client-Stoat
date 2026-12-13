@@ -13,11 +13,11 @@
 // 2. такие настройки получили Twemoji, остальное в них не тронуто; затем
 //    набор выбирается вручную;
 // 3. выбранный вручную набор остаётся; окно выбора эмодзи получает разделы
-//    в колонке и заголовки разделов в сетке, отрисованы только видимые
-//    строки, щелчок по эмодзи доходит до ячейки for-web, а прокрутка не
-//    заставляет клиент искать окно по всему документу; на эмодзи — своё
-//    меню: эмодзи
-//    добавляется в «Избранное» и убирается оттуда, команда сохранения
+//    стандартных эмодзи в колонке, оставляет штатные Favourites и Frequently
+//    Used, прячет штатный Default и не добавляет дубликатов; заголовки своих
+//    разделов в сетке виртуальны, щелчок по эмодзи доходит до ячейки for-web,
+//    а прокрутка не заставляет клиент искать окно по всему документу; меню
+//    избранного использует штатный Alt-click for-web; команда сохранения
 //    принимает только картинки; в меню сообщения for-web на эмодзи —
 //    «Скачать изображение»;
 //    шторка выбора набора получает кнопки, Mutant Remix скачивается и
@@ -420,13 +420,13 @@
   const settings = () => localforage.getItem("settings");
 
   /**
-   * Окно выбора эмодзи, как его строит EmojiPicker for-web: поле поиска, за
-   * ним ряд из колонки серверов и сетки. Списки — @minht11/solid-virtual-
-   * container: ячейки по 40 px со сдвигом transform, отрисованы только
-   * видимые. В сетке — строка заголовка «Default» и 1785 стандартных эмодзи;
-   * при поиске — найденные эмодзи из `NAMES` (поиск подстроки, как у
-   * for-web). Щелчки по ячейкам записываются в `picked`.
+   * Окно выбора эмодзи, как его строит актуальный EmojiPicker for-web:
+   * категорийные пункты `Favourites` / `Frequently Used` / `Default` слева,
+   * те же заголовки и эмодзи в виртуальном списке сетки перед `Default`.
+   * Native clicks обновляют пробные состояния и передают выбранные эмодзи в
+   * `picked`; список стандартных эмодзи насчитывает 1785 ячеек.
    */
+  const emojiPickerState = { favourites: new Set(), used: new Set() };
   function emojiPicker() {
     const h = (tag, style, ...children) => {
       const element = document.createElement(tag);
@@ -435,15 +435,16 @@
       return element;
     };
     const columns = 9;
-    const rows = 1 + Math.ceil(1785 / columns);
+    const standardCount = 1785;
+    const standardRows = Math.ceil(standardCount / columns);
     const input = h("input");
     input.placeholder = "Search for emojis...";
-    // колонка серверов: 12 значков по 40 px — выше колонки, разделы под ними
-    // сначала не видны
+    // Колонка серверов и категорий занимает 12 ячеек по 40 px; разделы
+    // стандартных эмодзи находятся ниже и сначала не видны.
     const railList = h("div", "position:relative;flex-shrink:0;height:480px");
     railList.className = "virtual-container-e2e";
     const rail = h("div", "display:flex;flex-direction:column;width:40px;overflow-y:scroll;scrollbar-width:none", railList);
-    const gridList = h("div", `position:relative;flex-shrink:0;height:${rows * 40}px`);
+    const gridList = h("div", `position:relative;flex-shrink:0;height:${(standardRows + 1) * 40}px`);
     gridList.className = "virtual-container-e2e";
     const grid = h("div", "height:300px;overflow-y:scroll;scrollbar-width:none", gridList);
     const column = h("div", "display:flex;flex-direction:column;width:360px", grid, h("div", "min-height:36px"));
@@ -456,19 +457,55 @@
     const codes = ["1f600", "1f602", "1f60d", "1f618", "1f923", "1f44d", "1f525", "1f389"];
     const NAMES = [["😀", "smile"], ["😂", "joy"], ["🏁", "chequered-flag"]];
     const picked = [];
-    let turn = 0;
-    const cell = (column, row, alt, code) => {
+
+    function sectionItem(id, iconName, index) {
+      const row = h("div", `position:absolute;left:0;top:${index * 40}px;width:40px;height:40px;display:flex;align-items:center;justify-content:center`);
+      row.setAttribute("role", "listitem");
+      row.dataset.e2eSection = id;
+      const symbol = h("span", `display:block;font-size:32px;font-variation-settings:'FILL' ${id === "top" ? 0 : 1},'wght' 400,'GRAD' 0`);
+      symbol.className = "material-symbols-outlined";
+      symbol.textContent = iconName;
+      row.append(symbol);
+      return row;
+    }
+
+    function renderRail() {
+      const sections = [];
+      if (emojiPickerState.favourites.size) sections.push(["favourites", "star"]);
+      if (emojiPickerState.used.size) sections.push(["top", "history"]);
+      sections.push(["default", "mood"]);
+      railList.style.height = `${Math.max(480, sections.length * 40)}px`;
+      railList.replaceChildren(...sections.map(([id, iconName], index) => sectionItem(id, iconName, index)));
+    }
+
+    function cell(column, row, alt, code) {
       const img = h("img", "width:100%;height:100%");
       img.className = "emoji";
       img.alt = alt;
       img.src = emoji("twemoji", code);
       const element = h("div", `position:absolute;width:40px;height:40px;transform:translate(${column * 40}px, ${row * 40}px)`, img);
-      element.addEventListener("click", () => picked.push(alt));
+      element.addEventListener("click", (event) => {
+        if (event.altKey) {
+          if (emojiPickerState.favourites.has(alt)) emojiPickerState.favourites.delete(alt);
+          else emojiPickerState.favourites.add(alt);
+          renderRail();
+          return;
+        }
+        picked.push(alt);
+        emojiPickerState.used.add(alt);
+        renderRail();
+      });
       return element;
-    };
-    /** Перерисовка, как при прокрутке: Show keyed for-web пересоздаёт картинки */
+    }
+
+    function heading(row, title, section) {
+      const element = h("div", `position:absolute;left:0;top:${row * 40}px;width:100%;height:40px`, title);
+      element.setAttribute("role", "listitem");
+      if (section) element.dataset.e2eNativeSection = section;
+      return element;
+    }
+
     function render() {
-      turn++;
       const filter = input.value.toLowerCase();
       if (filter) {
         const found = NAMES.filter(([, name]) => name.includes(filter));
@@ -476,18 +513,44 @@
         gridList.replaceChildren(...found.map(([alt], i) => cell(i % columns, Math.floor(i / columns), alt, codes[i])));
         return;
       }
+
+      const items = [];
+      const addSection = (id, title, emojis) => {
+        if (emojis.length === 0) return;
+        items.push({ kind: "heading", id, title });
+        while (items.length % columns) items.push({ kind: "space" });
+        for (const alt of emojis) items.push({ kind: "emoji", alt });
+        while (items.length % columns) items.push({ kind: "space" });
+      };
+      addSection("favourites", "Favourites", [...emojiPickerState.favourites]);
+      addSection("top", "Frequently Used", [...emojiPickerState.used]);
+      items.push({ kind: "heading", id: "default", title: "Default" });
+      while (items.length % columns) items.push({ kind: "space" });
+      for (let i = 0; i < standardCount; i++) {
+        items.push({ kind: "emoji", alt: String.fromCodePoint(0x1f600 + (i % 40)) });
+      }
+
+      const rows = Math.ceil(items.length / columns);
       gridList.style.height = `${rows * 40}px`;
       const first = Math.floor(grid.scrollTop / 40);
-      const cells = [];
+      const children = [];
       for (let row = first; row < Math.min(rows, first + 18); row++) {
         for (let column = 0; column < columns; column++) {
-          const alt = String.fromCodePoint(0x1f600 + ((row + column + turn) % 40));
-          cells.push(cell(column, row, alt, codes[(row * columns + column + turn) % codes.length]));
+          const item = items[row * columns + column];
+          if (item?.kind === "heading") {
+            if (column === 0) children.push(heading(row, item.title, item.id));
+          } else if (item?.kind === "emoji") {
+            const index = emojiPickerState.favourites.has(item.alt) || emojiPickerState.used.has(item.alt)
+              ? Math.max(0, NAMES.findIndex(([alt]) => alt === item.alt))
+              : (row * columns + column) % codes.length;
+            children.push(cell(column, row, item.alt, codes[index]));
+          }
         }
       }
-      gridList.replaceChildren(...cells);
+      gridList.replaceChildren(...children);
     }
-    // поиск for-web перестраивает список сразу, в обработчике ввода
+
+    renderRail();
     input.addEventListener("input", render);
     render();
     return { base, input, rail, railList, grid, gridList, render, picked };
@@ -1095,42 +1158,22 @@
       const picker = emojiPicker();
       document.getElementById("floating").append(picker.base);
       const railButtons = () => picker.rail.querySelectorAll(".arachnid-emoji-rail-button:not([hidden])");
-      const enhanced = await waitFor(() => railButtons().length === 9, 5000, 50);
-      await check("окно эмодзи: разделы в колонке", enhanced, railButtons().length);
+      const enhanced = await waitFor(() => railButtons().length === 8, 5000, 50);
+      await check("окно эмодзи: только разделы стандартных эмодзи добавлены в рейку", enhanced, railButtons().length);
 
-      // Кнопка перехода к стандартным эмодзи — внизу колонки поверх серверов,
-      // пока разделы в колонке не видны; переход показывает разделы и прячет
-      // её, а когда разделы снова уходят из вида, она возвращается.
-      const standardButton = picker.rail.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
-      // кнопка выезжает снизу — замер после перехода
-      await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
-      const railBox = picker.rail.getBoundingClientRect();
-      const dockBox = standardButton?.getBoundingClientRect();
-      const docked = {
-        visible: standardButton ? !standardButton.hidden : null,
-        bottom: dockBox && Math.round(railBox.bottom - dockBox.bottom),
-        height: dockBox && Math.round(dockBox.height),
-        width: dockBox && Math.round(dockBox.width),
-        opaque: standardButton ? getComputedStyle(standardButton).backgroundColor !== "rgba(0, 0, 0, 0)" : null,
-      };
-      standardButton?.click();
-      const jumped = await waitFor(() => standardButton?.hidden, 3000, 50);
-      const categoriesTop = Math.round(
-        picker.rail.querySelector('[data-arachnid-emoji-rail="categories"]').getBoundingClientRect().top - railBox.top,
+      const nativeSection = (id) => picker.railList.querySelector(`[data-e2e-section="${id}"]`);
+      const nativeDefault = nativeSection("default");
+      const hiddenDefault = await waitFor(
+        () => nativeDefault?.hasAttribute("data-arachnid-emoji-default") && getComputedStyle(nativeDefault).display === "none",
+        3000,
+        25,
       );
-      picker.rail.scrollTop = 0;
-      const back = await waitFor(() => standardButton && !standardButton.hidden, 3000, 50);
       await check(
-        "окно эмодзи: кнопка стандартных эмодзи внизу колонки, после перехода прячется",
-        docked.visible &&
-          docked.bottom === 0 &&
-          docked.height === 40 &&
-          docked.width === 40 &&
-          jumped &&
-          categoriesTop >= 0 &&
-          categoriesTop < railBox.height - 40 &&
-          back,
-        { ...docked, jumped, categoriesTop, back },
+        "окно эмодзи: штатный Default скрыт, собственной кнопки стандартных нет",
+        hiddenDefault &&
+          !picker.rail.querySelector(".arachnid-emoji-dock") &&
+          !picker.rail.querySelector('.arachnid-emoji-rail-button[title="Standard emojis"], .arachnid-emoji-rail-button[title="Стандартные эмодзи"]'),
+        { hiddenDefault, buttons: railButtons().length, defaultDisplay: nativeDefault && getComputedStyle(nativeDefault).display },
       );
       picker.grid.scrollTop = 0;
       await frame();
@@ -1161,7 +1204,7 @@
         searches,
         frame: +(elapsed / 120).toFixed(1),
       });
-      await check("окно эмодзи: дополнено один раз", railButtons().length === 9, railButtons().length);
+      await check("окно эмодзи: дополнено один раз", railButtons().length === 8, railButtons().length);
 
       // Стандартные эмодзи — свой список с заголовками разделов: в нём
       // отрисованы только видимые строки (300 px — 8 строк) и по 4 строки
@@ -1205,6 +1248,34 @@
         picker.picked.includes("😂") && picker.input.value === "" && !standard.hidden && picker.grid.scrollTop === 40,
         { picked: picker.picked, filter: picker.input.value, scroll: picker.grid.scrollTop },
       );
+      picker.grid.scrollTop = 0;
+      picker.render();
+      await frame();
+      await frame();
+      const officialTop = await waitFor(
+        () => nativeSection("top")?.getAttribute("data-arachnid-emoji-section") === "top" ? nativeSection("top") : null,
+        3000,
+        25,
+      );
+      const topIcon = officialTop?.querySelector(".material-symbols-outlined");
+      const topHeading = picker.gridList.querySelector('[data-e2e-native-section="top"]');
+      const topUse = Array.from(picker.gridList.querySelectorAll("img.emoji")).find((image) => image.alt === "😂");
+      const topIconStyle = topIcon && {
+        glyph: topIcon.textContent.trim(),
+        size: getComputedStyle(topIcon).fontSize,
+        variation: getComputedStyle(topIcon).fontVariationSettings,
+      };
+      await check(
+        "часто используемые: штатная Frequently Used, прежний компактный значок schedule",
+        Boolean(officialTop && topHeading && topUse) &&
+          topIconStyle?.glyph === "schedule" &&
+          topIconStyle.size === "22px" &&
+          /FILL.{0,5}0/.test(topIconStyle.variation) &&
+          !picker.grid.querySelector("[data-arachnid-emoji-frequent]") &&
+          !picker.rail.querySelector('[data-arachnid-emoji-rail="top"]') &&
+          railButtons().length === 8,
+        { row: Boolean(officialTop), heading: Boolean(topHeading), emoji: topUse?.alt, icon: topIconStyle },
+      );
 
       const flags = picker.rail.querySelector('.arachnid-emoji-rail-button[title="Flags"], .arachnid-emoji-rail-button[title="Флаги"]');
       flags.click();
@@ -1229,28 +1300,22 @@
         .map((image) => image.alt);
       await check("окно эмодзи: разделы как в Discord (сердца — в «Символах»)", firstRow[0] === "🩷" && firstRow[1] === "❤️", firstRow);
 
-      // Сервер в колонке: for-web прокручивает к нему на «строка × 40» от
-      // начала своего списка, а над списком — «Избранное» и «Часто
-      // используемые» (здесь — блок их высоты): заголовок сервера всё равно
-      // должен встать к верху сетки.
-      const aboveList = document.createElement("div");
-      aboveList.style.cssText = "flex-shrink:0;height:120px";
-      picker.gridList.before(aboveList);
-      const listOffset = Math.round(top(picker.gridList) + picker.grid.scrollTop);
+      // Щелчок по серверу оставляет прокрутку сетки за штатной логикой
+      // EmojiPicker: плагин больше не вставляет блоки над виртуальным списком
+      // и не подправляет его смещение.
       const serverItem = document.createElement("div");
       serverItem.setAttribute("role", "listitem");
       serverItem.style.cssText = "position:absolute;left:0;top:0;width:40px;height:40px";
-      serverItem.addEventListener("click", () => (picker.grid.scrollTop = 0));
+      serverItem.addEventListener("click", () => (picker.grid.scrollTop = 120));
       picker.railList.append(serverItem);
       picker.grid.scrollTop = 600;
       await frame();
       serverItem.click();
       await frame();
       await frame();
-      const serverJump = { listOffset, listTop: Math.round(top(picker.gridList)), scroll: picker.grid.scrollTop };
+      const serverJump = { scroll: picker.grid.scrollTop, listOffset: Math.round(top(picker.gridList) + picker.grid.scrollTop) };
       serverItem.remove();
-      aboveList.remove();
-      await check("окно эмодзи: переход к серверу ставит его заголовок к верху сетки", listOffset > 0 && serverJump.listTop === 0, serverJump);
+      await check("окно эмодзи: штатный переход к серверу не сдвигается плагином", serverJump.scroll === 120, serverJump);
 
       // Меню эмодзи: на эмодзи — своё меню со скачиванием и избранным, на
       // пустом месте окна его нет.
@@ -1277,32 +1342,50 @@
         Array.from(standard.querySelectorAll(".arachnid-emoji-cell:not([hidden])")).find((cell) => cell.firstChild.alt === "😂");
       const joyAllowed = rightClick(joyCell().firstChild);
       await check(
-        "меню эмодзи: «Скачать изображение» и «Добавить в избранное»",
+        "меню эмодзи: «Скачать изображение» и действие добавления в избранное",
         !joyAllowed &&
           menuLabels().length === 2 &&
           DOWNLOAD_LABELS.includes(menuLabels()[0]) &&
           ["Добавить в избранное", "Add to Favorites"].includes(menuLabels()[1]),
         menuLabels(),
       );
+      const pickedBeforeFavorite = picker.picked.length;
       menuItems()[1]?.click();
+      const officialFavourite = await waitFor(
+        () => nativeSection("favourites")?.getAttribute("data-arachnid-emoji-section") === "favourites" ? nativeSection("favourites") : null,
+        3000,
+        25,
+      );
+      picker.grid.scrollTop = 0;
+      picker.render();
       await frame();
-      const favoritesBlock = picker.grid.querySelector("[data-arachnid-emoji-favorites]");
-      const favoriteCells = (block) => Array.from(block?.querySelectorAll(".arachnid-emoji-cell") ?? []);
+      await frame();
+      const favouriteIcon = officialFavourite?.querySelector(".material-symbols-outlined");
+      const favouriteHeading = picker.gridList.querySelector('[data-e2e-native-section="favourites"]');
+      const nativeFavouriteImage = Array.from(picker.gridList.querySelectorAll("img.emoji")).find((image) => image.alt === "😂");
+      const favouriteIconStyle = favouriteIcon && {
+        glyph: favouriteIcon.textContent.trim(),
+        size: getComputedStyle(favouriteIcon).fontSize,
+        variation: getComputedStyle(favouriteIcon).fontVariationSettings,
+      };
       await check(
-        "меню эмодзи: эмодзи в «Избранном» над сеткой, в колонке — кнопка",
+        "избранное: используется штатная Favourites Stoat с компактной контурной star",
         !emojiMenu() &&
-          favoritesBlock &&
-          !favoritesBlock.hidden &&
-          favoriteCells(favoritesBlock).map((cell) => cell.firstChild.alt).join() === "😂" &&
-          Boolean(favoritesBlock.compareDocumentPosition(picker.gridList) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-          railButtons().length === 10,
-        { cells: favoriteCells(favoritesBlock).length, buttons: railButtons().length },
+          Boolean(officialFavourite && favouriteHeading && nativeFavouriteImage) &&
+          picker.picked.length === pickedBeforeFavorite &&
+          favouriteIconStyle?.glyph === "star" &&
+          favouriteIconStyle.size === "22px" &&
+          /FILL.{0,5}0/.test(favouriteIconStyle.variation) &&
+          !picker.grid.querySelector("[data-arachnid-emoji-favorites], [data-arachnid-emoji-frequent]") &&
+          !picker.rail.querySelector('[data-arachnid-emoji-rail="top"]') &&
+          railButtons().length === 8,
+        { row: Boolean(officialFavourite), heading: Boolean(favouriteHeading), emoji: nativeFavouriteImage?.alt, inserted: picker.picked.length - pickedBeforeFavorite, icon: favouriteIconStyle, buttons: railButtons().length },
       );
       const pickedBefore = picker.picked.length;
-      favoriteCells(favoritesBlock)[0]?.click();
+      nativeFavouriteImage?.parentElement.click();
       await frame();
       await check(
-        "меню эмодзи: щелчок по избранному — выбор в for-web",
+        "штатная Favourites: щелчок по избранному выбирает эмодзи for-web",
         picker.picked.length === pickedBefore + 1 && picker.picked.at(-1) === "😂",
         picker.picked,
       );
@@ -1310,7 +1393,7 @@
       const unfavoriteLabel = menuLabels()[1];
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await check(
-        "меню эмодзи: у избранного — «Убрать из избранного», Escape закрывает меню",
+        "меню эмодзи: у штатного избранного — «Убрать из избранного», Escape закрывает меню",
         ["Убрать из избранного", "Remove from Favorites"].includes(unfavoriteLabel) && !emojiMenu(),
         unfavoriteLabel,
       );
@@ -1338,28 +1421,47 @@
       );
       chat.base.remove();
 
-      // закрыть и открыть снова — новое окно тоже получает разделы и
-      // избранное
+      // Закрыть и открыть снова: официальная Favourites по-прежнему содержит
+      // добавленное эмодзи; удаление из меню убирает и категорию, и её запись.
       picker.base.remove();
       await frame();
       const again = emojiPicker();
       document.getElementById("floating").append(again.base);
       const reopened = await waitFor(() => again.rail.querySelector(".arachnid-emoji-rail-button"), 5000, 50);
-      await check("окно эмодзи: открытое заново тоже дополнено", Boolean(reopened));
-      const againFavorites = again.grid.querySelector("[data-arachnid-emoji-favorites]");
-      const kept = favoriteCells(againFavorites).map((cell) => cell.firstChild.alt).join();
-      rightClick(favoriteCells(againFavorites)[0]);
-      menuItems()[1]?.click();
-      await frame();
       const againButtons = await waitFor(
-        () => again.rail.querySelectorAll(".arachnid-emoji-rail-button:not([hidden])").length === 10,
+        () => again.rail.querySelectorAll(".arachnid-emoji-rail-button:not([hidden])").length === 8,
         3000,
-        50,
+        25,
+      );
+      const againFavourite = await waitFor(
+        () => again.railList.querySelector('[data-e2e-section="favourites"][data-arachnid-emoji-section="favourites"]'),
+        3000,
+        25,
+      );
+      again.grid.scrollTop = 0;
+      again.render();
+      await frame();
+      await frame();
+      const persistedFavourite = Array.from(again.gridList.querySelectorAll("img.emoji")).find((image) => image.alt === "😂");
+      const kept = persistedFavourite?.alt;
+      rightClick(persistedFavourite);
+      const removeLabel = menuLabels()[1];
+      menuItems()[1]?.click();
+      const favouriteRemoved = await waitFor(
+        () => !again.railList.querySelector('[data-e2e-section="favourites"]') &&
+          !again.gridList.querySelector('[data-e2e-native-section="favourites"]'),
+        3000,
+        25,
       );
       await check(
-        "меню эмодзи: избранное сохраняется и убирается из меню",
-        kept === "😂" && againFavorites.hidden && favoriteCells(againFavorites).length === 0 && againButtons,
-        { kept, hidden: againFavorites?.hidden },
+        "Favourites: состояние сохраняется при повторном открытии и удаляется штатным действием",
+        Boolean(reopened && againButtons && againFavourite) &&
+          kept === "😂" &&
+          ["Убрать из избранного", "Remove from Favorites"].includes(removeLabel) &&
+          favouriteRemoved &&
+          !again.grid.querySelector("[data-arachnid-emoji-favorites], [data-arachnid-emoji-frequent]") &&
+          again.rail.querySelectorAll(".arachnid-emoji-rail-button:not([hidden])").length === 8,
+        { reopened: Boolean(reopened), kept, removeLabel, removed: favouriteRemoved, buttons: again.rail.querySelectorAll(".arachnid-emoji-rail-button").length },
       );
       again.base.remove();
 
@@ -1528,7 +1630,7 @@
       await check(
         "исходное избранное эмодзи сохранено в account-sync",
         unauthenticated.data.emojis.favourites.length === 1 &&
-          unauthenticated.data.emojis.favourites[0].id === "thumbsup",
+          unauthenticated.data.emojis.favourites[0].id === "joy",
         unauthenticated.data.emojis,
       );
 
@@ -1636,6 +1738,38 @@
         Boolean(initialSync) && Boolean(tileOf(accountUrl)),
         { loaded: Boolean(initialSync), nativeCategory: nativeCategory.textContent, tile: tileOf(accountUrl)?.favorite?.url },
       );
+      const nativeEmojiFavorite = window.__arachnidEmojiFavorites?.has("joy") ?? null;
+      await check(
+        "эмодзи-плагин читает Favourites из того же аккаунтного sync-раздела Stoat",
+        nativeEmojiFavorite === true,
+        { nativeEmojiFavorite, favourites: initialSync?.data.emojis.favourites },
+      );
+      if (nativeEmojiFavorite) emojiPickerState.favourites.add("😂");
+      const syncedEmojiPicker = emojiPicker();
+      document.getElementById("floating").append(syncedEmojiPicker.base);
+      syncedEmojiPicker.render();
+      const syncedEmojiEnhanced = await waitFor(
+        () => syncedEmojiPicker.input.dataset.arachnidEmoji !== undefined,
+        5000,
+        25,
+      );
+      const syncedEmojiImage = Array.from(syncedEmojiPicker.gridList.querySelectorAll("img.emoji"))
+        .find((image) => image.alt === "😂");
+      const syncedFavouriteHeading = syncedEmojiPicker.gridList.querySelector('[data-e2e-native-section="favourites"]');
+      const syncedMenuAllowed = syncedEmojiImage ? rightClick(syncedEmojiImage) : true;
+      const syncedEmojiMenu = document.querySelector("[data-arachnid-emoji-menu]");
+      const syncedMenuLabel = syncedEmojiMenu?.querySelectorAll(".arachnid-emoji-menu-item")[1]?.lastElementChild.textContent;
+      await check(
+        "меню эмодзи распознаёт штатное Favourites по id из account-sync",
+        nativeEmojiFavorite === true &&
+          syncedEmojiEnhanced &&
+          Boolean(syncedEmojiImage && syncedFavouriteHeading) &&
+          !syncedMenuAllowed &&
+          ["Убрать из избранного", "Remove from Favorites"].includes(syncedMenuLabel),
+        { nativeEmojiFavorite, nativeSection: Boolean(syncedFavouriteHeading), emoji: syncedEmojiImage?.alt, label: syncedMenuLabel },
+      );
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      syncedEmojiPicker.base.remove();
       await check(
         "чтение аккаунтного избранного не меняет избранные эмодзи",
         JSON.stringify(initialSync?.data.emojis.favourites) === JSON.stringify(unauthenticated.data.emojis.favourites),
@@ -1769,7 +1903,7 @@
           retryStatuses?.join() === "409,204" &&
           conflictState.data.gifs.length === 4 &&
           conflictState.data.gifs.some((item) => item.url === accountUrl && item.name === "Official account caption") &&
-          conflictState.data.emojis.favourites.some((item) => item.id === "thumbsup") &&
+          conflictState.data.emojis.favourites.some((item) => item.id === "joy") &&
           conflictState.data.emojis.favourites.some((item) => item.id === "star_struck") &&
           conflictWrite?.token === "e2e-session" &&
           /^[0-9A-HJKMNP-TV-Z]{26}$/.test(conflictWrite?.idempotency ?? ""),

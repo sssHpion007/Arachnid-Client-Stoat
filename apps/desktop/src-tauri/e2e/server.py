@@ -70,7 +70,7 @@ SYNC_DATA: dict = {
         }
     ],
     "emojis": {
-        "favourites": [{"id": "thumbsup", "favouritedAt": "2026-11-01T00:00:00.000Z"}],
+        "favourites": [{"id": "joy", "favouritedAt": "2026-11-01T00:00:00.000Z"}],
         "usageMap": {},
     },
 }

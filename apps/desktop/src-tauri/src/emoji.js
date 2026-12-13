@@ -1,12 +1,13 @@
-// Разделы с заголовками и «Часто используемые» в окне выбора эмодзи, как в
-// Discord, крупные эмодзи в реакциях и значки ролей без обрезки. Избранные
-// GIF — в gifs.js, тот же плагин «Quality of Life».
+// Улучшения окна выбора эмодзи, крупные эмодзи в реакциях и значки ролей
+// без обрезки. Избранные GIF — в gifs.js, тот же плагин «Quality of Life».
 //
-// У for-web (EmojiPicker.tsx) слева от сетки — колонка с серверами, а все
-// стандартные эмодзи идут одним списком под заголовком «Default», без
-// разделов: до нужного приходится долго листать. for-web открыт с сервера
-// Stoat, поэтому окно дополняется так же, как раздел настроек (settings.js):
-// скрипт находит открытое окно и дополняет его.
+// У for-web (EmojiPicker.tsx) слева от сетки — колонка категорий и серверов,
+// а стандартные эмодзи идут одним списком под заголовком «Default». Плагин
+// оставляет штатные синхронизируемые Stoat-категории `Favourites` и
+// `Frequently Used` в рейке и сетке, меняет их значки на прежние значки
+// плагина (звезда и часы) компактного размера и скрывает штатную кнопку
+// `Default`. Собственные дубликаты этих категорий и кнопку перехода к
+// стандартным эмодзи плагин не создаёт.
 //
 // * Стандартные эмодзи разбиты на разделы с заголовками так же, как в
 //   Discord: люди, природа, еда, занятия, путешествия, предметы, символы,
@@ -14,25 +15,24 @@
 //   for-web строится внутри компонента (элементы с заголовками там есть, но
 //   стандартные эмодзи добавляются одним куском), поэтому эту часть сетки
 //   показывает сам скрипт: список for-web обрезается перед заголовком
-//   «Default» (эмодзи серверов остаются его), а под ним — свой список с
-//   заголовками разделов. Он тоже виртуальный: отрисованы только видимые
-//   строки (и по четыре строки запаса), при прокрутке строки переиспользуются.
-//   Пока в поле поиска есть текст, показываются результаты поиска for-web, как
-//   обычно.
+//   «Default» (эмодзи серверов и штатные избранные/часто используемые остаются
+//   его), а под ним — свой виртуальный список с заголовками разделов. В нём
+//   отрисованы только видимые строки (и по четыре строки запаса), при
+//   прокрутке строки переиспользуются. Пока в поле поиска есть текст,
+//   показываются результаты поиска for-web, как обычно.
 // * Щелчок по эмодзи передаётся ячейке for-web: поиск по имени показывает её
 //   в сетке, щелчок по ней делает то же, что и обычный выбор (эмодзи
 //   вставляется в сообщение или ставится реакцией, смотря откуда открыто
-//   окно, с меткой набора эмодзи). Всё это происходит синхронно, до
-//   отрисовки кадра, — поиск на экране не мелькает. Под сеткой, как у for-web,
+//   окно, с меткой набора эмодзи). Для действия меню «Избранное» используется
+//   штатное действие for-web Alt+щелчок, поэтому категория и состояние
+//   принадлежат синхронизируемому хранилищу Stoat. Под сеткой, как у for-web,
 //   — эмодзи под указателем и его имя.
-// * В колонке вверху — «Избранное» и «Часто используемые» (если они уже
-//   есть), под серверами — разделы. Раздел, который сейчас виден в сетке,
-//   подсвечивается. Пока разделы в колонке не видны (серверов много), внизу
-//   колонки поверх серверов — кнопка перехода к стандартным эмодзи; переход
-//   показывает разделы, и кнопка прячется, пока они снова не уйдут из вида.
-// * «Часто используемые» — блок над сеткой, как в Discord. Сюда попадают и
-//   стандартные эмодзи, и эмодзи серверов; счётчики хранятся в localStorage
-//   отдельно для каждого аккаунта.
+// * В штатной рейке остаются категории аккаунта и серверы, под ними —
+//   разделы стандартных эмодзи плагина. Раздел, который сейчас виден в сетке,
+//   подсвечивается.
+// * «Frequently Used» полностью штатная: выбор эмодзи обновляет её через
+//   учёт использования for-web, включая эмодзи серверов; отдельный список и
+//   счётчик в localStorage не ведутся.
 //
 // Опоры не зависят от сгенерированных имён классов:
 //
@@ -108,24 +108,17 @@
 //   Avatar 16 px с картинкой icons, но он лежит прямо в ссылке (a или span) и
 //   не меняется.
 //
-// Блок над списком for-web меняет его отступ от начала прокрутки, а список
-// замеряет отступ при первом замере размеров (ResizeObserver) и потом только
-// при смене ширины. Поэтому окно дополняется сразу, как только появилось
-// (в обработчике MutationObserver, до первого кадра): первый замер уже
-// видит блоки над списком. Если блок вырос, пока окно открыто (эмодзи
-// добавили в избранное), расхождение до пяти строк (200 px) список
-// перекрывает запасом отрисовки (overscan по умолчанию — 180 px,
-// округляется до пяти строк); «Часто используемые» — не больше двух строк
-// эмодзи с заголовком.
+// Список for-web замеряет высоту и число строк сам. Скрипт обрезает его перед
+// штатным заголовком «Default», оставляя нетронутыми серверные эмодзи и
+// официальные секции аккаунта, а разделы стандартных эмодзи рисует ниже.
+// Высота штатных избранного/часто используемых меняется вместе с их данными;
+// ResizeObserver обновляет смещения и виртуальную отрисовку.
 //
 // Меню эмодзи (настройка `emoji_picker`, как и всё окно):
 //
 // * правый щелчок по эмодзи в окне — своё меню в стиле ContextMenu for-web:
-//   «Скачать изображение» и «Добавить в избранное» / «Убрать из
-//   избранного»;
-// * «Избранное» — блок над «Часто используемыми» и кнопка со звёздочкой в
-//   колонке, как в Discord: эмодзи в порядке добавления, в localStorage
-//   отдельно для каждого аккаунта;
+//   «Скачать изображение» и действие избранного. Оно вызывает штатный
+//   Alt+щелчок for-web, а не ведёт собственный список;
 // * «Скачать изображение» есть и в меню for-web, которое открывает правый
 //   щелчок по эмодзи в сообщении (меню сообщения): пункт добавляется первым.
 //   Картинку берёт страница — ту же, что показывает, — а клиент спрашивает
@@ -182,10 +175,6 @@
   const GROUPS = __ARACHNID_EMOJI_CATEGORIES__;
   /** Строк запаса над и под видимой частью своего списка */
   const OVERSCAN_ROWS = 4;
-  /** Не больше стольких строк в «Часто используемых» */
-  const FREQUENT_ROWS = 2;
-  /** Сколько эмодзи помнить */
-  const FREQUENT_LIMIT = 50;
   const VIRTUAL_LIST = '[class*="virtual-container-"]';
   /** Набор for-web по умолчанию (Settings.ts) */
   const WEB_DEFAULT_PACK = "fluent-3d";
@@ -251,96 +240,90 @@
   const emojiUrl = (pack, emoji) =>
     `https://static.stoat.chat/emoji/${pack}/${Array.from(emoji, (c) => c.codePointAt(0).toString(16)).join("-")}.svg?v=1`;
 
-  // ───────────────────────── часто используемые ─────────────────────────
+  // ─────────────────────── состояние официального избранного ───────────────────────
   /** Id вошедшего пользователя из копии `auth` for-web или null */
   function currentUser() {
     try {
-      const id = JSON.parse(localStorage.getItem("auth") ?? "null")?.session?.userId;
+      const session = JSON.parse(localStorage.getItem("auth") ?? "null")?.session;
+      const id = session?.userId ?? session?.user_id;
       return typeof id === "string" && id ? id : null;
     } catch {
       return null;
     }
   }
 
-  /** Ключ хранилища — свой у каждого аккаунта, без сессии — общий */
-  const storageKey = () => `arachnid:emoji-frequent:${currentUser() ?? "guest"}`;
+  /** Имена серверных эмодзи — только кратковременная подсказка меню, не список избранного */
+  const customEmojiNames = new Map();
+  function rememberName(key, name) {
+    if (!key || !name) return;
+    customEmojiNames.delete(key);
+    customEmojiNames.set(key, name);
+    if (customEmojiNames.size > 100) customEmojiNames.delete(customEmojiNames.keys().next().value);
+  }
+  const knownName = (key) => customEmojiNames.get(key) ?? null;
 
-  /**
-   * `[{ key, name, src, text?, count, last }]`: `text` — стандартный эмодзи,
-   * без него — эмодзи сервера с картинкой `src`.
-   */
-  function loadFrequent() {
-    try {
-      const list = JSON.parse(localStorage.getItem(storageKey()) ?? "[]");
-      return Array.isArray(list)
-        ? list.filter((entry) => entry && typeof entry.key === "string" && entry.name && entry.src)
-        : [];
-    } catch {
-      return [];
-    }
+  /** Кратковременный отклик меню; сам список хранится и меняется у Stoat */
+  const favoriteStates = new Map();
+  const FAVORITE_STATE_TTL = 60_000;
+  let favoriteSync = null;
+  let stopFavoriteSync = null;
+  function watchFavoriteSync() {
+    const store = window.__arachnidEmojiFavorites ?? null;
+    if (store === favoriteSync) return store;
+    stopFavoriteSync?.();
+    favoriteSync = store;
+    stopFavoriteSync = store?.subscribe?.(() => {
+      const user = currentUser();
+      for (const [key, state] of favoriteStates) {
+        if (state.user !== user || state.expires <= Date.now()) {
+          favoriteStates.delete(key);
+          continue;
+        }
+        const synced = store.has?.(state.id);
+        if (typeof synced === "boolean" && synced === state.value) favoriteStates.delete(key);
+      }
+    }) ?? null;
+    return favoriteSync;
   }
 
-  const byUse = (a, b) => b.count - a.count || b.last - a.last;
+  const favoriteStateKey = (entry) => `${currentUser() ?? "guest"}:${entry.key}`;
+  const favoriteId = (entry) =>
+    entry.text !== undefined ? NAMES.get(entry.text)?.[0] ?? entry.name : idOf(entry.src);
 
-  function recordUse(entry) {
-    const list = loadFrequent();
-    const known = list.find((item) => item.key === entry.key);
-    if (known) {
-      Object.assign(known, entry, { count: known.count + 1, last: Date.now() });
-    } else {
-      list.push({ ...entry, count: 1, last: Date.now() });
-    }
-    list.sort(byUse);
-    try {
-      localStorage.setItem(storageKey(), JSON.stringify(list.slice(0, FREQUENT_LIMIT)));
-    } catch {
-      // хранилище переполнено — список просто не обновится
-    }
+  function favoritePreview(preview, entry) {
+    if (!preview || preview.hasAttribute("data-arachnid-emoji-hidden") || !entry.name) return null;
+    const name = Array.from(preview.querySelectorAll("span"), (span) => /^:([^:\s]+):$/.exec(span.textContent.trim())?.[1])
+      .find(Boolean);
+    if (name !== entry.name) return null;
+    return Array.from(preview.querySelectorAll('[class*="material-symbols-"]'))
+      .some((symbol) => symbol.textContent.trim() === "star");
   }
 
-  // ─────────────────────────────── избранное ───────────────────────────────
-  /** Ключ избранного — как у «Часто используемых», свой у каждого аккаунта */
-  const favoritesKey = () => `arachnid:emoji-favorites:${currentUser() ?? "guest"}`;
-
-  /** `[{ key, name, src, text? }]` в порядке добавления */
-  function loadFavorites() {
-    try {
-      const list = JSON.parse(localStorage.getItem(favoritesKey()) ?? "[]");
-      return Array.isArray(list)
-        ? list.filter((entry) => entry && typeof entry.key === "string" && entry.name && entry.src)
-        : [];
-    } catch {
-      return [];
+  function favoriteStatus(entry, preview) {
+    watchFavoriteSync();
+    const shown = favoritePreview(preview, entry);
+    if (typeof shown === "boolean") return shown;
+    const key = favoriteStateKey(entry);
+    const optimistic = favoriteStates.get(key);
+    if (optimistic) {
+      if (optimistic.user === currentUser() && optimistic.expires > Date.now()) return optimistic.value;
+      favoriteStates.delete(key);
     }
+    const synced = favoriteSync?.has?.(favoriteId(entry));
+    return typeof synced === "boolean" ? synced : null;
   }
 
-  /** Открытые окна, которым нужно перерисовать «Избранное» */
-  const favoriteListeners = new Set();
-
-  const isFavorite = (key) => loadFavorites().some((entry) => entry.key === key);
-
-  /** Добавить эмодзи в избранное (в конец) или убрать его оттуда */
-  function toggleFavorite(entry) {
-    const list = loadFavorites();
-    const index = list.findIndex((item) => item.key === entry.key);
-    if (index === -1) {
-      const { key, name, src, text: emoji } = entry;
-      list.push(emoji === undefined ? { key, name, src } : { key, name, src, text: emoji });
-    } else {
-      list.splice(index, 1);
+  function rememberFavoriteState(entry, value) {
+    const user = currentUser();
+    const now = Date.now();
+    for (const [key, state] of favoriteStates) {
+      if (state.user !== user || state.expires <= now) favoriteStates.delete(key);
     }
-    try {
-      localStorage.setItem(favoritesKey(), JSON.stringify(list));
-    } catch {
-      return;
-    }
-    for (const listener of favoriteListeners) listener();
+    const key = favoriteStateKey(entry);
+    favoriteStates.delete(key);
+    favoriteStates.set(key, { value, id: favoriteId(entry), user, expires: now + FAVORITE_STATE_TTL });
+    while (favoriteStates.size > 100) favoriteStates.delete(favoriteStates.keys().next().value);
   }
-
-  /** Имя эмодзи сервера по картинке — из избранного или «Часто используемых» */
-  const knownName = (key) =>
-    (loadFavorites().find((entry) => entry.key === key) ?? loadFrequent().find((entry) => entry.key === key))
-      ?.name ?? null;
 
 
   // ─────────────────────────────── элементы ───────────────────────────────
@@ -402,44 +385,17 @@
   color: var(--md-sys-color-on-secondary-container);
   background: var(--md-sys-color-secondary-container);
 }
-.arachnid-emoji-dock {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  flex-shrink: 0;
-  height: 0;
-  /* у колонки for-web — промежуток между элементами, у этого блока его нет */
-  margin-top: calc(-1 * var(--gap-sm, 0px));
-}
-/* Как unicodeShortcut в Discord: полоса во всю ширину колонки с линией
-   сверху и фоном окна, значок — как у остальных кнопок колонки. Прячется,
-   уезжая вниз за край колонки. */
-.arachnid-emoji-dock > .arachnid-emoji-rail-button {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  box-sizing: border-box;
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--md-sys-color-surface-container);
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-.arachnid-emoji-dock > .arachnid-emoji-rail-button[hidden] {
-  display: flex;
-  visibility: hidden;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(100%);
-  transition: transform 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
-}
 .arachnid-emoji-divider {
   flex-shrink: 0;
   height: 1px;
   margin: 4px 8px;
   background: var(--md-sys-color-outline-variant);
 }
-.arachnid-emoji-rail-button[hidden],
-.arachnid-emoji-favorites[hidden],
-.arachnid-emoji-frequent[hidden],
+[data-arachnid-emoji-default] { display: none !important; }
+[data-arachnid-emoji-section-icon] {
+  font-size: 22px !important;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0 !important;
+}
 .arachnid-emoji-standard[hidden],
 .arachnid-emoji-cell[hidden] { display: none; }
 .arachnid-emoji-title {
@@ -830,16 +786,15 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     }
   }
 
-  /** Пункты меню эмодзи: скачать и, если известно имя, избранное */
-  function emojiMenuEntries(entry) {
+  /** Пункты меню эмодзи: скачать и, если известно имя, избранное Stoat */
+  function emojiMenuEntries(entry, favorite, toggleFavorite) {
     const entries = [{ icon: "download", label: text.download, action: () => void downloadEmoji(entry) }];
     if (entry.key && entry.name) {
-      const favorite = isFavorite(entry.key);
       entries.push({
         icon: "star",
         fill: favorite,
         label: favorite ? text.unfavorite : text.favorite,
-        action: () => toggleFavorite(entry),
+        action: toggleFavorite,
       });
     }
     return entries;
@@ -1025,10 +980,11 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
      * мелькает. Только если результатов много и нужная ячейка не отрисована,
      * результаты пролистываются с начала.
      */
-    async function activate(entry) {
-      if (activating) return;
+    async function activate(entry, { favorite = false } = {}) {
+      if (activating) return false;
       activating = true;
       const top = grid.scrollTop;
+      let activated = false;
       try {
         showSearch(true);
         setFilter((entry.text !== undefined && searchName(entry.text)) || entry.name);
@@ -1045,13 +1001,23 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
           await nextFrame();
           cell = findCell(entry);
         }
-        cell?.click();
+        if (cell) {
+          if (favorite) {
+            // EmojiItem for-web toggles its official, account-synced
+            // Favourites state on Alt+click and does not insert the emoji.
+            cell.dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true }));
+          } else {
+            cell.click();
+          }
+          activated = true;
+        }
       } finally {
         setFilter("");
         activating = false;
         showSearch(filtering());
         grid.scrollTop = top;
       }
+      return activated;
     }
 
     // ─────────────────────── набор эмодзи ───────────────────────
@@ -1070,12 +1036,6 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     function setPack(value) {
       if (!value || value === pack) return;
       pack = value;
-      for (const block of [favoritesBlock, frequentBlock]) {
-        for (const image of block?.querySelectorAll("img.emoji") ?? []) {
-          const own = packOf(image.src);
-          if (own && own !== pack) image.src = image.src.replace(`/emoji/${own}/`, `/emoji/${pack}/`);
-        }
-      }
       for (const [row, element] of drawn) fillRow(element, row);
     }
 
@@ -1111,68 +1071,55 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     // ячейки for-web — снова полоса for-web
     gridList.addEventListener("mouseover", () => showOwnPreview(false));
 
-    // ─────────────────── избранное и часто используемые ───────────────────
-    /** Запись эмодзи у ячеек «Избранного» и «Часто используемых» */
-    const entryOf = new WeakMap();
+    // ─────────── штатные категории рейки Stoat ───────────
+    const nativeSectionAttribute = "data-arachnid-emoji-section";
+    const nativeSectionIconAttribute = "data-arachnid-emoji-section-icon";
+    const nativeDefaultAttribute = "data-arachnid-emoji-default";
 
-    /** Ячейка эмодзи из записи `{ key, name, src, text? }` */
-    function entryCell(entry) {
-      const standard = entry.text !== undefined;
-      const image = h("img", {
-        src: standard && pack ? emojiUrl(pack, entry.text) : entry.src,
-        alt: entry.text ?? `:${entry.name}:`,
-        class: standard ? "emoji" : null,
-        draggable: "false",
-      });
-      const button = h(
-        "button",
-        {
-          type: "button",
-          class: "arachnid-emoji-cell",
-          role: "listitem",
-          title: `:${entry.name}:`,
-          onClick: () => void activate(entry),
-          onMouseEnter: () => showPreview(image.src, image.alt, entry.name),
-        },
-        image,
-      );
-      entryOf.set(button, entry);
-      return button;
+    function updateNativeRail() {
+      for (const item of railList.querySelectorAll('[role="listitem"]')) {
+        const symbol = Array.from(item.children).find((child) => child.matches('[class*="material-symbols-"]'));
+        const glyph = symbol?.textContent.trim();
+        const section = glyph === "star" ? "favourites" : glyph === "history" || glyph === "schedule" ? "top" : glyph === "mood" ? "default" : null;
+
+        item.removeAttribute(nativeSectionAttribute);
+        item.removeAttribute(nativeDefaultAttribute);
+        for (const oldSymbol of item.querySelectorAll(`[${nativeSectionIconAttribute}]`)) {
+          oldSymbol.removeAttribute(nativeSectionIconAttribute);
+        }
+        if (!section) continue;
+        if (section === "default") {
+          item.setAttribute(nativeDefaultAttribute, "");
+          continue;
+        }
+
+        item.setAttribute(nativeSectionAttribute, section);
+        symbol.setAttribute(nativeSectionIconAttribute, "");
+        const iconName = section === "top" ? "schedule" : "star";
+        if (symbol.textContent.trim() !== iconName) symbol.textContent = iconName;
+      }
     }
 
-    /** Блок над сеткой: заголовок и ячейки по `columns()` в строке */
-    function entryBlock(kind, title) {
-      const block = h(
-        "div",
-        { class: `arachnid-emoji-${kind}`, [`data-arachnid-emoji-${kind}`]: true },
-        h("div", { class: "arachnid-emoji-title" }, title),
-        h("div", { class: "arachnid-emoji-cells", role: "list" }),
-      );
-      block.lastChild.style.gridTemplateColumns = `repeat(${columns()}, ${CELL}px)`;
-      return block;
-    }
+    updateNativeRail();
+    const nativeRailWatch = new MutationObserver(updateNativeRail);
+    nativeRailWatch.observe(railList, { childList: true, subtree: true, characterData: true });
 
-    // «Часто используемые» собираются при открытии окна и, пока оно
-    // открыто, не меняются: иначе эмодзи уезжали бы из-под указателя.
-    const frequent = loadFrequent().slice(0, columns() * FREQUENT_ROWS);
-    let frequentBlock = null;
-    if (frequent.length > 0) {
-      frequentBlock = entryBlock("frequent", text.frequent);
-      frequentBlock.lastChild.append(...frequent.map(entryCell));
-      grid.insertBefore(frequentBlock, gridList);
-    }
-
-    // «Избранное» — над ними, как в Discord; меняется сразу из меню эмодзи
-    const favoritesBlock = entryBlock("favorites", text.favorites);
-    grid.insertBefore(favoritesBlock, frequentBlock ?? gridList);
-
-    function renderFavorites() {
-      const favorites = loadFavorites();
-      favoritesBlock.lastChild.replaceChildren(...favorites.map(entryCell));
-      favoritesBlock.hidden = favorites.length === 0 || filtering();
-      buttons.get("favorites")?.toggleAttribute("hidden", favorites.length === 0);
-      layout = null;
-      update();
+    async function toggleEmojiFavorite(entry, favorite) {
+      let wasFavorite = favorite;
+      const store = watchFavoriteSync();
+      const id = favoriteId(entry);
+      if (wasFavorite === null && id && store?.load) {
+        try {
+          await store.load();
+          const synced = store.has?.(id);
+          if (typeof synced === "boolean") wasFavorite = synced;
+        } catch {
+          // Offline state is still toggled through the official picker below.
+        }
+      }
+      if (wasFavorite === null) wasFavorite = false;
+      const activated = await activate(entry, { favorite: true });
+      if (activated) rememberFavoriteState(entry, !wasFavorite);
     }
 
     // ─────────────────────── стандартные эмодзи ───────────────────────
@@ -1275,9 +1222,6 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       spare.rows.length = 0;
       shape = shapeFor(count);
       standard.style.height = `${shape.rows * CELL}px`;
-      for (const block of [favoritesBlock, frequentBlock]) {
-        if (block) block.lastChild.style.gridTemplateColumns = `repeat(${count}, ${CELL}px)`;
-      }
     }
 
     function cutList() {
@@ -1299,8 +1243,6 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
 
     /** Поиск — результаты for-web целиком; без поиска — свои разделы */
     function showSearch(searching) {
-      favoritesBlock.hidden = searching || favoritesBlock.lastChild.childElementCount === 0;
-      if (frequentBlock) frequentBlock.hidden = searching;
       standard.hidden = searching;
       if (searching) {
         uncutList();
@@ -1331,7 +1273,10 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       if (!shown || image.classList.contains("emoji") || shown.src !== image.src) return null;
       for (const span of preview.querySelectorAll("span")) {
         const match = /^:([^:\s]+):$/.exec(span.textContent.trim());
-        if (match) return match[1];
+        if (match) {
+          rememberName(`c:${image.src}`, match[1]);
+          return match[1];
+        }
       }
       return null;
     }
@@ -1340,19 +1285,10 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       let cell = event.target instanceof Element ? event.target : null;
       while (cell && cell.parentElement !== gridList) cell = cell.parentElement;
       const image = cell && imageOf(cell);
-      if (!image) return;
-      if (image.classList.contains("emoji")) {
-        // имя стандартного — то же, что показывает for-web
-        const name = NAMES.get(image.alt)?.[0];
-        if (name) recordUse({ key: `u:${image.alt}`, name, src: image.src, text: image.alt });
-        return;
-      }
+      if (!image || image.classList.contains("emoji")) return;
       const key = `c:${image.src}`;
-      const name =
-        previewName(image) ??
-        (activating ? input.value : null) ??
-        loadFrequent().find((entry) => entry.key === key)?.name;
-      if (name) recordUse({ key, name, src: image.src });
+      const name = previewName(image) ?? (activating ? input.value : null) ?? knownName(key);
+      if (name) rememberName(key, name);
     });
 
     // ─────────────────────────── меню ───────────────────────────
@@ -1365,21 +1301,17 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     });
 
     /**
-     * Эмодзи под указателем: свои ячейки — разделы, «Избранное» и «Часто
-     * используемые», — и ячейки for-web (эмодзи серверов и результаты
-     * поиска). У эмодзи сервера имя — из полосы предпросмотра for-web (она
-     * показывает эмодзи под указателем) или из сохранённых записей; без
-     * имени его не добавить в избранное (выбор идёт поиском по имени), но
-     * можно скачать. Заголовки — серверов (со значком сервера) и разделов —
-     * не эмодзи: меню на них нет.
+     * Эмодзи под указателем: свои ячейки стандартных разделов и ячейки
+     * for-web (эмодзи серверов, официальный Default и результаты поиска).
+     * У эмодзи сервера имя — из полосы предпросмотра for-web или короткой
+     * подсказки, сохранённой при наведении/выборе; без имени доступно только
+     * скачивание. Заголовки — не эмодзи: меню на них нет.
      */
     function emojiAt(target) {
       if (!(target instanceof Element)) return null;
       const button = target.closest(".arachnid-emoji-cell");
       if (button) {
         if (button.hidden) return null;
-        const own = entryOf.get(button);
-        if (own) return own;
         const mapped = MAPPING[Number(button.dataset.index)];
         return mapped ? standardEntry(mapped[0], mapped[1], button.firstChild.getAttribute("src")) : null;
       }
@@ -1405,7 +1337,24 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       if (!entry) return;
       event.preventDefault();
       event.stopPropagation();
-      showMenu(event.clientX, event.clientY, emojiMenuEntries(entry));
+      const favorite = entry.key && entry.name ? favoriteStatus(entry, preview) : false;
+      const menu = showMenu(
+        event.clientX,
+        event.clientY,
+        emojiMenuEntries(entry, favorite === true, () => void toggleEmojiFavorite(entry, favorite)),
+      );
+      const store = watchFavoriteSync();
+      if (favorite === null && entry.key && entry.name && typeof store?.load === "function") {
+        void store.load().then(() => {
+          if (menuState?.menu !== menu) return;
+          const synced = favoriteStatus(entry, preview);
+          if (typeof synced !== "boolean") return;
+          const item = menu.querySelectorAll(".arachnid-emoji-menu-item")[1];
+          if (!item) return;
+          item.lastElementChild.textContent = synced ? text.unfavorite : text.favorite;
+          item.firstElementChild.toggleAttribute("data-fill", synced);
+        }).catch(() => {});
+      }
     }
     root.addEventListener("contextmenu", onContextMenu, true);
     pickerRoots.add(root);
@@ -1416,41 +1365,6 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     function jumpToCategory(index) {
       setFilter("");
       scrollGrid(sectionTop(index));
-    }
-
-    /** «Избранное» и «Часто используемые» при поиске скрыты — сначала сброс */
-    function jumpToBlock(block) {
-      setFilter("");
-      scrollGrid(offsetOf(block));
-    }
-
-    /**
-     * Сервер в колонке. for-web прокручивает сетку к его эмодзи на «номер
-     * строки × 40» от начала своего списка (EmojiPicker.tsx), а над списком
-     * теперь «Избранное» и «Часто используемые»: заголовок сервера оказался
-     * бы ниже верха сетки на их высоту и выглядывал бы снизу. Щелчок for-web
-     * обрабатывает в том же событии (делегирование Solid на document), а
-     * кадр — после него: поправка ставит заголовок к верху до отрисовки.
-     * Несколько щелчков до кадра — одна поправка: for-web каждый раз ставит
-     * ту же прокрутку от начала списка.
-     */
-    let serverJump = false;
-    function onServerClick(event) {
-      if (serverJump || !(event.target instanceof Element) || !event.target.closest('[role="listitem"]')) return;
-      serverJump = true;
-      requestAnimationFrame(() => {
-        serverJump = false;
-        // при поиске над списком ничего нет — поправка нулевая
-        scrollGrid(grid.scrollTop + offsetOf(gridList));
-      });
-    }
-    railList.addEventListener("click", onServerClick, true);
-
-    /** Разделы в колонке — в поле зрения; сетка — к первому, если она не в них */
-    function jumpToStandard() {
-      const inStandard = !filtering() && CATEGORIES.some((category) => category.id === activeSection());
-      if (!inStandard) jumpToCategory(0);
-      rail.scrollTop += categoryBlock.getBoundingClientRect().top - rail.getBoundingClientRect().top;
     }
 
     const buttons = new Map();
@@ -1464,21 +1378,6 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       return button;
     };
 
-    const topBlock = h(
-      "div",
-      { class: "arachnid-emoji-rail", "data-arachnid-emoji-rail": "top" },
-      railButton("favorites", "star", text.favorites, () => jumpToBlock(favoritesBlock)),
-      frequentBlock
-        ? railButton("frequent", "schedule", text.frequent, () => jumpToBlock(frequentBlock))
-        : null,
-    );
-    // Кнопка перехода к стандартным эмодзи — внизу колонки поверх серверов,
-    // как unicodeShortcut в Discord: блок нулевой высоты, прилипающий к низу
-    // (sticky), между списком серверов и разделами, а кнопка в нём выступает
-    // вверх. Места в колонке она не занимает, поэтому её показ и скрытие
-    // ничего не сдвигают.
-    const standardButton = railButton("standard", "emoji_emotions", text.standard, jumpToStandard);
-    const standardDock = h("div", { class: "arachnid-emoji-dock" }, standardButton);
     const categoryBlock = h(
       "div",
       { class: "arachnid-emoji-rail", "data-arachnid-emoji-rail": "categories" },
@@ -1487,44 +1386,25 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
         railButton(category.id, category.icon, text[category.id], () => jumpToCategory(index)),
       ),
     );
-    rail.insertBefore(topBlock, railList);
-    railList.after(standardDock, categoryBlock);
-
-    // кнопка видна, только пока разделов в колонке не видно
-    standardButton.hidden = true;
-    const categoryWatch = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) standardButton.hidden = entry.isIntersecting;
-      },
-      { root: rail },
-    );
-    categoryWatch.observe(categoryBlock);
+    railList.after(categoryBlock);
 
     // ─────────────────────────── прокрутка ───────────────────────────
     // Размеры сетки читаются не при каждой прокрутке: чтение заставляет
     // браузер сразу пересчитать раскладку, которую список for-web только что
-    // поменял. Меняются они лишь вместе с размерами сетки и блоков в ней
-    // (ширина и высота окна, поиск, эмодзи серверов, «Часто используемые»),
-    // за которыми следит ResizeObserver.
+    // поменял. Меняются они вместе с шириной/высотой окна, поиском, штатными
+    // категориями и разделами стандартных эмодзи; за ними следит ResizeObserver.
     let layout = null;
     const measure = () =>
       (layout ??= {
-        frequentTop: frequentBlock ? offsetOf(frequentBlock) : null,
-        listTop: offsetOf(gridList),
         standardTop: offsetOf(standard),
         height: grid.clientHeight,
       });
 
     function activeSection() {
       if (filtering()) return null;
-      const { frequentTop, listTop, standardTop } = measure();
+      const { standardTop } = measure();
       const top = grid.scrollTop + 1;
-      if (top < standardTop) {
-        if (top >= listTop) return null;
-        const favorites = !favoritesBlock.hidden;
-        if (frequentTop !== null && (top >= frequentTop || !favorites)) return "frequent";
-        return favorites ? "favorites" : null;
-      }
+      if (top < standardTop) return null;
       // раздел, заголовок которого дошёл до верха, уже считается открытым
       let active = null;
       for (const section of shape.sections) {
@@ -1559,7 +1439,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       layout = null;
       update();
     });
-    for (const element of [grid, gridList, favoritesBlock, frequentBlock]) if (element) resize.observe(element);
+    for (const element of [grid, gridList, standard]) resize.observe(element);
 
     // высота списка for-web меняется вместе с эмодзи серверов и поиском
     const listWatch = new MutationObserver(() => {
@@ -1598,19 +1478,15 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       });
     }
 
-    favoriteListeners.add(renderFavorites);
-    renderFavorites();
     showSearch(filtering());
 
     // окно закрыто
     return () => {
       root.removeEventListener("contextmenu", onContextMenu, true);
-      railList.removeEventListener("click", onServerClick, true);
       pickerRoots.delete(root);
-      favoriteListeners.delete(renderFavorites);
       closeMenu();
       resize.disconnect();
-      categoryWatch.disconnect();
+      nativeRailWatch.disconnect();
       listWatch.disconnect();
       packWatch?.disconnect();
       window.removeEventListener("input", onInput);

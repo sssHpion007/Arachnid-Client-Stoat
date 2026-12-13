@@ -79,10 +79,9 @@ const SETTINGS_SCRIPT: &str = include_str!("settings.js");
 /// записываются до того, как for-web их прочитает.
 const DEFAULTS_SCRIPT: &str = include_str!("defaults.js");
 
-/// Разделы с заголовками и «Часто используемые» в окне выбора эмодзи, как в
-/// Discord, крупные эмодзи в реакциях и значки ролей без обрезки: встроенный
-/// плагин «Quality of Life» (`extensions.rs`), его можно выключить в разделе
-/// «Плагины».
+/// Разделы стандартных эмодзи, оформление официальных категорий Stoat,
+/// крупные эмодзи в реакциях и значки ролей без обрезки: встроенный плагин
+/// «Quality of Life» (`extensions.rs`), его можно выключить в «Плагинах».
 const EMOJI_SCRIPT: &str = include_str!("emoji.js");
 
 /// Избранные GIF в окне выбора GIF: та же «Quality of Life» (`emoji.js` и

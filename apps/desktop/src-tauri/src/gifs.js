@@ -463,8 +463,10 @@
     list: [],
     loading: null,
     version: 0,
+    loaded: false,
   };
   const listeners = new Set();
+  const emojiFavoriteListeners = new Set();
   const favoriteIds = new Map();
   const dimensions = new Map();
   let nextFallbackId = 0;
@@ -478,6 +480,16 @@
         listener();
       } catch (error) {
         console.error("[favorite gifs]", error);
+      }
+    }
+  }
+
+  function emojiFavoritesChanged() {
+    for (const listener of emojiFavoriteListeners) {
+      try {
+        listener();
+      } catch (error) {
+        console.error("[favorite gifs] emoji state", error);
       }
     }
   }
@@ -500,8 +512,10 @@
     store.timestamp = 0;
     store.list = [];
     store.loading = null;
+    store.loaded = false;
     store.version++;
     changed();
+    emojiFavoritesChanged();
     return account;
   }
 
@@ -566,7 +580,9 @@
     store.account = account;
     store.list = data.gifs.map(viewFavorite).filter(Boolean);
     store.version++;
+    store.loaded = true;
     changed();
+    emojiFavoritesChanged();
   }
 
   async function readSettings() {
@@ -611,6 +627,27 @@
       });
     store.loading = pending;
     return pending;
+  }
+
+  /**
+   * Read the official emoji-favourites cache used by the GIF and emoji pickers.
+   * `null` means the account state has not loaded (or there is no session).
+   */
+  function hasFavoriteEmoji(id) {
+    if (typeof id !== "string" || !id) return null;
+    ensureAccount();
+    if (!sessionToken()) return null;
+    if (!store.loaded) {
+      void load().catch(() => {});
+      return null;
+    }
+    return store.data.emojis.favourites.some((entry) => entry?.id === id);
+  }
+
+  function subscribeFavoriteEmoji(listener) {
+    if (typeof listener !== "function") return () => {};
+    emojiFavoriteListeners.add(listener);
+    return () => emojiFavoriteListeners.delete(listener);
   }
 
   function cleanDescription(value) {
@@ -2209,6 +2246,14 @@
     candidate = null;
     closeMenu();
   }
+
+  // Shared with emoji.js: its context-menu label reads this same official
+  // favourites cache, while changes still go through for-web's native action.
+  window.__arachnidEmojiFavorites = Object.freeze({
+    has: hasFavoriteEmoji,
+    load,
+    subscribe: subscribeFavoriteEmoji,
+  });
 
   function start() {
     ensureStyle();
