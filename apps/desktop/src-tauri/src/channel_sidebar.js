@@ -67,7 +67,6 @@
   let titlebarCustomFrame = null;
   let titlebarDirty = true;
   let pendingWindowServerTitle = null;
-  let pendingWindowServerTitleTimer = 0;
   // Keep the clicked row selected until the SPA route catches up; neutralize
   // the old MenuButton variant until Solid updates its attention state.
   let activeChannelLink = null;
@@ -409,10 +408,6 @@
   }
 
   function clearPendingWindowServerTitle() {
-    if (pendingWindowServerTitleTimer) {
-      clearTimeout(pendingWindowServerTitleTimer);
-      pendingWindowServerTitleTimer = 0;
-    }
     pendingWindowServerTitle = null;
   }
 
@@ -441,12 +436,22 @@
     }
   }
 
+  function serverNameFromContent(link) {
+    if (!link) return "";
+    const content = link.cloneNode(true);
+    for (const image of content.querySelectorAll("img")) {
+      const alt = image.getAttribute("alt")?.trim() ?? "";
+      if (alt) image.replaceWith(document.createTextNode(alt));
+      else image.remove();
+    }
+    content.querySelectorAll(".material-symbols-outlined").forEach((icon) => icon.remove());
+    return content.textContent.replace(/\s+/g, " ").trim();
+  }
+
   function serverNameFromLink(link) {
+    if (!link) return "";
     const accessibleName = link.closest("[aria-label]")?.getAttribute("aria-label")?.trim();
-    if (accessibleName) return accessibleName;
-    const imageName = link.querySelector("img[alt]")?.alt.trim();
-    if (imageName) return imageName;
-    return link.querySelector("foreignObject")?.textContent.replace(/\s+/g, " ").trim() ?? "";
+    return accessibleName || serverNameFromContent(link);
   }
 
   function setPendingWindowServerTitle(serverId, name, iconUrl) {
@@ -458,22 +463,7 @@
       return;
     }
 
-    const pending = { serverId, name, iconUrl, fromServerId };
-    pendingWindowServerTitle = pending;
-    pendingWindowServerTitleTimer = window.setTimeout(() => {
-      if (pendingWindowServerTitle !== pending) return;
-      pendingWindowServerTitleTimer = 0;
-      if (serverIdFromPath() === pending.serverId) {
-        // The route is already correct; keep showing the clicked server while
-        // its channel sidebar is still being reconciled by the SPA.
-        titlebarDirty = true;
-        syncWindowServerTitle(navigationRoot);
-        return;
-      }
-      clearPendingWindowServerTitle();
-      titlebarDirty = true;
-      syncWindowServerTitle(navigationRoot);
-    }, 2000);
+    pendingWindowServerTitle = { serverId, name, iconUrl, fromServerId };
     titlebarDirty = true;
     syncWindowServerTitle(navigationRoot);
   }
@@ -481,7 +471,6 @@
   function syncWindowServerTitle(mainBar) {
     const customFrame = window.desktopConfig?.get?.()?.customFrame === true;
     const route = normalizedRoute();
-    const routeChanged = titlebarRoute !== route;
     if (!customFrame) {
       clearPendingWindowServerTitle();
       if (titlebarBase || titlebarCard) clearWindowServerTitle();
@@ -524,9 +513,11 @@
     titlebarDirty = false;
 
     const routeServerId = serverIdFromPath();
+    const routeServerLink = routeServerId ? serverLinkForId(mainBar, routeServerId) : null;
+    const routeServerName = routeServerLink ? serverNameFromLink(routeServerLink) : "";
     const panel = mainBar?.querySelector(".channel_bar.server");
     const nameSource = panel?.firstElementChild?.querySelector("a");
-    const name = nameSource?.textContent.replace(/\s+/g, " ").trim() ?? "";
+    const name = serverNameFromContent(nameSource);
     const channelLink = panel?.querySelector('a[href*="/channel/"]');
     const panelServerId = channelLink
       ? serverIdFromHref(channelLink.getAttribute("href") ?? channelLink.href)
@@ -534,12 +525,15 @@
 
     let pending = pendingWindowServerTitle;
     if (pending) {
-      const routeAtClick = routeServerId === pending.fromServerId;
       const routeReachedServer = routeServerId === pending.serverId;
-      if (!routeAtClick && !routeReachedServer) {
-        clearPendingWindowServerTitle();
-        pending = null;
-      } else if (routeReachedServer && panelServerId === pending.serverId && name) {
+      if (routeReachedServer) {
+        const resolvedName = routeServerName || (panelServerId === routeServerId ? name : "");
+        if (resolvedName) {
+          clearPendingWindowServerTitle();
+          renderWindowServerTitle(resolvedName, serverIconUrl(mainBar, routeServerId));
+          return;
+        }
+      } else if (routeServerId !== pending.fromServerId) {
         clearPendingWindowServerTitle();
         pending = null;
       }
@@ -553,13 +547,9 @@
       return;
     }
 
-    if (routeChanged && routeServerId) {
-      const routeServerLink = serverLinkForId(mainBar, routeServerId);
-      const routeServerName = routeServerLink ? serverNameFromLink(routeServerLink) : "";
-      if (routeServerName) {
-        renderWindowServerTitle(routeServerName, serverIconUrl(mainBar, routeServerId));
-        return;
-      }
+    if (routeServerName) {
+      renderWindowServerTitle(routeServerName, serverIconUrl(mainBar, routeServerId));
+      return;
     }
 
     if (!routeServerId || !name || (panelServerId && panelServerId !== routeServerId)) {
@@ -826,7 +816,7 @@
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ["class", "href", "src", "srcset", "style"],
+          attributeFilter: ["class", "href", "src", "srcset", "style", "aria-label", "alt"],
         });
         if (typeof ResizeObserver !== "undefined") {
           navigationResizeObserver = new ResizeObserver(syncNavigation);

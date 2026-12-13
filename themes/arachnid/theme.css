@@ -671,28 +671,17 @@
   }
 }
 
-/* One continuous desktop container for the server rail, account, settings,
-   conversations, and channel list. The rail and content are sections inside it,
-   not separate cards. */
+/* Keep the server navigation strip (including its settings button) in one
+   container. Conversation and channel sidebars keep their own existing layout. */
 @media (min-width: 601px) {
-  .main_bar {
-    box-sizing: border-box;
-    min-width: 0;
-    min-height: 0;
-    margin-block: var(--gap-md, 8px);
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
-    border-radius: 18px;
-    background: var(--md-sys-color-surface-container-lowest);
-    overflow: hidden;
-  }
-
   .main_bar > :first-child {
     box-sizing: border-box;
     min-height: 0;
-    padding-block: 4px;
-    padding-inline-start: 8px;
-    border-inline-end: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 30%, transparent);
-    background: transparent !important;
+    margin-block: var(--gap-md, 8px);
+    border-radius: 18px;
+    background: var(--md-sys-color-surface-container-lowest);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
   }
 
   .main_bar > :first-child > :first-child {
@@ -702,24 +691,10 @@
 
   .main_bar [data-arachnid-server-list] {
     box-sizing: border-box;
-    margin: 0 !important;
-    padding: 0 !important;
+    margin-block: 4px !important;
+    padding-block: 4px !important;
     border: 0 !important;
     border-radius: 0 !important;
-    background: transparent !important;
-  }
-
-  .main_bar > .channel_bar.home {
-    box-sizing: border-box;
-    width: var(--layout-width-channel-sidebar, 240px);
-    min-width: 0;
-    min-height: 0;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
-  }
-
-  .main_bar > .channel_bar.home > div > div > div:first-child {
     background: transparent !important;
   }
 }
@@ -781,45 +756,36 @@
   fill: var(--md-sys-color-primary-container) !important;
 }
 
-/* The channel area is the second section of the same shell as the server rail.
-   Keep the banner and list flush inside the shell instead of drawing cards around them. */
+/* Give the channel list and server splash matching card containers. Keep the
+   sidebar's outer width unchanged so the chat and its toggle stay on the same grid. */
 @media (min-width: 601px) {
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] {
     box-sizing: border-box;
-    width: var(--layout-width-channel-sidebar, 240px) !important;
-    min-width: 0;
-    min-height: 0;
-    margin: 0 !important;
-    padding: 0 !important;
+    width: calc(
+      var(--layout-width-channel-sidebar, 240px) -
+      var(--gap-md, 8px)
+    ) !important;
+    margin-block: var(--gap-md, 8px) !important;
+    margin-inline-start: var(--gap-md, 8px) !important;
+    margin-inline-end: 0 !important;
     display: flex;
-    flex-direction: column;
-    gap: 0;
+    gap: var(--gap-md, 8px);
     border: 0 !important;
     border-radius: 0 !important;
     outline: none !important;
     box-shadow: none !important;
     background: transparent !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] > div:first-child:not([data-arachnid-server-banner]),
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner] {
     box-sizing: border-box;
-    flex: 0 0 auto;
     margin: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 30%, transparent) !important;
-  }
-
-  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] > div:first-child:not([data-arachnid-server-banner]) {
-    background: transparent !important;
-  }
-
-  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
-    [data-arachnid-server-banner] {
-    background-color: transparent !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: 18px !important;
+    background-color: var(--md-sys-color-surface-container-lowest) !important;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
@@ -828,24 +794,26 @@
     min-width: 0;
     min-height: 0;
     margin: 0 !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: 18px !important;
+    background: var(--md-sys-color-surface-container-lowest) !important;
     overflow: hidden;
   }
 
+  /* CategorySection supplies its own surface; let the list card remain the only layer. */
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
     [data-arachnid-channel-group] {
     background: transparent !important;
   }
 
-  /* Keep the decorative banner artwork, but let the outer shell own the frame. */
+  /* Replace Header's short content-row gradient with a full-card hover scrim.
+     Keep the one-pixel frame as an overlay so it doesn't leave an undimmed seam. */
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner] {
     position: relative;
     isolation: isolate;
-    padding: 0;
-    overflow: hidden;
+    border: 0 !important;
+    padding: 1px;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
@@ -863,7 +831,14 @@
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner]::after {
-    display: none;
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: inherit;
+    pointer-events: none;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >

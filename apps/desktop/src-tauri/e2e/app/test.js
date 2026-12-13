@@ -28,7 +28,7 @@
 //    открывает боковую панель по клику, изолирует прокрутку результатов и
 //    проверяет геометрию панелей; NewMessages заполняет ширину чата даже при
 //    узкой области прокрутки, заголовок сервера центрирован в кастомной рамке,
-//    а вся боковая навигация объединена в одну карточку;
+//    рейка серверов и настройки объединены отдельно от панелей бесед и каналов;
 // 4. избранные GIF: чтение и запись официального account-sync `favourites`,
 //    проверка конфликта и сохранности эмодзи; штатная категория Stoat открывает
 //    расширенный поиск, добавление по ссылке, reorder, описание, отправку и
@@ -2916,7 +2916,7 @@ ${sidebarGroup("", [
       // This catches accidental placement in the native window title or on the
       // scroll viewport instead of inside the custom titlebar/ordered rail.
       const serverIdProbe = "e2e-server";
-      const serverNameProbe = "Arachnid E2E Server";
+      const serverNameProbe = "Arachnid ⛏️ E2E Server";
       const originalRouteProbe = `${location.pathname}${location.search}${location.hash}`;
       const titlebarRootProbe = document.createElement("div");
       titlebarRootProbe.className = "app_root";
@@ -2937,13 +2937,13 @@ ${sidebarGroup("", [
       const serverMainBarProbe = document.createElement("div");
       serverMainBarProbe.className = "main_bar";
       serverMainBarProbe.style.cssText =
-        "position:fixed;left:-10000px;top:48px;display:flex;width:307px;height:420px;" +
+        "position:fixed;left:-10000px;top:48px;display:flex;width:305px;height:420px;" +
         "--layout-width-server-sidebar:56px;--layout-width-channel-sidebar:240px;--gap-md:8px;" +
         "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
         "--md-sys-color-surface-container-lowest:rgb(250 250 250);";
       const serverListBaseProbe = document.createElement("div");
       serverListBaseProbe.style.cssText =
-        "box-sizing:border-box;display:flex;flex-direction:column;width:65px;height:420px;flex:none;";
+        "box-sizing:border-box;display:flex;flex-direction:column;width:65px;height:404px;flex:none;";
       const serverScrollProbe = document.createElement("div");
       serverScrollProbe.style.cssText =
         "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;width:56px;min-height:0;";
@@ -2978,7 +2978,7 @@ ${sidebarGroup("", [
       const serverEntryProbe = serverEntry.link;
       const serverAvatarProbe = serverEntry.avatar;
       const nextServerIdProbe = "e2e-next-server";
-      const nextServerNameProbe = "Instant E2E Server";
+      const nextServerNameProbe = "Instant ⛏️ E2E Server";
       const nextServerEntry = makeServerEntry(nextServerIdProbe, nextServerNameProbe);
       const nextServerLinkProbe = nextServerEntry.link;
       serverScrollProbe.append(
@@ -2997,20 +2997,41 @@ ${sidebarGroup("", [
       const serverPanelProbe = document.createElement("div");
       serverPanelProbe.className = "channel_bar server";
       serverPanelProbe.style.cssText =
-        "box-sizing:border-box;display:flex;flex-direction:column;width:240px;height:420px;";
+        "box-sizing:border-box;display:flex;flex-direction:column;width:240px;height:404px;";
       const serverPanelHeaderProbe = document.createElement("div");
       serverPanelHeaderProbe.style.cssText = "box-sizing:border-box;height:56px;flex:0 0 56px;";
       const serverNameLinkProbe = document.createElement("a");
+      const setServerNameContent = (link, name) => {
+        const emoji = "⛏️";
+        const emojiIndex = name.indexOf(emoji);
+        if (emojiIndex < 0) {
+          link.textContent = name;
+          return;
+        }
+        const emojiImage = document.createElement("img");
+        emojiImage.alt = emoji;
+        emojiImage.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+        emojiImage.width = 16;
+        emojiImage.height = 16;
+        link.replaceChildren(
+          document.createTextNode(name.slice(0, emojiIndex)),
+          emojiImage,
+          document.createTextNode(name.slice(emojiIndex + emoji.length)),
+        );
+      };
       serverNameLinkProbe.href = `/server/${serverIdProbe}`;
-      serverNameLinkProbe.textContent = serverNameProbe;
+      setServerNameContent(serverNameLinkProbe, serverNameProbe);
       serverPanelHeaderProbe.append(serverNameLinkProbe);
+      const serverConversationPanelProbe = document.createElement("div");
+      serverConversationPanelProbe.className = "channel_bar home";
+      serverConversationPanelProbe.dataset.e2eConversationPanel = "";
       const serverChannelListProbe = document.createElement("div");
       serverChannelListProbe.style.cssText = "box-sizing:border-box;min-height:0;flex:1 1 auto;";
       const serverChannelLinkProbe = document.createElement("a");
       serverChannelLinkProbe.href = `/server/${serverIdProbe}/channel/e2e-channel`;
       serverChannelListProbe.append(serverChannelLinkProbe);
       serverPanelProbe.append(serverPanelHeaderProbe, serverChannelListProbe);
-      serverMainBarProbe.append(serverListBaseProbe, serverPanelProbe);
+      serverMainBarProbe.append(serverListBaseProbe, serverConversationPanelProbe, serverPanelProbe);
 
       let titlebarMetrics = null;
       let serverRailMetrics = null;
@@ -3063,17 +3084,21 @@ ${sidebarGroup("", [
         };
         serverRailMetrics = {
           marked: serverRailMarked && serverRailProbe.hasAttribute("data-arachnid-server-list"),
-          outerBorderWidths: [
+          shellBorderWidths: [
+            serverListBaseStyle.borderTopWidth,
+            serverListBaseStyle.borderRightWidth,
+            serverListBaseStyle.borderBottomWidth,
+            serverListBaseStyle.borderLeftWidth,
+          ],
+          shellRadius: serverListBaseStyle.borderTopLeftRadius,
+          shellBackground: serverListBaseStyle.backgroundColor,
+          shellShadow: serverListBaseStyle.boxShadow,
+          mainBarBorderWidths: [
             serverMainBarStyle.borderTopWidth,
             serverMainBarStyle.borderRightWidth,
             serverMainBarStyle.borderBottomWidth,
             serverMainBarStyle.borderLeftWidth,
           ],
-          outerRadius: serverMainBarStyle.borderTopLeftRadius,
-          outerBackground: serverMainBarStyle.backgroundColor,
-          outerOverflow: serverMainBarStyle.overflow,
-          railDivider: serverListBaseStyle.getPropertyValue("border-inline-end-width"),
-          railPaddingStart: serverListBaseStyle.getPropertyValue("padding-inline-start"),
           serverRailBorderWidths: [
             serverRailStyle.borderTopWidth,
             serverRailStyle.borderRightWidth,
@@ -3099,6 +3124,8 @@ ${sidebarGroup("", [
             serverPanelHeaderStyle.borderBottomWidth,
             serverPanelHeaderStyle.borderLeftWidth,
           ],
+          serverPanelHeaderRadius: serverPanelHeaderStyle.borderTopLeftRadius,
+          serverPanelHeaderBackground: serverPanelHeaderStyle.backgroundColor,
           channelListMarked: serverChannelListProbe.hasAttribute("data-arachnid-channel-list"),
           channelListBorderWidths: [
             serverChannelListStyle.borderTopWidth,
@@ -3108,16 +3135,21 @@ ${sidebarGroup("", [
           ],
           channelListRadius: serverChannelListStyle.borderTopLeftRadius,
           channelListBackground: serverChannelListStyle.backgroundColor,
-          allSidebarSectionsInsideOneFrame: [
-            serverListBaseProbe,
+          serverNavigationInsideShell: [
+            serverScrollProbe,
             homeEntryProbe,
             profileTooltipProbe,
             conversationEntryProbe,
             serverRailProbe,
+            serverShadowProbe,
             serverSettingsProbe,
-            serverPanelProbe,
-            serverChannelListProbe,
-          ].every((element) => serverMainBarProbe.contains(element)),
+          ].every((element) => serverListBaseProbe.contains(element)),
+          conversationPanelSeparate:
+            serverMainBarProbe.contains(serverConversationPanelProbe) &&
+            !serverListBaseProbe.contains(serverConversationPanelProbe),
+          channelPanelSeparate:
+            serverMainBarProbe.contains(serverPanelProbe) &&
+            !serverListBaseProbe.contains(serverPanelProbe),
           containsServerEntry: serverRailProbe.contains(serverEntryProbe),
           containsSecondServerEntry: serverRailProbe.contains(nextServerLinkProbe),
         };
@@ -3137,33 +3169,35 @@ ${sidebarGroup("", [
           { measured: true },
         );
         await check(
-          "боковая панель: серверы, профиль, беседы и настройки в одном контейнере",
+          "рейка серверов и настройки в одном контейнере; панели бесед и каналов отдельно",
           serverRailMetrics.marked &&
             serverRailMetrics.containsServerEntry &&
             serverRailMetrics.containsSecondServerEntry &&
-            serverRailMetrics.allSidebarSectionsInsideOneFrame &&
-            serverRailMetrics.outerBorderWidths.every((width) => width === "1px") &&
-            serverRailMetrics.outerRadius === "18px" &&
-            serverRailMetrics.outerBackground === "rgb(250, 250, 250)" &&
-            serverRailMetrics.outerOverflow === "hidden" &&
-            serverRailMetrics.railDivider === "1px" &&
-            serverRailMetrics.railPaddingStart === "8px" &&
+            serverRailMetrics.serverNavigationInsideShell &&
+            serverRailMetrics.shellBorderWidths.every((width) => width === "0px") &&
+            serverRailMetrics.shellRadius === "18px" &&
+            serverRailMetrics.shellBackground === "rgb(250, 250, 250)" &&
+            serverRailMetrics.shellShadow.includes("0px 0px 0px 1px") &&
+            serverRailMetrics.shellShadow.includes("inset") &&
+            serverRailMetrics.mainBarBorderWidths.every((width) => width === "0px") &&
             serverRailMetrics.serverRailBorderWidths.every((width) => width === "0px") &&
             serverRailMetrics.serverRailRadius === "0px" &&
             serverRailMetrics.serverRailBackground === "rgba(0, 0, 0, 0)" &&
-            serverRailMetrics.serverRailPadding.join() === "0px,0px" &&
-            serverRailMetrics.serverRailMargin.join() === "0px,0px" &&
+            serverRailMetrics.serverRailPadding.join() === "4px,4px" &&
+            serverRailMetrics.serverRailMargin.join() === "4px,4px" &&
+            serverRailMetrics.conversationPanelSeparate &&
+            serverRailMetrics.channelPanelSeparate &&
             serverRailMetrics.serverPanelMarked &&
             serverRailMetrics.serverPanelBorderWidths.every((width) => width === "0px") &&
             serverRailMetrics.serverPanelRadius === "0px" &&
             serverRailMetrics.serverPanelBackground === "rgba(0, 0, 0, 0)" &&
-            serverRailMetrics.serverPanelHeaderBorderWidths[0] === "0px" &&
-            serverRailMetrics.serverPanelHeaderBorderWidths[1] === "0px" &&
-            serverRailMetrics.serverPanelHeaderBorderWidths[3] === "0px" &&
+            serverRailMetrics.serverPanelHeaderBorderWidths.every((width) => width === "1px") &&
+            serverRailMetrics.serverPanelHeaderRadius === "18px" &&
+            serverRailMetrics.serverPanelHeaderBackground === "rgb(250, 250, 250)" &&
             serverRailMetrics.channelListMarked &&
-            serverRailMetrics.channelListBorderWidths.every((width) => width === "0px") &&
-            serverRailMetrics.channelListRadius === "0px" &&
-            serverRailMetrics.channelListBackground === "rgba(0, 0, 0, 0)",
+            serverRailMetrics.channelListBorderWidths.every((width) => width === "1px") &&
+            serverRailMetrics.channelListRadius === "18px" &&
+            serverRailMetrics.channelListBackground === "rgb(250, 250, 250)",
           serverRailMetrics,
           { measured: true },
         );
@@ -3175,25 +3209,63 @@ ${sidebarGroup("", [
           event.stopImmediatePropagation();
         };
         document.addEventListener("click", stopProbeServerNavigation, true);
-        const titleSwitchStarted = performance.now();
-        nextServerLinkProbe.click();
-        const instantTitleSwitchMetrics = {
-          title: titlebarNameProbe?.textContent ?? null,
-          routeUnchanged: location.pathname === `/server/${serverIdProbe}/channel/e2e-channel`,
-          panelStillShowsPreviousServer: serverNameLinkProbe.textContent === serverNameProbe,
-          elapsedMs: Math.round((performance.now() - titleSwitchStarted) * 100) / 100,
-        };
-        serverEntryProbe.click();
-        document.removeEventListener("click", stopProbeServerNavigation, true);
-        await check(
-          "заголовок окна: имя сервера переключается сразу по клику, не дожидаясь рендера панели",
-          instantTitleSwitchMetrics.title === nextServerNameProbe &&
-            instantTitleSwitchMetrics.routeUnchanged &&
-            instantTitleSwitchMetrics.panelStillShowsPreviousServer &&
-            instantTitleSwitchMetrics.elapsedMs < 100,
-          instantTitleSwitchMetrics,
-          { measured: true },
-        );
+        try {
+          const titleSwitchStarted = performance.now();
+          nextServerLinkProbe.click();
+          const instantTitleSwitchMetrics = {
+            title: titlebarNameProbe?.textContent ?? null,
+            routeUnchanged: location.pathname === `/server/${serverIdProbe}/channel/e2e-channel`,
+            panelStillShowsPreviousServer:
+              serverNameLinkProbe.getAttribute("href") === `/server/${serverIdProbe}` &&
+              serverChannelLinkProbe.getAttribute("href") ===
+                `/server/${serverIdProbe}/channel/e2e-channel`,
+            elapsedMs: Math.round((performance.now() - titleSwitchStarted) * 100) / 100,
+          };
+          await check(
+            "заголовок окна: имя сервера переключается сразу по клику, не дожидаясь рендера панели",
+            instantTitleSwitchMetrics.title === nextServerNameProbe &&
+              instantTitleSwitchMetrics.routeUnchanged &&
+              instantTitleSwitchMetrics.panelStillShowsPreviousServer &&
+              instantTitleSwitchMetrics.elapsedMs < 100,
+            instantTitleSwitchMetrics,
+            { measured: true },
+          );
+
+          nextServerEntry.tooltip.removeAttribute("aria-label");
+          history.replaceState(
+            null,
+            "",
+            `/server/${nextServerIdProbe}/channel/e2e-next-channel`,
+          );
+          serverNameLinkProbe.href = `/server/${nextServerIdProbe}`;
+          serverChannelLinkProbe.href =
+            `/server/${nextServerIdProbe}/channel/e2e-next-channel`;
+          setServerNameContent(serverNameLinkProbe, nextServerNameProbe);
+          await waitFor(
+            () => titlebarNameProbe?.textContent === nextServerNameProbe,
+            2000,
+            25,
+          );
+          await sleep(2100);
+          const persistentTitleMetrics = {
+            title: titlebarNameProbe?.textContent ?? null,
+            routeMatchesServer: location.pathname ===
+              `/server/${nextServerIdProbe}/channel/e2e-next-channel`,
+            panelMatchesServer:
+              serverChannelLinkProbe.getAttribute("href") ===
+              `/server/${nextServerIdProbe}/channel/e2e-next-channel`,
+          };
+          await check(
+            "заголовок окна: кирка сохраняется после синхронизации панели и задержки",
+            persistentTitleMetrics.title === nextServerNameProbe &&
+              persistentTitleMetrics.routeMatchesServer &&
+              persistentTitleMetrics.panelMatchesServer,
+            persistentTitleMetrics,
+            { measured: true },
+          );
+        } finally {
+          document.removeEventListener("click", stopProbeServerNavigation, true);
+        }
       } finally {
         history.replaceState(null, "", originalRouteProbe);
         serverMainBarProbe.remove();
