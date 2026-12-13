@@ -27,9 +27,11 @@
 //    помещается в строку списка, с зазором до карточки участника; поиск
 //    открывает боковую панель по клику, изолирует прокрутку результатов и
 //    проверяет геометрию панелей; NewMessages и JumpToBottom заполняют ширину
-//    чата при узких контейнерах, заголовок сервера центрирован в кастомной
-//    рамке, у рейки есть левый отступ, а панели бесед и каналов остаются отдельно;
-// 4. избранные GIF: чтение и запись официального account-sync `favourites`,
+//    чата при узких контейнерах, плашка сервера центрирована с общим gap от окна
+//    до чата, значки четырёх действий рейки контурные; у рейки есть левый
+//    отступ, а панели бесед и каналов остаются отдельно;
+// 4. переключатель GIF/Emoji оформлен как segmented control и проверен в обе
+//    стороны; избранные GIF: чтение и запись официального account-sync `favourites`,
 //    проверка конфликта и сохранности эмодзи; штатная категория Stoat открывает
 //    расширенный поиск, добавление по ссылке, reorder, описание, отправку и
 //    удаление через API; в результатах Gifbox избранного нет, а их видео не
@@ -660,7 +662,8 @@
 
   /**
    * Окно GIF, как его строит for-web (CompositionMediaPicker.tsx,
-   * GifPicker.tsx): в Container — ряд кнопок «GIFs/Emoji» (.CompositionButton)
+   * GifPicker.tsx): в Container — TabGroup с рядом «GIFs/Emoji» (role=tablist;
+   * старая разметка использует класс .CompositionButton)
    * и Stack из поля поиска в SearchArea и прокрутки с сеткой категорий
    * (role=list). `search` показывает результаты Gifbox — Masonry из плиток с
    * видео, `categories` — снова сетку.
@@ -669,12 +672,29 @@
     const base = document.createElement("div");
     base.style.cssText = "position:fixed;right:0;bottom:0;width:400px;height:400px";
     base.innerHTML = `<div class="e2e-container" style="width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden">
-<div class="CompositionButton"><button>GIFs</button><button>Emoji</button></div>
-<div class="e2e-stack" style="min-height:0;flex-grow:1;display:flex;flex-direction:column">
+<nav class="CompositionButton" role="tablist">
+<button type="button" role="tab" data-title="GIFs" aria-selected="true">GIFs</button>
+<button type="button" role="tab" data-title="Emoji" aria-selected="false">Emoji</button>
+</nav>
+<div class="e2e-stack" role="tabpanel" style="min-height:0;flex-grow:1;display:flex;flex-direction:column">
 <div class="e2e-search" style="display:flex"><input placeholder="Search for GIFs..."></div>
-</div></div>`;
+</div>
+<div class="e2e-emoji-panel" role="tabpanel" hidden>Emoji picker</div>
+</div>`;
     const container = base.firstElementChild;
+    const tabList = container.querySelector(".CompositionButton");
+    const [gifTab, emojiTab] = tabList.querySelectorAll('[role="tab"]');
     const stack = container.querySelector(".e2e-stack");
+    const emojiPanel = container.querySelector(".e2e-emoji-panel");
+    const selectMode = (mode) => {
+      const gifMode = mode === "gif";
+      gifTab.setAttribute("aria-selected", String(gifMode));
+      emojiTab.setAttribute("aria-selected", String(!gifMode));
+      stack.hidden = !gifMode;
+      emojiPanel.hidden = gifMode;
+    };
+    gifTab.addEventListener("click", () => selectMode("gif"));
+    emojiTab.addEventListener("click", () => selectMode("emoji"));
     const input = stack.querySelector("input");
     const scroller = () => {
       const element = document.createElement("div");
@@ -702,6 +722,10 @@
     return {
       base,
       container,
+      tabList,
+      gifTab,
+      emojiTab,
+      emojiPanel,
       stack,
       input,
       grid,
@@ -1509,7 +1533,101 @@
       );
 
       const picker = gifPicker();
-      document.getElementById("floating").append(picker.base);
+      const floatingLayer = document.getElementById("floating");
+      const currentTabListProbe = document.createElement("nav");
+      currentTabListProbe.setAttribute("role", "tablist");
+      currentTabListProbe.style.cssText = "position:fixed;left:-10000px;top:0;width:400px;visibility:hidden;";
+      for (const [title, selected] of [["GIFs", true], ["Emoji", false]]) {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("data-title", title);
+        tab.setAttribute("aria-selected", String(selected));
+        tab.textContent = title;
+        currentTabListProbe.append(tab);
+      }
+      floatingLayer.append(picker.base, currentTabListProbe);
+      const currentTabListStyle = getComputedStyle(currentTabListProbe);
+      const currentTabStyle = getComputedStyle(currentTabListProbe.firstElementChild);
+      await check(
+        "окно GIF: современный TabGroup без legacy-класса оформлен как segmented control",
+        currentTabListStyle.display === "grid" &&
+          currentTabListStyle.height === "56px" &&
+          currentTabListStyle.borderTopLeftRadius === "18px" &&
+          currentTabStyle.height === "46px",
+        {
+          display: currentTabListStyle.display,
+          height: currentTabListStyle.height,
+          radius: currentTabListStyle.borderTopLeftRadius,
+          tabHeight: currentTabStyle.height,
+        },
+      );
+      currentTabListProbe.remove();
+      const tabsStyle = getComputedStyle(picker.tabList);
+      const gifTabStyle = getComputedStyle(picker.gifTab);
+      const tabColumns = tabsStyle.gridTemplateColumns.split(" ").length;
+      const indicatorX = (value) => {
+        const matrix = /^matrix(?:3d)?\(([^)]+)\)$/.exec(value);
+        if (!matrix) return value === "none" ? 0 : Number.NaN;
+        const values = matrix[1].split(",").map(Number);
+        return values.length === 16 ? values[12] : values[4];
+      };
+      const gifIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
+      await check(
+        "окно GIF: вкладки оформлены как двухпозиционный segmented control",
+        tabsStyle.display === "grid" &&
+          tabsStyle.height === "56px" &&
+          tabsStyle.borderTopLeftRadius === "18px" &&
+          tabsStyle.padding === "5px" &&
+          tabColumns === 2 &&
+          picker.gifTab.getAttribute("aria-selected") === "true" &&
+          picker.emojiTab.getAttribute("aria-selected") === "false" &&
+          gifTabStyle.height === "46px" &&
+          gifIndicatorX === 0,
+        {
+          display: tabsStyle.display,
+          height: tabsStyle.height,
+          radius: tabsStyle.borderTopLeftRadius,
+          padding: tabsStyle.padding,
+          columns: tabsStyle.gridTemplateColumns,
+          gifTabHeight: gifTabStyle.height,
+          gifIndicatorX,
+        },
+      );
+      picker.emojiTab.click();
+      await sleep(360);
+      const emojiIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
+      await check(
+        "окно GIF: щелчок переключает на Emoji и передвигает активный сегмент",
+        picker.gifTab.getAttribute("aria-selected") === "false" &&
+          picker.emojiTab.getAttribute("aria-selected") === "true" &&
+          picker.stack.hidden &&
+          !picker.emojiPanel.hidden &&
+          emojiIndicatorX >= (picker.tabList.clientWidth - 10) / 2 - 1,
+        {
+          selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
+          gifPanelHidden: picker.stack.hidden,
+          emojiPanelHidden: picker.emojiPanel.hidden,
+          indicatorX: emojiIndicatorX,
+        },
+      );
+      picker.gifTab.click();
+      await sleep(360);
+      const restoredIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
+      await check(
+        "окно GIF: повторное переключение возвращает содержимое и сегмент GIF",
+        picker.gifTab.getAttribute("aria-selected") === "true" &&
+          picker.emojiTab.getAttribute("aria-selected") === "false" &&
+          !picker.stack.hidden &&
+          picker.emojiPanel.hidden &&
+          Math.abs(restoredIndicatorX) < 1,
+        {
+          selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
+          gifPanelHidden: picker.stack.hidden,
+          emojiPanelHidden: picker.emojiPanel.hidden,
+          indicatorX: restoredIndicatorX,
+        },
+      );
       const nativeCategory = await waitFor(
         () =>
           [...picker.grid.querySelectorAll(':scope > [role="listitem"]')].find((tile) =>
@@ -2943,18 +3061,25 @@ ${sidebarGroup("", [
       const titlebarRootProbe = document.createElement("div");
       titlebarRootProbe.className = "app_root";
       titlebarRootProbe.style.cssText =
-        "position:fixed;left:-10000px;top:0;width:800px;height:40px;" +
+        "position:fixed;left:-10000px;top:0;display:flex;flex-direction:column;width:800px;height:200px;" +
+        "--gap-md:12px;" +
         "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
         "--md-sys-color-surface-container-lowest:rgb(250 250 250);" +
         "--md-sys-color-surface-container-high:rgb(230 230 230);" +
         "--md-sys-color-on-surface:rgb(30 30 30);";
       const titlebarMotionProbe = document.createElement("div");
-      titlebarMotionProbe.style.cssText = "width:800px;height:29px;";
+      titlebarMotionProbe.style.cssText = "width:800px;height:29px;flex:0 0 29px;";
       const titlebarBaseProbe = document.createElement("div");
       titlebarBaseProbe.style.cssText =
         "box-sizing:border-box;display:flex;align-items:center;width:800px;height:29px;";
       titlebarMotionProbe.append(titlebarBaseProbe);
-      titlebarRootProbe.append(titlebarMotionProbe);
+      const appBodyProbe = document.createElement("div");
+      appBodyProbe.style.cssText = "box-sizing:border-box;display:flex;flex:1 1 auto;min-width:0;min-height:0;";
+      const chatContainerProbe = document.createElement("div");
+      chatContainerProbe.style.cssText =
+        "box-sizing:border-box;flex:1 1 auto;min-width:0;min-height:0;margin-block-start:var(--gap-md);";
+      appBodyProbe.append(chatContainerProbe);
+      titlebarRootProbe.append(titlebarMotionProbe, appBodyProbe);
 
       const serverMainBarProbe = document.createElement("div");
       serverMainBarProbe.className = "main_bar";
@@ -2969,9 +3094,20 @@ ${sidebarGroup("", [
       const serverScrollProbe = document.createElement("div");
       serverScrollProbe.style.cssText =
         "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;width:56px;min-height:0;";
+      const navigationSymbol = (name) => {
+        const symbol = document.createElement("span");
+        symbol.className = "material-symbols-outlined";
+        symbol.textContent = name;
+        symbol.style.fontVariationSettings = '"FILL" 1, "wght" 400, "GRAD" 0';
+        return symbol;
+      };
+      const homeIconProbe = navigationSymbol("home");
+      const createIconProbe = navigationSymbol("add");
+      const discoverIconProbe = navigationSymbol("explore");
+      const settingsIconProbe = navigationSymbol("settings");
       const homeEntryProbe = document.createElement("a");
       homeEntryProbe.href = "/app";
-      homeEntryProbe.textContent = "Home";
+      homeEntryProbe.append(homeIconProbe);
       const profileTooltipProbe = document.createElement("div");
       profileTooltipProbe.dataset.e2eAccount = "";
       const profileEntryProbe = document.createElement("a");
@@ -3003,19 +3139,34 @@ ${sidebarGroup("", [
       const nextServerNameProbe = "Instant ⛏️ E2E Server";
       const nextServerEntry = makeServerEntry(nextServerIdProbe, nextServerNameProbe);
       const nextServerLinkProbe = nextServerEntry.link;
+      const createTooltipProbe = document.createElement("div");
+      createTooltipProbe.setAttribute("aria-label", "Create or join a server");
+      const createServerEntryProbe = document.createElement("a");
+      createServerEntryProbe.append(createIconProbe);
+      createTooltipProbe.append(createServerEntryProbe);
+      const discoverTooltipProbe = document.createElement("div");
+      discoverTooltipProbe.setAttribute("aria-label", "Find new servers to join");
+      const discoverEntryProbe = document.createElement("a");
+      discoverEntryProbe.href = "/discover";
+      discoverEntryProbe.append(discoverIconProbe);
+      discoverTooltipProbe.append(discoverEntryProbe);
       serverScrollProbe.append(
         homeEntryProbe,
         profileTooltipProbe,
         conversationEntryProbe,
         serverRailProbe,
+        createTooltipProbe,
+        discoverTooltipProbe,
       );
       serverListBaseProbe.append(serverScrollProbe);
       const serverShadowProbe = document.createElement("div");
+      const serverSettingsTooltipProbe = document.createElement("div");
+      serverSettingsTooltipProbe.setAttribute("aria-label", "Settings");
       const serverSettingsProbe = document.createElement("a");
       serverSettingsProbe.dataset.e2eSettings = "";
-      serverSettingsProbe.href = "#settings";
-      serverSettingsProbe.textContent = "Settings";
-      serverListBaseProbe.append(serverShadowProbe, serverSettingsProbe);
+      serverSettingsProbe.append(settingsIconProbe);
+      serverSettingsTooltipProbe.append(serverSettingsProbe);
+      serverListBaseProbe.append(serverShadowProbe, serverSettingsTooltipProbe);
       const serverPanelProbe = document.createElement("div");
       serverPanelProbe.className = "channel_bar server";
       serverPanelProbe.style.cssText =
@@ -3074,6 +3225,9 @@ ${sidebarGroup("", [
         const titlebarBadgeStyle = titlebarBadgeProbe ? getComputedStyle(titlebarBadgeProbe) : null;
         const titlebarBadgeBox = titlebarBadgeProbe?.getBoundingClientRect();
         const titlebarBaseBox = titlebarBaseProbe.getBoundingClientRect();
+        const titlebarRootBox = titlebarRootProbe.getBoundingClientRect();
+        const chatContainerBox = chatContainerProbe.getBoundingClientRect();
+        const titlebarGap = Number.parseFloat(getComputedStyle(titlebarRootProbe).getPropertyValue("--gap-md"));
         const titlebarIconProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-icon]");
         const titlebarNameProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-name]");
         const serverMainBarStyle = getComputedStyle(serverMainBarProbe);
@@ -3084,6 +3238,14 @@ ${sidebarGroup("", [
         const serverPanelStyle = getComputedStyle(serverPanelProbe);
         const serverPanelHeaderStyle = getComputedStyle(serverPanelHeaderProbe);
         const serverChannelListStyle = getComputedStyle(serverChannelListProbe);
+        const navigationIconMetrics = Object.fromEntries(
+          Object.entries({
+            home: homeIconProbe,
+            create: createIconProbe,
+            discover: discoverIconProbe,
+            settings: settingsIconProbe,
+          }).map(([name, icon]) => [name, getComputedStyle(icon).fontVariationSettings]),
+        );
         titlebarMetrics = {
           customFrame: window.desktopConfig?.get?.()?.customFrame === true,
           titlebarMarked: titlebarBaseProbe.hasAttribute("data-arachnid-window-titlebar"),
@@ -3101,6 +3263,20 @@ ${sidebarGroup("", [
                   100,
               ) / 100
             : null,
+          windowToBadgeGap: titlebarBadgeBox
+            ? Math.round((titlebarBadgeBox.top - titlebarRootBox.top) * 100) / 100
+            : null,
+          badgeToChatGap: titlebarBadgeBox
+            ? Math.round((chatContainerBox.top - titlebarBadgeBox.bottom) * 100) / 100
+            : null,
+          badgeCenterOffset: titlebarBadgeBox
+            ? Math.round(
+                ((titlebarBadgeBox.top + titlebarBadgeBox.bottom) / 2 -
+                  (titlebarRootBox.top + chatContainerBox.top) / 2) *
+                  100,
+              ) / 100
+            : null,
+          themeGap: titlebarGap,
           badgeBorderWidth: titlebarBadgeStyle?.borderTopWidth ?? null,
           badgeRadius: titlebarBadgeStyle?.borderTopLeftRadius ?? null,
           badgePosition: titlebarBadgeStyle?.position ?? null,
@@ -3167,7 +3343,12 @@ ${sidebarGroup("", [
             profileTooltipProbe,
             conversationEntryProbe,
             serverRailProbe,
+            createTooltipProbe,
+            createServerEntryProbe,
+            discoverTooltipProbe,
+            discoverEntryProbe,
             serverShadowProbe,
+            serverSettingsTooltipProbe,
             serverSettingsProbe,
           ].every((element) => serverListBaseProbe.contains(element)),
           conversationPanelSeparate:
@@ -3180,19 +3361,27 @@ ${sidebarGroup("", [
           containsSecondServerEntry: serverRailProbe.contains(nextServerLinkProbe),
         };
         await check(
-          "заголовок окна: логотип и название сервера по центру кастомной рамки",
+          "заголовок окна: плашка сервера центрирована, до окна и контейнера чата одинаковый gap",
           titlebarMetrics.customFrame &&
             titlebarMetrics.titlebarMarked &&
             titlebarMetrics.badgeInCustomTitlebar &&
             titlebarMetrics.title === serverNameProbe &&
             titlebarMetrics.iconMirrorsServer &&
             Math.abs(titlebarMetrics.centerOffset) < 0.5 &&
+            Math.abs(titlebarMetrics.windowToBadgeGap - titlebarMetrics.themeGap) < 0.5 &&
+            Math.abs(titlebarMetrics.badgeToChatGap - titlebarMetrics.themeGap) < 0.5 &&
+            Math.abs(titlebarMetrics.badgeCenterOffset) < 0.5 &&
             titlebarMetrics.badgeBorderWidth === "1px" &&
             titlebarMetrics.badgeRadius === "10px" &&
             titlebarMetrics.badgePosition === "absolute" &&
             titlebarMetrics.badgeAriaHidden === null,
           titlebarMetrics,
           { measured: true },
+        );
+        await check(
+          "рейка: главная, обзор, создание сервера и настройки используют контурные значки",
+          Object.values(navigationIconMetrics).every((value) => /"FILL"\s*0/.test(value)),
+          navigationIconMetrics,
         );
         await check(
           "рейка серверов и настройки в контейнере с левым отступом; панели бесед и каналов отдельно",
