@@ -26,9 +26,9 @@
 //    высоту и с шириной по пропорциям картинки; заголовок группы участников
 //    помещается в строку списка, с зазором до карточки участника; поиск
 //    открывает боковую панель по клику, изолирует прокрутку результатов и
-//    проверяет геометрию панелей; NewMessages заполняет ширину чата даже при
-//    узкой области прокрутки, заголовок сервера центрирован в кастомной рамке,
-//    рейка серверов и настройки объединены отдельно от панелей бесед и каналов;
+//    проверяет геометрию панелей; NewMessages и JumpToBottom заполняют ширину
+//    чата при узких контейнерах, заголовок сервера центрирован в кастомной
+//    рамке, у рейки есть левый отступ, а панели бесед и каналов остаются отдельно;
 // 4. избранные GIF: чтение и запись официального account-sync `favourites`,
 //    проверка конфликта и сохранности эмодзи; штатная категория Stoat открывает
 //    расширенный поиск, добавление по ссылке, reorder, описание, отправку и
@@ -2168,6 +2168,8 @@ ${sidebarGroup("", [
         const anchor = document.createElement("div");
         // Leave out a scrollbar-width strip in the top banner's containing
         // block to ensure NewMessages expands back to the chat's full bounds.
+        // The bottom anchor keeps its native stretched width; main padding and
+        // borders make that containing block narrower than the chat itself.
         anchor.style.cssText =
           `position:relative;height:0;flex:0 0 0;z-index:10;${position === "top" ? "width:calc(100% - 14px);" : ""}`;
         const wrapper = document.createElement("div");
@@ -2182,7 +2184,7 @@ ${sidebarGroup("", [
         label.style.flex = "1 1 auto";
         label.textContent = "Messages";
         const action = document.createElement("span");
-        action.textContent = position === "top" ? "Jump to the beginning" : "Jump";
+        action.textContent = position === "top" ? "Jump to the beginning" : "Jump to present";
         pill.append(ripple, label, action);
         if (position === "top") {
           const cancel = document.createElement("div");
@@ -2191,6 +2193,12 @@ ${sidebarGroup("", [
           close.textContent = "close";
           cancel.append(close);
           pill.append(cancel);
+        } else {
+          // JumpToBottom's trailing Symbol differs from NewMessages' close icon.
+          const arrow = document.createElement("span");
+          arrow.className = "material-symbols-outlined";
+          arrow.textContent = "arrow_forward";
+          pill.append(arrow);
         }
         wrapper.append(pill);
         anchor.append(wrapper);
@@ -2374,6 +2382,9 @@ ${sidebarGroup("", [
         const composerBox = chatComposerProbe.getBoundingClientRect();
         const composerSurfaceBox = chatComposerSurfaceProbe.getBoundingClientRect();
         const jumpToBottomBox = chatJumpToBottomProbe.pill.getBoundingClientRect();
+        const jumpToBottomContainer =
+          chatJumpToBottomProbe.pill.offsetParent ?? chatJumpToBottomProbe.pill.parentElement;
+        const jumpToBottomContainerBox = jumpToBottomContainer.getBoundingClientRect();
         const startButtonBox = chatStartButtonProbe.getBoundingClientRect();
         const editorBox = chatEditorProbe.getBoundingClientRect();
         const endButtonBox = chatEndButtonProbe.getBoundingClientRect();
@@ -2522,6 +2533,17 @@ ${sidebarGroup("", [
           jumpToInputGap:
             Math.round((composerSurfaceBox.top - jumpToBottomBox.bottom) * 100) / 100,
           jumpToBottomMargin: chatJumpToBottomStyle.marginBottom,
+          jumpToBottomMarked: chatJumpToBottomProbe.pill.hasAttribute("data-arachnid-jump-to-bottom"),
+          jumpToBottomPosition: chatJumpToBottomStyle.position,
+          jumpToBottomFillsMain:
+            Math.abs(jumpToBottomBox.left - mainBox.left) < 0.5 &&
+            Math.abs(jumpToBottomBox.right - mainBox.right) < 0.5,
+          jumpToBottomFillsHeader:
+            Math.abs(jumpToBottomBox.left - headerBox.left) < 0.5 &&
+            Math.abs(jumpToBottomBox.right - headerBox.right) < 0.5,
+          jumpToBottomWidth: Math.round(jumpToBottomBox.width * 100) / 100,
+          jumpToBottomContainerWidth:
+            Math.round(jumpToBottomContainerBox.width * 100) / 100,
           newMessagesMargin: chatNewMessagesStyle.marginBottom,
           newMessagesMarked: chatNewMessagesProbe.pill.hasAttribute("data-arachnid-new-messages"),
           newMessagesPosition: chatNewMessagesStyle.position,
@@ -3056,6 +3078,8 @@ ${sidebarGroup("", [
         const titlebarNameProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-name]");
         const serverMainBarStyle = getComputedStyle(serverMainBarProbe);
         const serverListBaseStyle = getComputedStyle(serverListBaseProbe);
+        const serverMainBarBox = serverMainBarProbe.getBoundingClientRect();
+        const serverListBaseBox = serverListBaseProbe.getBoundingClientRect();
         const serverRailStyle = getComputedStyle(serverRailProbe);
         const serverPanelStyle = getComputedStyle(serverPanelProbe);
         const serverPanelHeaderStyle = getComputedStyle(serverPanelHeaderProbe);
@@ -3084,6 +3108,8 @@ ${sidebarGroup("", [
         };
         serverRailMetrics = {
           marked: serverRailMarked && serverRailProbe.hasAttribute("data-arachnid-server-list"),
+          shellStartInset:
+            Math.round((serverListBaseBox.left - serverMainBarBox.left) * 100) / 100,
           shellBorderWidths: [
             serverListBaseStyle.borderTopWidth,
             serverListBaseStyle.borderRightWidth,
@@ -3169,11 +3195,12 @@ ${sidebarGroup("", [
           { measured: true },
         );
         await check(
-          "рейка серверов и настройки в одном контейнере; панели бесед и каналов отдельно",
+          "рейка серверов и настройки в контейнере с левым отступом; панели бесед и каналов отдельно",
           serverRailMetrics.marked &&
             serverRailMetrics.containsServerEntry &&
             serverRailMetrics.containsSecondServerEntry &&
             serverRailMetrics.serverNavigationInsideShell &&
+            Math.abs(serverRailMetrics.shellStartInset - 8) < 0.5 &&
             serverRailMetrics.shellBorderWidths.every((width) => width === "0px") &&
             serverRailMetrics.shellRadius === "18px" &&
             serverRailMetrics.shellBackground === "rgb(250, 250, 250)" &&
@@ -3433,6 +3460,20 @@ ${sidebarGroup("", [
       await check(
         "плашка новых сообщений: заполняет чат, не сжимаясь из-за узкой области прокрутки",
         newMessagesFillsChat(chatFrameMetrics) && newMessagesFillsChat(chatFrameNoBannerMetrics),
+        { withViewAsBanner: chatFrameMetrics, withoutViewAsBanner: chatFrameNoBannerMetrics },
+        { measured: true },
+      );
+      const jumpToBottomFillsChat = (metrics) =>
+        metrics.jumpToBottomMarked &&
+        metrics.jumpToBottomPosition === "relative" &&
+        metrics.jumpToBottomContainerWidth < metrics.mainWidth &&
+        Math.abs(metrics.jumpToBottomWidth - metrics.mainWidth) < 0.5 &&
+        metrics.jumpToBottomFillsMain &&
+        metrics.jumpToBottomFillsHeader;
+      await check(
+        "плашка «Просмотр старых сообщений»: доходит до краёв чата при узком контейнере",
+        jumpToBottomFillsChat(chatFrameMetrics) &&
+          jumpToBottomFillsChat(chatFrameNoBannerMetrics),
         { withViewAsBanner: chatFrameMetrics, withoutViewAsBanner: chatFrameNoBannerMetrics },
         { measured: true },
       );

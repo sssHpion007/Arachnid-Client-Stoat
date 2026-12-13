@@ -632,6 +632,23 @@
   right: var(--arachnid-new-messages-right, calc(0px - var(--gap-md, 8px) - 1px)) !important;
 }
 
+/* JumpToBottom stays in the AnchorToEnd flow; widen and offset that box rather
+   than making it absolute, which would change its position above the composer. */
+.app_body > div:has(> div + div > main) > div:has(> main) > main >
+  div:has(> div > div > md-ripple) > div > div[data-arachnid-jump-to-bottom] {
+  box-sizing: border-box !important;
+  position: relative !important;
+  left: var(
+      --arachnid-jump-to-bottom-left,
+      calc(0px - var(--gap-md, 8px) - 1px)
+    ) !important;
+  right: auto !important;
+  width: var(
+      --arachnid-jump-to-bottom-width,
+      calc(100% + var(--gap-md, 8px) + var(--gap-md, 8px) + 2px)
+    ) !important;
+}
+
 .app_body > div:has(> div + div > main) > div:has(> main) >
   main:has(> .ap-now-anchor) > .ap-now-anchor + * > div > div {
   top: 48px !important;
@@ -672,12 +689,14 @@
 }
 
 /* Keep the server navigation strip (including its settings button) in one
-   container. Conversation and channel sidebars keep their own existing layout. */
+   container with a restrained start gutter. Conversation and channel sidebars
+   keep their own existing layout. */
 @media (min-width: 601px) {
   .main_bar > :first-child {
     box-sizing: border-box;
     min-height: 0;
     margin-block: var(--gap-md, 8px);
+    margin-inline-start: var(--gap-md, 8px);
     border-radius: 18px;
     background: var(--md-sys-color-surface-container-lowest);
     box-shadow: inset 0 0 0 1px

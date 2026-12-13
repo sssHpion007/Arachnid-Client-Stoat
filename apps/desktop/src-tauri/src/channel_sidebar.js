@@ -33,6 +33,9 @@
   const NEW_MESSAGES = "data-arachnid-new-messages";
   const NEW_MESSAGES_LEFT = "--arachnid-new-messages-left";
   const NEW_MESSAGES_RIGHT = "--arachnid-new-messages-right";
+  const JUMP_TO_BOTTOM = "data-arachnid-jump-to-bottom";
+  const JUMP_TO_BOTTOM_LEFT = "--arachnid-jump-to-bottom-left";
+  const JUMP_TO_BOTTOM_WIDTH = "--arachnid-jump-to-bottom-width";
   // Непустой невидимый запрос нужен только чтобы перевести sidebarState
   // в штатное состояние `search`; видимое поле при этом остаётся пустым.
   const OPEN_QUERY = "\u200b";
@@ -58,6 +61,10 @@
   let newMessagesMain = null;
   let newMessagesParent = null;
   let newMessagesPill = null;
+  let jumpToBottomResizeObserver = null;
+  let jumpToBottomMain = null;
+  let jumpToBottomParent = null;
+  let jumpToBottomPill = null;
   let titlebarBase = null;
   let titlebarCard = null;
   let titlebarIcon = null;
@@ -622,6 +629,78 @@
     pill.style.setProperty(NEW_MESSAGES_RIGHT, `${right}px`);
   }
 
+  function findJumpToBottomPill(main) {
+    if (!main) return null;
+    let composer = main.lastElementChild;
+    while (composer && !composer.querySelector(".cm-editor")) {
+      composer = composer.previousElementSibling;
+    }
+    const anchor = composer?.previousElementSibling;
+    const ripple = anchor?.querySelector("md-ripple");
+    const pill = ripple?.parentElement;
+    if (
+      pill?.firstElementChild !== ripple ||
+      pill.parentElement?.parentElement !== anchor
+    ) {
+      return null;
+    }
+    const symbols = pill.querySelectorAll(".material-symbols-outlined");
+    const action = symbols[symbols.length - 1];
+    return action?.textContent.trim() === "arrow_forward" ? pill : null;
+  }
+
+  function clearJumpToBottomWidth() {
+    jumpToBottomResizeObserver?.disconnect();
+    jumpToBottomResizeObserver = null;
+    if (jumpToBottomPill) {
+      jumpToBottomPill.removeAttribute(JUMP_TO_BOTTOM);
+      jumpToBottomPill.style.removeProperty(JUMP_TO_BOTTOM_LEFT);
+      jumpToBottomPill.style.removeProperty(JUMP_TO_BOTTOM_WIDTH);
+    }
+    jumpToBottomMain = null;
+    jumpToBottomParent = null;
+    jumpToBottomPill = null;
+  }
+
+  function syncJumpToBottomWidth(main) {
+    if (!main?.isConnected) {
+      clearJumpToBottomWidth();
+      return;
+    }
+    const pill =
+      jumpToBottomMain === main && jumpToBottomPill?.isConnected && main.contains(jumpToBottomPill)
+        ? jumpToBottomPill
+        : findJumpToBottomPill(main);
+    const parent = pill?.offsetParent ?? pill?.parentElement ?? null;
+    if (!pill || !parent) {
+      clearJumpToBottomWidth();
+      return;
+    }
+
+    if (main !== jumpToBottomMain || parent !== jumpToBottomParent || pill !== jumpToBottomPill) {
+      clearJumpToBottomWidth();
+      jumpToBottomMain = main;
+      jumpToBottomParent = parent;
+      jumpToBottomPill = pill;
+      jumpToBottomPill.setAttribute(JUMP_TO_BOTTOM, "");
+      if (typeof ResizeObserver !== "undefined") {
+        jumpToBottomResizeObserver = new ResizeObserver(() => {
+          if (jumpToBottomMain) syncJumpToBottomWidth(jumpToBottomMain);
+        });
+        jumpToBottomResizeObserver.observe(main);
+        jumpToBottomResizeObserver.observe(parent);
+      }
+    }
+
+    const chat = main.getBoundingClientRect();
+    const containingBlock = parent.getBoundingClientRect();
+    if (!chat.width || !containingBlock.width) return;
+    const left = Math.round((chat.left - containingBlock.left) * 100) / 100;
+    const width = Math.round(chat.width * 100) / 100;
+    pill.style.setProperty(JUMP_TO_BOTTOM_LEFT, `${left}px`);
+    pill.style.setProperty(JUMP_TO_BOTTOM_WIDTH, `${width}px`);
+  }
+
   function channelPath(link) {
     try {
       return normalizedRoute(new URL(link.href, window.location.href).pathname);
@@ -880,6 +959,7 @@
     updateSidebarTogglePosition(mainBar, panel);
     syncWindowServerTitle(mainBar);
     syncNewMessagesWidth(context?.main);
+    syncJumpToBottomWidth(context?.main);
     syncSidebarTooltip();
   }
 
@@ -1107,6 +1187,7 @@
     clearPendingWindowServerTitle();
     clearWindowServerTitle();
     clearNewMessagesWidth();
+    clearJumpToBottomWidth();
     for (const [selector, attribute] of [
       [SERVER_SIDEBAR, SERVER_SIDEBAR],
       [SERVER_BANNER, SERVER_BANNER],
