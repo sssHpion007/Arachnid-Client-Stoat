@@ -21,7 +21,9 @@
   const CHANNEL_LIST = "data-arachnid-channel-list";
   const CHANNEL_GROUP = "data-arachnid-channel-group";
   const ACTIVE_CHANNEL = "data-arachnid-active-channel";
+  const PENDING_CHANNEL = "data-arachnid-pending-channel";
   const SIDEBAR_TOGGLE = "data-arachnid-sidebar-toggle";
+  const SIDEBAR_TOOLTIP = "data-arachnid-sidebar-tooltip";
   // Непустой невидимый запрос нужен только чтобы перевести sidebarState
   // в штатное состояние `search`; видимое поле при этом остаётся пустым.
   const OPEN_QUERY = "\u200b";
@@ -37,6 +39,14 @@
   let navigationResizeObserver = null;
   let navigationRoot = null;
   let navigationPanel = null;
+  let floatingObserver = null;
+  let floatingRoot = null;
+  // Keep the clicked row selected until the SPA route catches up; neutralize
+  // the old MenuButton variant until Solid updates its attention state.
+  let activeChannelLink = null;
+  let activeChannelClass = "";
+  let pendingChannel = null;
+  const pendingChannelLinks = new Map();
   let pendingFocus = false;
   let allowEmptySearch = false;
   let openRequested = false;
@@ -249,6 +259,91 @@
     else if (!active && element.hasAttribute(attribute)) element.removeAttribute(attribute);
   }
 
+  function channelPath(link) {
+    try {
+      return normalizedRoute(new URL(link.href, window.location.href).pathname);
+    } catch {
+      return "";
+    }
+  }
+
+  function clearPendingChannelLinks() {
+    for (const link of pendingChannelLinks.keys()) {
+      link.removeAttribute(PENDING_CHANNEL);
+    }
+    pendingChannelLinks.clear();
+  }
+
+  function clearPendingChannelTransition() {
+    pendingChannel = null;
+  }
+
+  function syncActiveChannel(panel, selectedLink = null) {
+    const links = [...panel.querySelectorAll('a[href*="/channel/"]')];
+    const currentPath = normalizedRoute();
+
+    for (const [link, previousClass] of pendingChannelLinks) {
+      if (!link.isConnected || link.className !== previousClass) {
+        pendingChannelLinks.delete(link);
+        link.removeAttribute(PENDING_CHANNEL);
+      }
+    }
+
+    const previousActiveLink = links.find((link) => link.hasAttribute(ACTIVE_CHANNEL));
+    const previousClassIsCurrent =
+      previousActiveLink === activeChannelLink &&
+      previousActiveLink?.className === activeChannelClass;
+    if (selectedLink && links.includes(selectedLink)) {
+      const previousLink =
+        previousActiveLink ?? links.find((link) => channelPath(link) === currentPath);
+      const selectedPath = channelPath(selectedLink);
+
+      if (previousLink && previousLink !== selectedLink && selectedPath !== currentPath) {
+        pendingChannelLinks.set(previousLink, previousLink.className);
+        mark(previousLink, PENDING_CHANNEL, true);
+      }
+      if (pendingChannelLinks.delete(selectedLink)) {
+        mark(selectedLink, PENDING_CHANNEL, false);
+      }
+      for (const link of links) mark(link, ACTIVE_CHANNEL, link === selectedLink);
+      activeChannelLink = selectedLink;
+      activeChannelClass = selectedLink.className;
+
+      clearPendingChannelTransition();
+      if (selectedPath && selectedPath !== currentPath) {
+        pendingChannel = { fromPath: currentPath, toPath: selectedPath };
+      }
+      return;
+    }
+
+    const optimisticPath =
+      pendingChannel && currentPath === pendingChannel.fromPath
+        ? pendingChannel.toPath
+        : null;
+    if (!optimisticPath) {
+      clearPendingChannelTransition();
+      if (
+        previousActiveLink &&
+        previousClassIsCurrent &&
+        channelPath(previousActiveLink) !== currentPath
+      ) {
+        pendingChannelLinks.set(previousActiveLink, previousActiveLink.className);
+        mark(previousActiveLink, PENDING_CHANNEL, true);
+      }
+    }
+
+    const activePath = optimisticPath ?? currentPath;
+    for (const link of links) {
+      const active = channelPath(link) === activePath;
+      if (active && pendingChannelLinks.delete(link)) {
+        mark(link, PENDING_CHANNEL, false);
+      }
+      mark(link, ACTIVE_CHANNEL, active);
+    }
+    activeChannelLink = links.find((link) => link.hasAttribute(ACTIVE_CHANNEL)) ?? null;
+    activeChannelClass = activeChannelLink?.className ?? "";
+  }
+
   function findChannelGroups(channelList) {
     // The default CategorySection is a direct child of the scroller; the
     // reorder zone contains the remaining sections. Each section owns a
@@ -287,6 +382,49 @@
 
     document.documentElement.style.setProperty("--arachnid-sidebar-toggle-x", `${x}px`);
     document.documentElement.style.setProperty("--arachnid-sidebar-toggle-y", `${y}px`);
+  }
+
+  function clearSidebarTooltip() {
+    for (const tooltip of document.querySelectorAll(`[${SIDEBAR_TOOLTIP}]`)) {
+      tooltip.removeAttribute(SIDEBAR_TOOLTIP);
+      tooltip.style.removeProperty("translate");
+    }
+  }
+
+  function syncSidebarTooltip() {
+    const root = floatingRoot?.isConnected ? floatingRoot : document.getElementById("floating");
+    const toggle = document.querySelector(`[${SIDEBAR_TOGGLE}]`);
+    const label = toggle?.getAttribute("aria-label")?.trim();
+    if (!root || !label) {
+      clearSidebarTooltip();
+      return;
+    }
+
+    const tooltip = [...root.children].find((item) => item.textContent.trim() === label) ?? null;
+    for (const item of root.querySelectorAll(`[${SIDEBAR_TOOLTIP}]`)) {
+      if (item === tooltip) continue;
+      item.removeAttribute(SIDEBAR_TOOLTIP);
+      item.style.removeProperty("translate");
+    }
+    if (tooltip) {
+      tooltip.style.removeProperty("translate");
+      tooltip.setAttribute(SIDEBAR_TOOLTIP, "");
+    }
+  }
+
+  function watchFloatingRoot() {
+    const root = document.getElementById("floating");
+    if (root === floatingRoot) return;
+
+    floatingObserver?.disconnect();
+    floatingObserver = null;
+    clearSidebarTooltip();
+    floatingRoot = root;
+    if (root) {
+      floatingObserver = new MutationObserver(syncSidebarTooltip);
+      floatingObserver.observe(root, { childList: true, subtree: true });
+    }
+    syncSidebarTooltip();
   }
 
   function syncNavigation() {
@@ -346,16 +484,7 @@
       }
       for (const group of channelGroups) mark(group, CHANNEL_GROUP, true);
 
-      const currentPath = normalizedRoute();
-      for (const link of panel.querySelectorAll('a[href*="/channel/"]')) {
-        let linkPath = "";
-        try {
-          linkPath = normalizedRoute(new URL(link.href, window.location.href).pathname);
-        } catch {
-          // Ignore malformed or non-navigation links.
-        }
-        mark(link, ACTIVE_CHANNEL, linkPath === currentPath);
-      }
+      syncActiveChannel(panel);
     }
 
     const serverRoute = /^\/server\/[^/]+(?:\/|$)/.test(normalizedRoute());
@@ -367,6 +496,7 @@
     }
     mark(toggle, SIDEBAR_TOGGLE, Boolean(toggle));
     updateSidebarTogglePosition(mainBar, panel);
+    syncSidebarTooltip();
   }
 
   function sync(ctx) {
@@ -469,8 +599,26 @@
   function onClick(event) {
     if (!enabled) return;
     const target = event.target instanceof Element ? event.target : event.target?.parentElement;
-    if (!target || target.closest(`[${SEARCH_INPUT}]`)) return;
+    if (!target) return;
 
+    const channelLink = target.closest('a[href*="/channel/"]');
+    const clickedAnchor = target.closest("a");
+    const unmodifiedChannelClick =
+      channelLink &&
+      clickedAnchor === channelLink &&
+      event.button === 0 &&
+      !event.defaultPrevented &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      (!channelLink.target || channelLink.target === "_self");
+    if (unmodifiedChannelClick) {
+      const panel = channelLink.closest(".channel_bar.server");
+      if (panel) syncActiveChannel(panel, channelLink);
+    }
+
+    if (target.closest(`[${SEARCH_INPUT}]`)) return;
     const ctx = contextFromTarget(target);
     if (!ctx) return;
 
@@ -500,7 +648,9 @@
     document.addEventListener("click", onClick, true);
     window.addEventListener("resize", syncNavigation);
     window.addEventListener("popstate", syncNavigation);
+    watchFloatingRoot();
     documentObserver = new MutationObserver((records) => {
+      if (!floatingRoot?.isConnected) watchFloatingRoot();
       syncNavigation();
       for (const record of records) {
         for (const node of record.addedNodes) {
@@ -535,6 +685,14 @@
     window.removeEventListener("popstate", syncNavigation);
     documentObserver?.disconnect();
     documentObserver = null;
+    floatingObserver?.disconnect();
+    floatingObserver = null;
+    floatingRoot = null;
+    clearSidebarTooltip();
+    clearPendingChannelTransition();
+    clearPendingChannelLinks();
+    activeChannelLink = null;
+    activeChannelClass = "";
     navigationObserver?.disconnect();
     navigationObserver = null;
     navigationResizeObserver?.disconnect();
@@ -547,6 +705,7 @@
       [CHANNEL_LIST, CHANNEL_LIST],
       [CHANNEL_GROUP, CHANNEL_GROUP],
       [ACTIVE_CHANNEL, ACTIVE_CHANNEL],
+      [PENDING_CHANNEL, PENDING_CHANNEL],
       [SIDEBAR_TOGGLE, SIDEBAR_TOGGLE],
     ]) {
       document.querySelectorAll(`[${selector}]`).forEach((element) => element.removeAttribute(attribute));

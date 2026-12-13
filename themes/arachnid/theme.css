@@ -571,6 +571,29 @@
   border-radius: 14px !important;
 }
 
+/* The route marker is updated before the SPA's channel props. Never let the
+   previous MenuButton `selected` variant flash its stock container meanwhile. */
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"]:not([data-arachnid-active-channel]) {
+  background: transparent !important;
+  transition: none !important;
+}
+
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-pending-channel] {
+  --color: var(--md-sys-color-outline) !important;
+  background: transparent !important;
+  color: var(--md-sys-color-outline) !important;
+  fill: var(--md-sys-color-outline) !important;
+  transition: none !important;
+}
+
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-pending-channel] .material-symbols-outlined {
+  color: var(--md-sys-color-outline) !important;
+  fill: var(--md-sys-color-outline) !important;
+}
+
 /* Invert the selected channel's existing Material container pair: use its
    current text color for the button and its current fill for the label/icon. */
 .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
@@ -580,6 +603,19 @@
   background: var(--md-sys-color-on-primary-container) !important;
   color: var(--md-sys-color-primary-container) !important;
   fill: var(--md-sys-color-primary-container) !important;
+  transition: none !important;
+}
+
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-active-channel] > img {
+  box-sizing: border-box;
+  flex: 0 0 24px;
+  width: 24px !important;
+  height: 24px !important;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--md-sys-color-primary-container);
+  object-fit: contain;
 }
 
 .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
@@ -638,11 +674,14 @@
     background: transparent !important;
   }
 
-  /* Replace Header's short content-row gradient with a full-height hover scrim. */
+  /* Replace Header's short content-row gradient with a full-card hover scrim.
+     Keep the one-pixel frame as an overlay so it doesn't leave an undimmed seam. */
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner] {
     position: relative;
     isolation: isolate;
+    border: 0 !important;
+    padding: 1px;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
@@ -659,7 +698,19 @@
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
-    [data-arachnid-server-banner]:hover::before {
+    [data-arachnid-server-banner]::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    box-sizing: border-box;
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner]:is(:hover, :focus-within)::before {
     opacity: 1;
   }
 
@@ -671,14 +722,18 @@
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
-    [data-arachnid-server-banner] > div > a {
+    [data-arachnid-server-banner] > div > a,
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] > div > button {
     opacity: 0;
     pointer-events: none;
     transition: opacity 150ms ease;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
-    [data-arachnid-server-banner]:hover > div > a {
+    [data-arachnid-server-banner]:is(:hover, :focus-within) > div > a,
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner]:is(:hover, :focus-within) > div > button {
     opacity: 1;
     pointer-events: auto;
   }
@@ -712,6 +767,22 @@
   [data-arachnid-sidebar-toggle] > svg:first-child:hover {
     background: var(--md-sys-color-surface-container-high);
     color: var(--md-sys-color-on-surface);
+  }
+
+  #floating [data-arachnid-sidebar-tooltip] {
+    position: fixed !important;
+    top: var(--arachnid-sidebar-toggle-y, 50%) !important;
+    left: calc(
+      var(
+        --arachnid-sidebar-toggle-x,
+        calc(var(--layout-width-server-sidebar, 56px) + var(--layout-width-channel-sidebar, 240px))
+      ) + 1px + 24px + var(--gap-md, 8px)
+    ) !important;
+    right: auto !important;
+    bottom: auto !important;
+    z-index: 10021 !important;
+    transform: translateY(-50%) !important;
+    translate: none !important;
   }
 }
 
