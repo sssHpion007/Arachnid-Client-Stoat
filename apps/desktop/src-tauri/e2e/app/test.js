@@ -1397,10 +1397,13 @@
       setPreviewFavourites(savedPreviewFavourites);
       picker.render();
       await frame();
-      previewCellFor("😂")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      // Оставить предпросмотр на другом эмодзи: дальнейшая проверка меню
+      // избранного должна читать оптимистическое состояние, а не старый
+      // беззвёздный предпросмотр 😂 из fixture.
+      previewCellFor("😀")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       await waitFor(() => {
         const name = previewNameElement();
-        return name?.textContent.trim() === ":joy:" &&
+        return name?.textContent.trim() === ":smile:" &&
           !name.parentElement?.querySelector(":scope > .material-symbols-outlined")
           ? name
           : null;
