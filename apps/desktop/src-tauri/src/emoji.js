@@ -402,6 +402,12 @@
   background: var(--md-sys-color-surface-container, Canvas);
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
+/* Stoat's Default category uses a filled 32 px mood symbol. */
+.arachnid-emoji-dock > .arachnid-emoji-rail-button > span {
+  font-size: 32px !important;
+  line-height: 1 !important;
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0 !important;
+}
 .arachnid-emoji-dock > .arachnid-emoji-rail-button[hidden] {
   display: flex;
   visibility: hidden;
@@ -410,6 +416,8 @@
   transform: translateY(100%);
   transition: transform 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
 }
+/* The native Default row is the final virtual row. Reclaim its hidden 40 px. */
+[data-arachnid-emoji-native-rail] { margin-bottom: -${CELL}px !important; }
 .arachnid-emoji-divider {
   flex-shrink: 0;
   height: 1px;
@@ -472,7 +480,40 @@
   width: 24px;
   height: 24px;
   flex-shrink: 0;
+  display: block;
   object-fit: contain;
+  transform: translateY(1px);
+}
+[data-arachnid-emoji-preview-icon] {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(1px);
+}
+[data-arachnid-emoji-preview-name-row] {
+  display: grid !important;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: var(--gap-sm);
+  align-items: center;
+  min-width: 0;
+}
+[data-arachnid-emoji-preview-name-row] > .material-symbols-outlined {
+  grid-column: 1;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  line-height: 1;
+}
+[data-arachnid-emoji-preview-name-row] > :not(.material-symbols-outlined) {
+  grid-column: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .arachnid-emoji-preview > span {
   min-width: 0;
@@ -937,6 +978,8 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
   /** Дополнить окно; возвращает, что сделать, когда оно закроется */
   function enhance(picker) {
     const { root, input, rail, railList, grid, gridList, preview } = picker;
+    const nativeRailAttribute = "data-arachnid-emoji-native-rail";
+    railList.setAttribute(nativeRailAttribute, "");
     input.dataset.arachnidEmoji = "";
 
     /**
@@ -1072,6 +1115,27 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
         )
       : null;
     preview?.after(ownPreview);
+
+    const nativePreviewAttribute = "data-arachnid-emoji-native-preview";
+    const nativePreviewIconAttribute = "data-arachnid-emoji-preview-icon";
+    const nativePreviewNameRowAttribute = "data-arachnid-emoji-preview-name-row";
+    function markNativePreview() {
+      if (!preview) return;
+      const name = Array.from(preview.querySelectorAll("span")).find(
+        (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
+      );
+      if (name?.parentElement && name.parentElement !== preview) {
+        name.parentElement.setAttribute(nativePreviewNameRowAttribute, "");
+      }
+      const iconBox = preview.firstElementChild?.firstElementChild;
+      iconBox?.setAttribute(nativePreviewIconAttribute, "");
+    }
+    const nativePreviewWatch = preview ? new MutationObserver(markNativePreview) : null;
+    if (preview) {
+      preview.setAttribute(nativePreviewAttribute, "");
+      markNativePreview();
+      nativePreviewWatch.observe(preview, { childList: true, subtree: true, characterData: true });
+    }
 
     function showOwnPreview(own) {
       if (!ownPreview) return;
@@ -1404,7 +1468,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       return button;
     };
 
-    const standardButton = railButton("standard", "emoji_emotions", text.standard, jumpToStandard);
+    const standardButton = railButton("standard", "mood", text.standard, jumpToStandard);
     const standardDock = h("div", { class: "arachnid-emoji-dock" }, standardButton);
     const categoryBlock = h(
       "div",
@@ -1525,6 +1589,13 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       closeMenu();
       resize.disconnect();
       nativeRailWatch.disconnect();
+      nativePreviewWatch?.disconnect();
+      preview?.removeAttribute(nativePreviewAttribute);
+      for (const marked of preview?.querySelectorAll(`[${nativePreviewIconAttribute}], [${nativePreviewNameRowAttribute}]`) ?? []) {
+        marked.removeAttribute(nativePreviewIconAttribute);
+        marked.removeAttribute(nativePreviewNameRowAttribute);
+      }
+      railList.removeAttribute(nativeRailAttribute);
       listWatch.disconnect();
       packWatch?.disconnect();
       window.removeEventListener("input", onInput);

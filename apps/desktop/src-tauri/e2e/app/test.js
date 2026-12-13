@@ -448,7 +448,15 @@
     const gridList = h("div", `position:relative;flex-shrink:0;height:${(standardRows + 1) * 40}px`);
     gridList.className = "virtual-container-e2e";
     const grid = h("div", "height:300px;overflow-y:scroll;scrollbar-width:none", gridList);
-    const column = h("div", "display:flex;flex-direction:column;width:360px", grid, h("div", "min-height:36px"));
+    const previewIcon = h("div", "width:24px;height:24px;flex-shrink:0");
+    const previewImage = h("img", "width:100%;height:100%;object-fit:contain");
+    previewIcon.append(previewImage);
+    const previewName = h("span", "display:block;font-size:14px;font-weight:600;line-height:1.2");
+    const previewNameRow = h("div", "display:flex;align-items:center;gap:4px;min-width:0", previewName);
+    const previewDetails = h("div", "min-width:0", previewNameRow);
+    const previewContent = h("div", "display:flex;align-items:center;gap:4px;flex:1;min-width:0", previewIcon, previewDetails);
+    const preview = h("div", "display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:36px;padding:4px 16px;box-sizing:border-box", previewContent);
+    const column = h("div", "display:flex;flex-direction:column;width:360px", grid, preview);
     const base = h(
       "div",
       "position:fixed;left:0;top:0;width:400px;height:400px;display:flex;flex-direction:column",
@@ -458,6 +466,18 @@
     const codes = ["1f600", "1f602", "1f60d", "1f618", "1f923", "1f44d", "1f525", "1f389"];
     const NAMES = [["😀", "smile"], ["😂", "joy"], ["🏁", "chequered-flag"]];
     const picked = [];
+
+    function showNativePreview(alt, code) {
+      const name = NAMES.find(([emoji]) => emoji === alt)?.[1] ?? "emoji";
+      previewImage.alt = alt;
+      previewImage.src = emoji("twemoji", code);
+      previewName.textContent = `:${name}:`;
+      const star = emojiPickerState.favourites.has(alt)
+        ? h("span", "display:block;font-size:24px;line-height:1;font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0", "star")
+        : null;
+      if (star) star.className = "material-symbols-outlined";
+      previewNameRow.replaceChildren(...(star ? [star, previewName] : [previewName]));
+    }
 
     function sectionItem(id, iconName, index) {
       const row = h("div", `position:absolute;left:0;top:${index * 40}px;width:40px;height:40px;display:flex;align-items:center;justify-content:center`);
@@ -470,13 +490,25 @@
       return row;
     }
 
+    function serverItem(index) {
+      const row = h("div", `position:absolute;left:0;top:${index * 40}px;width:40px;height:40px`);
+      row.setAttribute("role", "listitem");
+      row.dataset.e2eServer = String(index);
+      return row;
+    }
+
     function renderRail() {
-      const sections = [];
-      if (emojiPickerState.favourites.size) sections.push(["favourites", "star"]);
-      if (emojiPickerState.used.size) sections.push(["top", "history"]);
-      sections.push(["default", "mood"]);
-      railList.style.height = `${Math.max(480, sections.length * 40)}px`;
-      railList.replaceChildren(...sections.map(([id, iconName], index) => sectionItem(id, iconName, index)));
+      const items = [];
+      if (emojiPickerState.favourites.size) items.push({ kind: "section", id: "favourites", icon: "star" });
+      if (emojiPickerState.used.size) items.push({ kind: "section", id: "top", icon: "history" });
+      for (let index = 0; index < 11; index++) items.push({ kind: "server" });
+      items.push({ kind: "section", id: "default", icon: "mood" });
+      railList.style.height = `${items.length * 40}px`;
+      railList.replaceChildren(
+        ...items.map((item, index) =>
+          item.kind === "server" ? serverItem(index) : sectionItem(item.id, item.icon, index),
+        ),
+      );
     }
 
     function cell(column, row, alt, code) {
@@ -485,6 +517,7 @@
       img.alt = alt;
       img.src = emoji("twemoji", code);
       const element = h("div", `position:absolute;width:40px;height:40px;transform:translate(${column * 40}px, ${row * 40}px)`, img);
+      element.addEventListener("mouseover", () => showNativePreview(alt, code));
       element.addEventListener("click", (event) => {
         if (event.altKey) {
           if (emojiPickerState.favourites.has(alt)) emojiPickerState.favourites.delete(alt);
@@ -554,7 +587,8 @@
     renderRail();
     input.addEventListener("input", render);
     render();
-    return { base, input, rail, railList, grid, gridList, render, picked };
+    showNativePreview("😀", codes[0]);
+    return { base, input, rail, railList, grid, gridList, preview, render, renderRail, picked };
   }
   /** Правый щелчок по элементу; false — обработчик отменил меню браузера */
   function rightClick(target) {
@@ -1168,12 +1202,18 @@
       await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
       const railBox = picker.rail.getBoundingClientRect();
       const buttonBox = standardButton?.getBoundingClientRect();
+      const standardIcon = standardButton?.firstElementChild;
       const docked = {
         visible: Boolean(buttonShown && standardButton && !standardButton.hidden),
         bottom: buttonBox && Math.round(railBox.bottom - buttonBox.bottom),
         height: buttonBox && Math.round(buttonBox.height),
         width: buttonBox && Math.round(buttonBox.width),
         opaque: standardButton ? getComputedStyle(standardButton).backgroundColor !== "rgba(0, 0, 0, 0)" : false,
+        icon: standardIcon && {
+          glyph: standardIcon.textContent.trim(),
+          size: getComputedStyle(standardIcon).fontSize,
+          variation: getComputedStyle(standardIcon).fontVariationSettings,
+        },
       };
       standardButton?.click();
       const jumped = await waitFor(() => standardButton?.hidden, 3000, 25);
@@ -1187,6 +1227,9 @@
           docked.height === 40 &&
           docked.width === 40 &&
           docked.opaque &&
+          docked.icon?.glyph === "mood" &&
+          docked.icon.size === "32px" &&
+          /FILL.{0,5}1/.test(docked.icon.variation) &&
           jumped &&
           categoriesTop >= 0 &&
           categoriesTop < railBox.height - 40 &&
@@ -1208,6 +1251,25 @@
           picker.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button').length === 8 &&
           picker.rail.querySelectorAll(".arachnid-emoji-dock > .arachnid-emoji-rail-button").length === 1,
         { hiddenDefault, buttons: railButtons().length, defaultDisplay: nativeDefault && getComputedStyle(nativeDefault).display },
+      );
+      const nativeRailHeight = Number.parseFloat(picker.railList.style.height);
+      const nativeDefaultTop = Number.parseFloat(nativeDefault?.style.top ?? "NaN");
+      const nativeRailGap = Math.round(categoryBlock.getBoundingClientRect().top - picker.railList.getBoundingClientRect().bottom);
+      const defaultSlot = {
+        icon: docked.icon,
+        defaultAtEnd: nativeDefaultTop + 40 === nativeRailHeight,
+        marginBottom: getComputedStyle(picker.railList).marginBottom,
+        categoryOffset: nativeRailGap,
+      };
+      await check(
+        "окно эмодзи: штатный mood совпадает с Stoat, пустое место скрытого Default убрано",
+        docked.icon?.glyph === "mood" &&
+          docked.icon.size === "32px" &&
+          /FILL.{0,5}1/.test(docked.icon.variation) &&
+          defaultSlot.defaultAtEnd &&
+          defaultSlot.marginBottom === "-40px" &&
+          defaultSlot.categoryOffset <= -32,
+        defaultSlot,
       );
       picker.grid.scrollTop = 0;
       await frame();
@@ -1267,6 +1329,83 @@
         "окно эмодзи: картинки тем же набором, что у for-web",
         images.length > 0 && images.every((image) => image.src.includes("/emoji/twemoji/")),
         images[0]?.src,
+      );
+
+      const previewCell = Array.from(picker.gridList.querySelectorAll("img.emoji"))
+        .find((image) => image.alt === "😀")?.parentElement;
+      const previewNameElement = () =>
+        Array.from(picker.preview.querySelectorAll("span")).find(
+          (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
+        );
+      const hoverPreviewCell = () => previewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      hoverPreviewCell();
+      const plainPreviewName = await waitFor(() => {
+        const name = previewNameElement();
+        return name?.parentElement?.hasAttribute("data-arachnid-emoji-preview-name-row") ? name : null;
+      }, 3000, 25);
+      const previewIconBox = picker.preview.querySelector("[data-arachnid-emoji-preview-icon]");
+      const plainPreviewRect = plainPreviewName?.getBoundingClientRect();
+      const previewIconRect = previewIconBox?.getBoundingClientRect();
+      const plainPreviewMetrics = {
+        nameLeft: plainPreviewRect?.left,
+        verticalCenterDelta: plainPreviewRect && previewIconRect
+          ? previewIconRect.top + previewIconRect.height / 2 - (plainPreviewRect.top + plainPreviewRect.height / 2)
+          : null,
+      };
+      const savedPreviewFavourites = [...emojiPickerState.favourites];
+      emojiPickerState.favourites.add("😀");
+      picker.renderRail();
+      hoverPreviewCell();
+      const favouritePreviewName = await waitFor(() => {
+        const name = previewNameElement();
+        return name?.parentElement?.querySelector(":scope > .material-symbols-outlined") ? name : null;
+      }, 3000, 25);
+      const favouritePreviewRect = favouritePreviewName?.getBoundingClientRect();
+      const favouriteIconRect = previewIconBox?.getBoundingClientRect();
+      const favouritePreviewMetrics = {
+        nameLeft: favouritePreviewRect?.left,
+        verticalCenterDelta: favouritePreviewRect && favouriteIconRect
+          ? favouriteIconRect.top + favouriteIconRect.height / 2 - (favouritePreviewRect.top + favouritePreviewRect.height / 2)
+          : null,
+      };
+      emojiPickerState.favourites.clear();
+      for (const alt of savedPreviewFavourites) emojiPickerState.favourites.add(alt);
+      picker.renderRail();
+      hoverPreviewCell();
+      await waitFor(() => {
+        const name = previewNameElement();
+        return name && !name.parentElement?.querySelector(":scope > .material-symbols-outlined");
+      }, 3000, 25);
+      picker.render();
+      await frame();
+      const standardPreviewCell = standard.querySelector(".arachnid-emoji-cell:not([hidden])");
+      standardPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      await frame();
+      const ownPreview = picker.preview.nextElementSibling;
+      const ownPreviewImageRect = ownPreview?.querySelector("img")?.getBoundingClientRect();
+      const ownPreviewNameRect = ownPreview?.querySelector("span")?.getBoundingClientRect();
+      const ownPreviewCenterDelta = ownPreviewImageRect && ownPreviewNameRect
+        ? ownPreviewImageRect.top + ownPreviewImageRect.height / 2 - (ownPreviewNameRect.top + ownPreviewNameRect.height / 2)
+        : null;
+      const previewNameShift = Math.abs(favouritePreviewMetrics.nameLeft - plainPreviewMetrics.nameLeft);
+      await check(
+        "окно эмодзи: имя не смещается при появлении звезды, значок emoji выровнен по центру",
+        Boolean(plainPreviewName && favouritePreviewName && previewIconBox) &&
+          Number.isFinite(previewNameShift) &&
+          previewNameShift <= 1 &&
+          Number.isFinite(plainPreviewMetrics.verticalCenterDelta) &&
+          Math.abs(plainPreviewMetrics.verticalCenterDelta) <= 1.1 &&
+          Number.isFinite(favouritePreviewMetrics.verticalCenterDelta) &&
+          Math.abs(favouritePreviewMetrics.verticalCenterDelta) <= 1.1 &&
+          Boolean(ownPreview && !ownPreview.hasAttribute("data-arachnid-emoji-hidden")) &&
+          Number.isFinite(ownPreviewCenterDelta) &&
+          Math.abs(ownPreviewCenterDelta) <= 1.1,
+        {
+          plain: plainPreviewMetrics,
+          favourite: favouritePreviewMetrics,
+          nameShift: previewNameShift,
+          ownPreviewCenterDelta,
+        },
       );
 
       // Щелчок по своей ячейке доходит до ячейки for-web (через поиск), а
