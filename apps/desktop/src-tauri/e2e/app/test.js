@@ -27,9 +27,9 @@
 //    помещается в строку списка, с зазором до карточки участника; поиск
 //    открывает боковую панель по клику, изолирует прокрутку результатов и
 //    проверяет геометрию панелей; NewMessages и JumpToBottom заполняют ширину
-//    чата при узких контейнерах, плашка сервера центрирована с общим gap от окна
-//    до чата, значки четырёх действий рейки контурные; у рейки есть левый
-//    отступ, а панели бесед и каналов остаются отдельно;
+//    чата при узких контейнерах, плашка сервера по центру между окном и чатом
+//    без дополнительной полосы под заголовком; четыре действия рейки контурные,
+//    у рейки есть левый отступ, а панели бесед и каналов остаются отдельно;
 // 4. переключатель GIF/Emoji оформлен как segmented control и проверен в обе
 //    стороны; избранные GIF: чтение и запись официального account-sync `favourites`,
 //    проверка конфликта и сохранности эмодзи; штатная категория Stoat открывает
@@ -3266,6 +3266,10 @@ ${sidebarGroup("", [
         const titlebarRootBox = titlebarRootProbe.getBoundingClientRect();
         const chatContainerBox = chatContainerProbe.getBoundingClientRect();
         const titlebarGap = Number.parseFloat(getComputedStyle(titlebarRootProbe).getPropertyValue("--gap-md"));
+        const titlebarTargetGap = titlebarBadgeBox
+          ? Math.round(((chatContainerBox.top - titlebarRootBox.top - titlebarBadgeBox.height) / 2) * 100) / 100
+          : null;
+        const titlebarTrailingMargin = getComputedStyle(titlebarMotionProbe).marginBlockEnd;
         const titlebarIconProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-icon]");
         const titlebarNameProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-name]");
         const serverMainBarStyle = getComputedStyle(serverMainBarProbe);
@@ -3314,6 +3318,8 @@ ${sidebarGroup("", [
                   100,
               ) / 100
             : null,
+          equalGapTarget: titlebarTargetGap,
+          titlebarTrailingMargin,
           themeGap: titlebarGap,
           badgeBorderWidth: titlebarBadgeStyle?.borderTopWidth ?? null,
           badgeRadius: titlebarBadgeStyle?.borderTopLeftRadius ?? null,
@@ -3399,15 +3405,16 @@ ${sidebarGroup("", [
           containsSecondServerEntry: serverRailProbe.contains(nextServerLinkProbe),
         };
         await check(
-          "заголовок окна: плашка сервера центрирована, до окна и контейнера чата одинаковый gap",
+          "заголовок окна: плашка центрирована между окном и чатом без пустой полосы",
           titlebarMetrics.customFrame &&
             titlebarMetrics.titlebarMarked &&
             titlebarMetrics.badgeInCustomTitlebar &&
             titlebarMetrics.title === serverNameProbe &&
             titlebarMetrics.iconMirrorsServer &&
             Math.abs(titlebarMetrics.centerOffset) < 0.5 &&
-            Math.abs(titlebarMetrics.windowToBadgeGap - titlebarMetrics.themeGap) < 0.5 &&
-            Math.abs(titlebarMetrics.badgeToChatGap - titlebarMetrics.themeGap) < 0.5 &&
+            Math.abs(titlebarMetrics.windowToBadgeGap - titlebarMetrics.equalGapTarget) < 0.5 &&
+            Math.abs(titlebarMetrics.badgeToChatGap - titlebarMetrics.equalGapTarget) < 0.5 &&
+            titlebarMetrics.titlebarTrailingMargin === "0px" &&
             Math.abs(titlebarMetrics.badgeCenterOffset) < 0.5 &&
             titlebarMetrics.badgeBorderWidth === "1px" &&
             titlebarMetrics.badgeRadius === "10px" &&

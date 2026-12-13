@@ -1,23 +1,16 @@
 /* Arachnid's rounded-square controls: order and state colors belong to this theme. */
 
-/* Center the active server identity in the native custom titlebar. It is a
-   drag-safe badge, balanced between the existing brand and window controls. */
+/* Center the active server identity in the native custom titlebar. Avoid a
+   trailing row margin; its transparent area appears as a stripe underneath. */
 .app_root [data-arachnid-window-titlebar] {
   position: relative !important;
-}
-
-/* Titlebar.tsx animates a 29px row; reserve only the extra space needed for a
-   25px badge plus the theme's normal gap, without overriding that animation. */
-@media (min-width: 521px) {
-  .app_root > :first-child:has(> [data-arachnid-window-titlebar]) {
-    margin-block-end: calc(var(--gap-md, 8px) - 4px) !important;
-  }
 }
 
 [data-arachnid-window-server-title] {
   position: absolute;
   z-index: 3;
-  top: var(--gap-md, 8px);
+  /* Titlebar row 29px + the chat's gap, less this 25px badge, divided evenly. */
+  top: calc(2px + var(--gap-md, 8px) / 2);
   left: 50%;
   box-sizing: border-box;
   display: flex;
