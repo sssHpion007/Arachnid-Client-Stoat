@@ -14,7 +14,8 @@
 //    набор выбирается вручную;
 // 3. выбранный вручную набор остаётся; окно выбора эмодзи получает разделы
 //    стандартных эмодзи в колонке, оставляет штатные Favourites и Frequently
-//    Used, прячет штатный Default и не добавляет дубликатов; заголовки своих
+//    Used, скрывает штатный Default и возвращает нижнюю кнопку перехода к
+//    разделам без дубликатов; заголовки собственных
 //    разделов в сетке виртуальны, щелчок по эмодзи доходит до ячейки for-web,
 //    а прокрутка не заставляет клиент искать окно по всему документу; меню
 //    избранного использует штатный Alt-click for-web; команда сохранения
@@ -1157,9 +1158,41 @@
       // окно выбора эмодзи
       const picker = emojiPicker();
       document.getElementById("floating").append(picker.base);
-      const railButtons = () => picker.rail.querySelectorAll(".arachnid-emoji-rail-button:not([hidden])");
+      const railButtons = () => picker.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button:not([hidden])');
       const enhanced = await waitFor(() => railButtons().length === 8, 5000, 50);
-      await check("окно эмодзи: только разделы стандартных эмодзи добавлены в рейку", enhanced, railButtons().length);
+      await check("окно эмодзи: разделы стандартных эмодзи добавлены в рейку", enhanced, railButtons().length);
+
+      const standardButton = picker.rail.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
+      const categoryBlock = picker.rail.querySelector('[data-arachnid-emoji-rail="categories"]');
+      const buttonShown = await waitFor(() => standardButton && !standardButton.hidden, 3000, 25);
+      await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
+      const railBox = picker.rail.getBoundingClientRect();
+      const buttonBox = standardButton?.getBoundingClientRect();
+      const docked = {
+        visible: Boolean(buttonShown && standardButton && !standardButton.hidden),
+        bottom: buttonBox && Math.round(railBox.bottom - buttonBox.bottom),
+        height: buttonBox && Math.round(buttonBox.height),
+        width: buttonBox && Math.round(buttonBox.width),
+        opaque: standardButton ? getComputedStyle(standardButton).backgroundColor !== "rgba(0, 0, 0, 0)" : false,
+      };
+      standardButton?.click();
+      const jumped = await waitFor(() => standardButton?.hidden, 3000, 25);
+      const categoriesTop = categoryBlock && Math.round(categoryBlock.getBoundingClientRect().top - railBox.top);
+      picker.rail.scrollTop = 0;
+      const returned = await waitFor(() => standardButton && !standardButton.hidden, 3000, 25);
+      await check(
+        "окно эмодзи: кнопка стандартных внизу, переводит к разделам и возвращается при прокрутке вверх",
+        docked.visible &&
+          docked.bottom === 0 &&
+          docked.height === 40 &&
+          docked.width === 40 &&
+          docked.opaque &&
+          jumped &&
+          categoriesTop >= 0 &&
+          categoriesTop < railBox.height - 40 &&
+          returned,
+        { ...docked, jumped, categoriesTop, returned },
+      );
 
       const nativeSection = (id) => picker.railList.querySelector(`[data-e2e-section="${id}"]`);
       const nativeDefault = nativeSection("default");
@@ -1169,10 +1202,11 @@
         25,
       );
       await check(
-        "окно эмодзи: штатный Default скрыт, собственной кнопки стандартных нет",
+        "окно эмодзи: штатный Default скрыт без дубликата созданных разделов",
         hiddenDefault &&
-          !picker.rail.querySelector(".arachnid-emoji-dock") &&
-          !picker.rail.querySelector('.arachnid-emoji-rail-button[title="Standard emojis"], .arachnid-emoji-rail-button[title="Стандартные эмодзи"]'),
+          Boolean(standardButton) &&
+          picker.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button').length === 8 &&
+          picker.rail.querySelectorAll(".arachnid-emoji-dock > .arachnid-emoji-rail-button").length === 1,
         { hiddenDefault, buttons: railButtons().length, defaultDisplay: nativeDefault && getComputedStyle(nativeDefault).display },
       );
       picker.grid.scrollTop = 0;
@@ -1266,11 +1300,12 @@
         variation: getComputedStyle(topIcon).fontVariationSettings,
       };
       await check(
-        "часто используемые: штатная Frequently Used, прежний компактный значок schedule",
+        "Frequently Used: штатный значок history не заменяется на schedule",
         Boolean(officialTop && topHeading && topUse) &&
-          topIconStyle?.glyph === "schedule" &&
-          topIconStyle.size === "22px" &&
+          topIconStyle?.glyph === "history" &&
+          topIconStyle.size === "32px" &&
           /FILL.{0,5}0/.test(topIconStyle.variation) &&
+          topIcon?.getAttribute("data-arachnid-emoji-section-icon") === "history" &&
           !picker.grid.querySelector("[data-arachnid-emoji-frequent]") &&
           !picker.rail.querySelector('[data-arachnid-emoji-rail="top"]') &&
           railButtons().length === 8,
@@ -1282,7 +1317,7 @@
       await frame();
       picker.render();
       await waitFor(() => flags.hasAttribute("data-active"), 2000, 50);
-      await check("окно эмодзи: переход к флагам и подсветка раздела", flags.hasAttribute("data-active"), picker.grid.scrollTop);
+      await check("окно эмодзи: переход к флагам отмечает активный раздел", flags.hasAttribute("data-active"), picker.grid.scrollTop);
       const flagsTitle = Array.from(standard.querySelectorAll('[role="heading"]')).find((title) => ["Флаги", "Flags"].includes(title.textContent));
       await check("окно эмодзи: заголовок «Флаги» вверху сетки", Boolean(flagsTitle) && Math.abs(top(flagsTitle)) < 1, {
         headings: headings(),
@@ -1369,13 +1404,14 @@
         variation: getComputedStyle(favouriteIcon).fontVariationSettings,
       };
       await check(
-        "избранное: используется штатная Favourites Stoat с компактной контурной star",
+        "Favourites: штатный значок star сохраняет исходный размер и заливку",
         !emojiMenu() &&
           Boolean(officialFavourite && favouriteHeading && nativeFavouriteImage) &&
           picker.picked.length === pickedBeforeFavorite &&
           favouriteIconStyle?.glyph === "star" &&
-          favouriteIconStyle.size === "22px" &&
-          /FILL.{0,5}0/.test(favouriteIconStyle.variation) &&
+          favouriteIconStyle.size === "32px" &&
+          /FILL.{0,5}1/.test(favouriteIconStyle.variation) &&
+          favouriteIcon?.getAttribute("data-arachnid-emoji-section-icon") === "star" &&
           !picker.grid.querySelector("[data-arachnid-emoji-favorites], [data-arachnid-emoji-frequent]") &&
           !picker.rail.querySelector('[data-arachnid-emoji-rail="top"]') &&
           railButtons().length === 8,
@@ -1429,7 +1465,7 @@
       document.getElementById("floating").append(again.base);
       const reopened = await waitFor(() => again.rail.querySelector(".arachnid-emoji-rail-button"), 5000, 50);
       const againButtons = await waitFor(
-        () => again.rail.querySelectorAll(".arachnid-emoji-rail-button:not([hidden])").length === 8,
+        () => again.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button:not([hidden])').length === 8,
         3000,
         25,
       );
@@ -1460,8 +1496,14 @@
           ["Убрать из избранного", "Remove from Favorites"].includes(removeLabel) &&
           favouriteRemoved &&
           !again.grid.querySelector("[data-arachnid-emoji-favorites], [data-arachnid-emoji-frequent]") &&
-          again.rail.querySelectorAll(".arachnid-emoji-rail-button:not([hidden])").length === 8,
-        { reopened: Boolean(reopened), kept, removeLabel, removed: favouriteRemoved, buttons: again.rail.querySelectorAll(".arachnid-emoji-rail-button").length },
+          again.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button:not([hidden])').length === 8,
+        {
+          reopened: Boolean(reopened),
+          kept,
+          removeLabel,
+          removed: favouriteRemoved,
+          categoryButtons: again.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button').length,
+        },
       );
       again.base.remove();
 
@@ -2268,6 +2310,81 @@ ${sidebarGroup("", [
       const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:arachnid"]'), 3000, 50);
       await frame();
       await frame();
+
+      const savedEmojiFavourites = [...emojiPickerState.favourites];
+      const savedEmojiUses = [...emojiPickerState.used];
+      emojiPickerState.favourites.add("😂");
+      emojiPickerState.used.add("😀");
+      const themedEmojiPicker = emojiPicker();
+      document.getElementById("floating").append(themedEmojiPicker.base);
+      const themedPickerEnhanced = await waitFor(
+        () => themedEmojiPicker.input.dataset.arachnidEmoji !== undefined,
+        5000,
+        25,
+      );
+      const themedNativeFavourite = themedEmojiPicker.railList.querySelector('[data-e2e-section="favourites"]');
+      const themedNativeFrequent = themedEmojiPicker.railList.querySelector('[data-e2e-section="top"]');
+      const themedStar = themedNativeFavourite?.querySelector(".material-symbols-outlined");
+      const themedHistory = themedNativeFrequent?.querySelector(".material-symbols-outlined");
+      const scheduleProbe = document.createElement("span");
+      scheduleProbe.className = "material-symbols-outlined";
+      scheduleProbe.dataset.arachnidEmojiSectionIcon = "schedule";
+      scheduleProbe.style.fontSize = "12px";
+      scheduleProbe.textContent = "schedule";
+      document.getElementById("floating").append(scheduleProbe);
+      for (const symbol of [themedStar, themedHistory]) if (symbol) symbol.style.fontSize = "12px";
+      const nativeIconStyles = {
+        favourite: themedStar && {
+          glyph: themedStar.textContent.trim(),
+          size: getComputedStyle(themedStar).fontSize,
+          marker: themedStar.getAttribute("data-arachnid-emoji-section-icon"),
+        },
+        frequent: themedHistory && {
+          glyph: themedHistory.textContent.trim(),
+          size: getComputedStyle(themedHistory).fontSize,
+          marker: themedHistory.getAttribute("data-arachnid-emoji-section-icon"),
+        },
+        schedule: getComputedStyle(scheduleProbe).fontSize,
+      };
+      const themedCategories = themedEmojiPicker.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button');
+      const themedLastCategory = themedCategories[themedCategories.length - 1];
+      themedLastCategory?.click();
+      const themedActiveCategory = await waitFor(
+        () => themedLastCategory?.hasAttribute("data-active") ? themedLastCategory : null,
+        3000,
+        25,
+      );
+      const activeCategoryIcon = themedActiveCategory?.firstElementChild;
+      const activeCategoryStyle = activeCategoryIcon && {
+        background: getComputedStyle(activeCategoryIcon).backgroundColor,
+        color: getComputedStyle(activeCategoryIcon).color,
+      };
+      const themeEmojiRules =
+        themeStyle?.textContent.includes('.arachnid-emoji-rail-button[data-active] > span') &&
+        themeStyle?.textContent.includes('[data-arachnid-emoji-section-icon="star"]') &&
+        themeStyle?.textContent.includes('[data-arachnid-emoji-section-icon="schedule"]');
+      const activeBackground = activeCategoryStyle?.background !== "rgba(0, 0, 0, 0)" && activeCategoryStyle?.background !== "transparent";
+      await check(
+        "тема оформляет star/schedule в исходном glyph без подмены, выделяет активную категорию фоном",
+        themedPickerEnhanced &&
+          themeEmojiRules &&
+          nativeIconStyles.favourite?.glyph === "star" &&
+          nativeIconStyles.favourite.size === "32px" &&
+          nativeIconStyles.favourite.marker === "star" &&
+          nativeIconStyles.frequent?.glyph === "history" &&
+          nativeIconStyles.frequent.size === "32px" &&
+          nativeIconStyles.frequent.marker === "history" &&
+          nativeIconStyles.schedule === "32px" &&
+          Boolean(themedActiveCategory && activeBackground),
+        { themedPickerEnhanced, nativeIconStyles, activeCategoryStyle, themeEmojiRules },
+      );
+      scheduleProbe.remove();
+      themedEmojiPicker.base.remove();
+      emojiPickerState.favourites.clear();
+      emojiPickerState.used.clear();
+      for (const alt of savedEmojiFavourites) emojiPickerState.favourites.add(alt);
+      for (const alt of savedEmojiUses) emojiPickerState.used.add(alt);
+
       const currentTabListProbe = document.createElement("nav");
       currentTabListProbe.setAttribute("role", "tablist");
       currentTabListProbe.style.cssText = "position:fixed;left:-10000px;top:0;width:400px;visibility:hidden;";

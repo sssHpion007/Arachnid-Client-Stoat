@@ -512,6 +512,21 @@
   outline-offset: -2px;
 }
 
+/* Keep Stoat's emoji-picker category glyphs and original fill variants; the
+   marker is metadata only, and the native symbol text is never rewritten. */
+[data-arachnid-emoji-section-icon="star"],
+[data-arachnid-emoji-section-icon="schedule"],
+[data-arachnid-emoji-section-icon="history"] {
+  font-size: 32px !important;
+  line-height: 1 !important;
+}
+
+/* The active standard-emoji category uses the theme's selected-container chip. */
+.arachnid-emoji-rail-button[data-active] > span {
+  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-secondary-container);
+}
+
 /* Use the same moving two-way segmented control for the GIF/Emoji tabs. The
    current TabGroup is identified by role=tablist; CompositionButton keeps the
    same appearance in clients that still render the legacy picker row. */

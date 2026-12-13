@@ -4,10 +4,10 @@
 // У for-web (EmojiPicker.tsx) слева от сетки — колонка категорий и серверов,
 // а стандартные эмодзи идут одним списком под заголовком «Default». Плагин
 // оставляет штатные синхронизируемые Stoat-категории `Favourites` и
-// `Frequently Used` в рейке и сетке, меняет их значки на прежние значки
-// плагина (звезда и часы) компактного размера и скрывает штатную кнопку
-// `Default`. Собственные дубликаты этих категорий и кнопку перехода к
-// стандартным эмодзи плагин не создаёт.
+// `Frequently Used` в рейке и сетке без подмены их исходных значков, скрывает
+// штатную кнопку `Default` и добавляет нижнюю кнопку перехода к созданным
+// разделам стандартных эмодзи. Собственные дубликаты account-категорий
+// плагин не создаёт.
 //
 // * Стандартные эмодзи разбиты на разделы с заголовками так же, как в
 //   Discord: люди, природа, еда, занятия, путешествия, предметы, символы,
@@ -381,9 +381,34 @@
   color: var(--md-sys-color-on-surface);
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
 }
-.arachnid-emoji-rail-button[data-active] > span {
-  color: var(--md-sys-color-on-secondary-container);
-  background: var(--md-sys-color-secondary-container);
+.arachnid-emoji-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  height: 0;
+  /* у колонки for-web — промежуток между элементами, у этого блока его нет */
+  margin-top: calc(-1 * var(--gap-sm, 0px));
+}
+/* Как unicodeShortcut в Discord: полоса во всю ширину колонки с линией
+   сверху и фоном окна, значок — как у остальных кнопок колонки. Прячется,
+   уезжая вниз за край колонки. */
+.arachnid-emoji-dock > .arachnid-emoji-rail-button {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.arachnid-emoji-dock > .arachnid-emoji-rail-button[hidden] {
+  display: flex;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(100%);
+  transition: transform 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
 }
 .arachnid-emoji-divider {
   flex-shrink: 0;
@@ -392,10 +417,6 @@
   background: var(--md-sys-color-outline-variant);
 }
 [data-arachnid-emoji-default] { display: none !important; }
-[data-arachnid-emoji-section-icon] {
-  font-size: 22px !important;
-  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0 !important;
-}
 .arachnid-emoji-standard[hidden],
 .arachnid-emoji-cell[hidden] { display: none; }
 .arachnid-emoji-title {
@@ -1094,9 +1115,8 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
         }
 
         item.setAttribute(nativeSectionAttribute, section);
-        symbol.setAttribute(nativeSectionIconAttribute, "");
-        const iconName = section === "top" ? "schedule" : "star";
-        if (symbol.textContent.trim() !== iconName) symbol.textContent = iconName;
+        // Маркер нужен только теме для оформления; текст штатного значка не меняем.
+        symbol.setAttribute(nativeSectionIconAttribute, glyph);
       }
     }
 
@@ -1367,6 +1387,12 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       scrollGrid(sectionTop(index));
     }
 
+    function jumpToStandard() {
+      const inStandard = !filtering() && CATEGORIES.some((category) => category.id === activeSection());
+      if (!inStandard) jumpToCategory(0);
+      rail.scrollTop += categoryBlock.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+    }
+
     const buttons = new Map();
     const railButton = (id, iconName, label, onClick) => {
       const button = h(
@@ -1378,6 +1404,8 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       return button;
     };
 
+    const standardButton = railButton("standard", "emoji_emotions", text.standard, jumpToStandard);
+    const standardDock = h("div", { class: "arachnid-emoji-dock" }, standardButton);
     const categoryBlock = h(
       "div",
       { class: "arachnid-emoji-rail", "data-arachnid-emoji-rail": "categories" },
@@ -1386,7 +1414,17 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
         railButton(category.id, category.icon, text[category.id], () => jumpToCategory(index)),
       ),
     );
-    railList.after(categoryBlock);
+    railList.after(standardDock, categoryBlock);
+
+    // Кнопка внизу колонки видна, пока пользовательские разделы вне рейки.
+    standardButton.hidden = true;
+    const categoryWatch = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) standardButton.hidden = entry.isIntersecting;
+      },
+      { root: rail },
+    );
+    categoryWatch.observe(categoryBlock);
 
     // ─────────────────────────── прокрутка ───────────────────────────
     // Размеры сетки читаются не при каждой прокрутке: чтение заставляет
