@@ -66,6 +66,8 @@
   let titlebarRoute = null;
   let titlebarCustomFrame = null;
   let titlebarDirty = true;
+  let pendingWindowServerTitle = null;
+  let pendingWindowServerTitleTimer = 0;
   // Keep the clicked row selected until the SPA route catches up; neutralize
   // the old MenuButton variant until Solid updates its attention state.
   let activeChannelLink = null;
@@ -374,6 +376,13 @@
     }
   }
 
+  function serverLinkForId(mainBar, serverId) {
+    for (const link of mainBar?.querySelectorAll(`[${SERVER_LIST}] a[href*="/server/"]`) ?? []) {
+      if (serverIdFromHref(link.getAttribute("href") ?? link.href) === serverId) return link;
+    }
+    return null;
+  }
+
   function serverIconUrl(mainBar, serverId) {
     const rail = mainBar?.firstElementChild;
     for (const link of rail?.querySelectorAll('a[href*="/server/"]') ?? []) {
@@ -399,10 +408,82 @@
     }
   }
 
+  function clearPendingWindowServerTitle() {
+    if (pendingWindowServerTitleTimer) {
+      clearTimeout(pendingWindowServerTitleTimer);
+      pendingWindowServerTitleTimer = 0;
+    }
+    pendingWindowServerTitle = null;
+  }
+
+  function renderWindowServerTitle(name, iconUrl) {
+    if (!titlebarBase || !name) return;
+    if (!titlebarCard) {
+      titlebarCard = document.createElement("div");
+      titlebarCard.setAttribute(WINDOW_SERVER_TITLE, "");
+      titlebarIcon = document.createElement("img");
+      titlebarIcon.setAttribute(WINDOW_SERVER_ICON, "");
+      titlebarIcon.alt = "";
+      titlebarIcon.draggable = false;
+      titlebarName = document.createElement("span");
+      titlebarName.setAttribute(WINDOW_SERVER_NAME, "");
+      titlebarCard.append(titlebarIcon, titlebarName);
+    }
+    if (titlebarCard.parentElement !== titlebarBase) titlebarBase.append(titlebarCard);
+
+    titlebarName.textContent = name;
+    if (iconUrl) {
+      if (titlebarIcon.getAttribute("src") !== iconUrl) titlebarIcon.src = iconUrl;
+      titlebarIcon.hidden = false;
+    } else {
+      titlebarIcon.removeAttribute("src");
+      titlebarIcon.hidden = true;
+    }
+  }
+
+  function serverNameFromLink(link) {
+    const accessibleName = link.closest("[aria-label]")?.getAttribute("aria-label")?.trim();
+    if (accessibleName) return accessibleName;
+    const imageName = link.querySelector("img[alt]")?.alt.trim();
+    if (imageName) return imageName;
+    return link.querySelector("foreignObject")?.textContent.replace(/\s+/g, " ").trim() ?? "";
+  }
+
+  function setPendingWindowServerTitle(serverId, name, iconUrl) {
+    const fromServerId = serverIdFromPath();
+    clearPendingWindowServerTitle();
+    if (serverId === fromServerId) {
+      titlebarDirty = true;
+      syncWindowServerTitle(navigationRoot);
+      return;
+    }
+
+    const pending = { serverId, name, iconUrl, fromServerId };
+    pendingWindowServerTitle = pending;
+    pendingWindowServerTitleTimer = window.setTimeout(() => {
+      if (pendingWindowServerTitle !== pending) return;
+      pendingWindowServerTitleTimer = 0;
+      if (serverIdFromPath() === pending.serverId) {
+        // The route is already correct; keep showing the clicked server while
+        // its channel sidebar is still being reconciled by the SPA.
+        titlebarDirty = true;
+        syncWindowServerTitle(navigationRoot);
+        return;
+      }
+      clearPendingWindowServerTitle();
+      titlebarDirty = true;
+      syncWindowServerTitle(navigationRoot);
+    }, 2000);
+    titlebarDirty = true;
+    syncWindowServerTitle(navigationRoot);
+  }
+
   function syncWindowServerTitle(mainBar) {
     const customFrame = window.desktopConfig?.get?.()?.customFrame === true;
     const route = normalizedRoute();
+    const routeChanged = titlebarRoute !== route;
     if (!customFrame) {
+      clearPendingWindowServerTitle();
       if (titlebarBase || titlebarCard) clearWindowServerTitle();
       titlebarMainBar = mainBar;
       titlebarRoute = route;
@@ -442,7 +523,7 @@
     titlebarCustomFrame = customFrame;
     titlebarDirty = false;
 
-    const serverId = serverIdFromPath();
+    const routeServerId = serverIdFromPath();
     const panel = mainBar?.querySelector(".channel_bar.server");
     const nameSource = panel?.firstElementChild?.querySelector("a");
     const name = nameSource?.textContent.replace(/\s+/g, " ").trim() ?? "";
@@ -450,33 +531,42 @@
     const panelServerId = channelLink
       ? serverIdFromHref(channelLink.getAttribute("href") ?? channelLink.href)
       : null;
-    if (!serverId || !name || (panelServerId && panelServerId !== serverId)) {
-      clearWindowServerTitle(false);
+
+    let pending = pendingWindowServerTitle;
+    if (pending) {
+      const routeAtClick = routeServerId === pending.fromServerId;
+      const routeReachedServer = routeServerId === pending.serverId;
+      if (!routeAtClick && !routeReachedServer) {
+        clearPendingWindowServerTitle();
+        pending = null;
+      } else if (routeReachedServer && panelServerId === pending.serverId && name) {
+        clearPendingWindowServerTitle();
+        pending = null;
+      }
+    }
+
+    if (pending) {
+      renderWindowServerTitle(
+        pending.name,
+        pending.iconUrl || serverIconUrl(mainBar, pending.serverId),
+      );
       return;
     }
 
-    if (!titlebarCard) {
-      titlebarCard = document.createElement("div");
-      titlebarCard.setAttribute(WINDOW_SERVER_TITLE, "");
-      titlebarIcon = document.createElement("img");
-      titlebarIcon.setAttribute(WINDOW_SERVER_ICON, "");
-      titlebarIcon.alt = "";
-      titlebarIcon.draggable = false;
-      titlebarName = document.createElement("span");
-      titlebarName.setAttribute(WINDOW_SERVER_NAME, "");
-      titlebarCard.append(titlebarIcon, titlebarName);
+    if (routeChanged && routeServerId) {
+      const routeServerLink = serverLinkForId(mainBar, routeServerId);
+      const routeServerName = routeServerLink ? serverNameFromLink(routeServerLink) : "";
+      if (routeServerName) {
+        renderWindowServerTitle(routeServerName, serverIconUrl(mainBar, routeServerId));
+        return;
+      }
     }
-    if (titlebarCard.parentElement !== titlebarBase) titlebarBase.append(titlebarCard);
 
-    titlebarName.textContent = name;
-    const iconUrl = serverIconUrl(mainBar, serverId);
-    if (iconUrl) {
-      if (titlebarIcon.getAttribute("src") !== iconUrl) titlebarIcon.src = iconUrl;
-      titlebarIcon.hidden = false;
-    } else {
-      titlebarIcon.removeAttribute("src");
-      titlebarIcon.hidden = true;
+    if (!routeServerId || !name || (panelServerId && panelServerId !== routeServerId)) {
+      clearWindowServerTitle(false);
+      return;
     }
+    renderWindowServerTitle(name, serverIconUrl(mainBar, routeServerId));
   }
 
   function findNewMessagesPill(main) {
@@ -905,8 +995,29 @@
     const target = event.target instanceof Element ? event.target : event.target?.parentElement;
     if (!target) return;
 
-    const channelLink = target.closest('a[href*="/channel/"]');
     const clickedAnchor = target.closest("a");
+    const serverLink = target.closest('a[href*="/server/"]');
+    const serverRail = serverLink?.closest(`[${SERVER_LIST}]`);
+    const unmodifiedServerClick =
+      serverLink &&
+      serverRail &&
+      clickedAnchor === serverLink &&
+      event.button === 0 &&
+      !event.defaultPrevented &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      (!serverLink.target || serverLink.target === "_self");
+    if (unmodifiedServerClick) {
+      const serverId = serverIdFromHref(serverLink.getAttribute("href") ?? serverLink.href);
+      const name = serverNameFromLink(serverLink);
+      if (serverId && name) {
+        setPendingWindowServerTitle(serverId, name, serverIconUrl(navigationRoot, serverId));
+      }
+    }
+
+    const channelLink = target.closest('a[href*="/channel/"]');
     const unmodifiedChannelClick =
       channelLink &&
       clickedAnchor === channelLink &&
@@ -1003,6 +1114,7 @@
     navigationResizeObserver = null;
     navigationRoot = null;
     navigationPanel = null;
+    clearPendingWindowServerTitle();
     clearWindowServerTitle();
     clearNewMessagesWidth();
     for (const [selector, attribute] of [

@@ -671,16 +671,56 @@
   }
 }
 
-/* Frame the ordered server rail as its own card without changing the 56px
-   navigation column or clipping the selected-server indicator. */
+/* One continuous desktop container for the server rail, account, settings,
+   conversations, and channel list. The rail and content are sections inside it,
+   not separate cards. */
 @media (min-width: 601px) {
-  .main_bar [data-arachnid-server-list] {
+  .main_bar {
     box-sizing: border-box;
-    margin-block: 4px;
-    padding-block: 4px;
+    min-width: 0;
+    min-height: 0;
+    margin-block: var(--gap-md, 8px);
     border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
     border-radius: 18px;
     background: var(--md-sys-color-surface-container-lowest);
+    overflow: hidden;
+  }
+
+  .main_bar > :first-child {
+    box-sizing: border-box;
+    min-height: 0;
+    padding-block: 4px;
+    padding-inline-start: 8px;
+    border-inline-end: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 30%, transparent);
+    background: transparent !important;
+  }
+
+  .main_bar > :first-child > :first-child {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .main_bar [data-arachnid-server-list] {
+    box-sizing: border-box;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  .main_bar > .channel_bar.home {
+    box-sizing: border-box;
+    width: var(--layout-width-channel-sidebar, 240px);
+    min-width: 0;
+    min-height: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  .main_bar > .channel_bar.home > div > div > div:first-child {
+    background: transparent !important;
   }
 }
 
@@ -741,36 +781,45 @@
   fill: var(--md-sys-color-primary-container) !important;
 }
 
-/* Give the channel list and server splash matching card containers. Keep the
-   sidebar's outer width unchanged so the chat and its toggle stay on the same grid. */
+/* The channel area is the second section of the same shell as the server rail.
+   Keep the banner and list flush inside the shell instead of drawing cards around them. */
 @media (min-width: 601px) {
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] {
     box-sizing: border-box;
-    width: calc(
-      var(--layout-width-channel-sidebar, 240px) -
-      var(--gap-md, 8px)
-    ) !important;
-    margin-block: var(--gap-md, 8px) !important;
-    margin-inline-start: var(--gap-md, 8px) !important;
-    margin-inline-end: 0 !important;
+    width: var(--layout-width-channel-sidebar, 240px) !important;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0 !important;
     display: flex;
-    gap: var(--gap-md, 8px);
+    flex-direction: column;
+    gap: 0;
     border: 0 !important;
     border-radius: 0 !important;
     outline: none !important;
     box-shadow: none !important;
     background: transparent !important;
-    overflow: visible !important;
+    overflow: hidden !important;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] > div:first-child:not([data-arachnid-server-banner]),
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner] {
     box-sizing: border-box;
+    flex: 0 0 auto;
     margin: 0 !important;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
-    border-radius: 18px !important;
-    background-color: var(--md-sys-color-surface-container-lowest) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 30%, transparent) !important;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] > div:first-child:not([data-arachnid-server-banner]) {
+    background: transparent !important;
+  }
+
+  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
+    [data-arachnid-server-banner] {
+    background-color: transparent !important;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
@@ -779,26 +828,24 @@
     min-width: 0;
     min-height: 0;
     margin: 0 !important;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
-    border-radius: 18px !important;
-    background: var(--md-sys-color-surface-container-lowest) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
     overflow: hidden;
   }
 
-  /* CategorySection supplies its own surface; let the list card remain the only layer. */
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
     [data-arachnid-channel-group] {
     background: transparent !important;
   }
 
-  /* Replace Header's short content-row gradient with a full-card hover scrim.
-     Keep the one-pixel frame as an overlay so it doesn't leave an undimmed seam. */
+  /* Keep the decorative banner artwork, but let the outer shell own the frame. */
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner] {
     position: relative;
     isolation: isolate;
-    border: 0 !important;
-    padding: 1px;
+    padding: 0;
+    overflow: hidden;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
@@ -816,14 +863,7 @@
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner]::after {
-    content: "";
-    position: absolute;
-    z-index: 2;
-    inset: 0;
-    box-sizing: border-box;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
-    border-radius: inherit;
-    pointer-events: none;
+    display: none;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >

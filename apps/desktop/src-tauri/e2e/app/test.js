@@ -28,7 +28,7 @@
 //    открывает боковую панель по клику, изолирует прокрутку результатов и
 //    проверяет геометрию панелей; NewMessages заполняет ширину чата даже при
 //    узкой области прокрутки, заголовок сервера центрирован в кастомной рамке,
-//    а список серверов отделён собственной карточкой;
+//    а вся боковая навигация объединена в одну карточку;
 // 4. избранные GIF: чтение и запись официального account-sync `favourites`,
 //    проверка конфликта и сохранности эмодзи; штатная категория Stoat открывает
 //    расширенный поиск, добавление по ссылке, reorder, описание, отправку и
@@ -2937,35 +2937,79 @@ ${sidebarGroup("", [
       const serverMainBarProbe = document.createElement("div");
       serverMainBarProbe.className = "main_bar";
       serverMainBarProbe.style.cssText =
-        "position:fixed;left:-10000px;top:48px;display:flex;width:120px;height:420px;" +
+        "position:fixed;left:-10000px;top:48px;display:flex;width:307px;height:420px;" +
+        "--layout-width-server-sidebar:56px;--layout-width-channel-sidebar:240px;--gap-md:8px;" +
         "--md-sys-color-outline-variant:rgb(80 80 80 / 0.5);" +
         "--md-sys-color-surface-container-lowest:rgb(250 250 250);";
       const serverListBaseProbe = document.createElement("div");
+      serverListBaseProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex-direction:column;width:65px;height:420px;flex:none;";
       const serverScrollProbe = document.createElement("div");
-      serverScrollProbe.style.cssText = "width:56px;height:400px;";
+      serverScrollProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;width:56px;min-height:0;";
       const homeEntryProbe = document.createElement("a");
       homeEntryProbe.href = "/app";
       homeEntryProbe.textContent = "Home";
+      const profileTooltipProbe = document.createElement("div");
+      profileTooltipProbe.dataset.e2eAccount = "";
+      const profileEntryProbe = document.createElement("a");
+      profileEntryProbe.href = "#account";
+      profileEntryProbe.textContent = "Profile";
+      profileTooltipProbe.append(profileEntryProbe);
+      const conversationEntryProbe = document.createElement("a");
+      conversationEntryProbe.dataset.e2eConversation = "";
+      conversationEntryProbe.href = "/channel/e2e-conversation";
+      conversationEntryProbe.textContent = "Conversation";
       const serverRailProbe = document.createElement("div");
       serverRailProbe.style.width = "56px";
-      const serverEntryProbe = document.createElement("a");
-      serverEntryProbe.href = `/server/${serverIdProbe}`;
-      const serverAvatarProbe = document.createElement("img");
-      serverAvatarProbe.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
-      serverEntryProbe.append(serverAvatarProbe);
-      serverRailProbe.append(serverEntryProbe);
-      serverScrollProbe.append(homeEntryProbe, serverRailProbe);
+      const makeServerEntry = (id, name) => {
+        const tooltip = document.createElement("div");
+        tooltip.setAttribute("aria-label", name);
+        const link = document.createElement("a");
+        link.href = `/server/${id}`;
+        const avatar = document.createElement("img");
+        avatar.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+        link.append(avatar);
+        tooltip.append(link);
+        serverRailProbe.append(tooltip);
+        return { tooltip, link, avatar };
+      };
+      const serverEntry = makeServerEntry(serverIdProbe, serverNameProbe);
+      const serverEntryProbe = serverEntry.link;
+      const serverAvatarProbe = serverEntry.avatar;
+      const nextServerIdProbe = "e2e-next-server";
+      const nextServerNameProbe = "Instant E2E Server";
+      const nextServerEntry = makeServerEntry(nextServerIdProbe, nextServerNameProbe);
+      const nextServerLinkProbe = nextServerEntry.link;
+      serverScrollProbe.append(
+        homeEntryProbe,
+        profileTooltipProbe,
+        conversationEntryProbe,
+        serverRailProbe,
+      );
       serverListBaseProbe.append(serverScrollProbe);
+      const serverShadowProbe = document.createElement("div");
+      const serverSettingsProbe = document.createElement("a");
+      serverSettingsProbe.dataset.e2eSettings = "";
+      serverSettingsProbe.href = "#settings";
+      serverSettingsProbe.textContent = "Settings";
+      serverListBaseProbe.append(serverShadowProbe, serverSettingsProbe);
       const serverPanelProbe = document.createElement("div");
       serverPanelProbe.className = "channel_bar server";
+      serverPanelProbe.style.cssText =
+        "box-sizing:border-box;display:flex;flex-direction:column;width:240px;height:420px;";
       const serverPanelHeaderProbe = document.createElement("div");
+      serverPanelHeaderProbe.style.cssText = "box-sizing:border-box;height:56px;flex:0 0 56px;";
       const serverNameLinkProbe = document.createElement("a");
       serverNameLinkProbe.href = `/server/${serverIdProbe}`;
       serverNameLinkProbe.textContent = serverNameProbe;
       serverPanelHeaderProbe.append(serverNameLinkProbe);
+      const serverChannelListProbe = document.createElement("div");
+      serverChannelListProbe.style.cssText = "box-sizing:border-box;min-height:0;flex:1 1 auto;";
       const serverChannelLinkProbe = document.createElement("a");
       serverChannelLinkProbe.href = `/server/${serverIdProbe}/channel/e2e-channel`;
-      serverPanelProbe.append(serverPanelHeaderProbe, serverChannelLinkProbe);
+      serverChannelListProbe.append(serverChannelLinkProbe);
+      serverPanelProbe.append(serverPanelHeaderProbe, serverChannelListProbe);
       serverMainBarProbe.append(serverListBaseProbe, serverPanelProbe);
 
       let titlebarMetrics = null;
@@ -2989,7 +3033,12 @@ ${sidebarGroup("", [
         const titlebarBaseBox = titlebarBaseProbe.getBoundingClientRect();
         const titlebarIconProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-icon]");
         const titlebarNameProbe = titlebarBadgeProbe?.querySelector("[data-arachnid-window-server-name]");
+        const serverMainBarStyle = getComputedStyle(serverMainBarProbe);
+        const serverListBaseStyle = getComputedStyle(serverListBaseProbe);
         const serverRailStyle = getComputedStyle(serverRailProbe);
+        const serverPanelStyle = getComputedStyle(serverPanelProbe);
+        const serverPanelHeaderStyle = getComputedStyle(serverPanelHeaderProbe);
+        const serverChannelListStyle = getComputedStyle(serverChannelListProbe);
         titlebarMetrics = {
           customFrame: window.desktopConfig?.get?.()?.customFrame === true,
           titlebarMarked: titlebarBaseProbe.hasAttribute("data-arachnid-window-titlebar"),
@@ -3014,17 +3063,63 @@ ${sidebarGroup("", [
         };
         serverRailMetrics = {
           marked: serverRailMarked && serverRailProbe.hasAttribute("data-arachnid-server-list"),
-          borderWidths: [
+          outerBorderWidths: [
+            serverMainBarStyle.borderTopWidth,
+            serverMainBarStyle.borderRightWidth,
+            serverMainBarStyle.borderBottomWidth,
+            serverMainBarStyle.borderLeftWidth,
+          ],
+          outerRadius: serverMainBarStyle.borderTopLeftRadius,
+          outerBackground: serverMainBarStyle.backgroundColor,
+          outerOverflow: serverMainBarStyle.overflow,
+          railDivider: serverListBaseStyle.getPropertyValue("border-inline-end-width"),
+          railPaddingStart: serverListBaseStyle.getPropertyValue("padding-inline-start"),
+          serverRailBorderWidths: [
             serverRailStyle.borderTopWidth,
             serverRailStyle.borderRightWidth,
             serverRailStyle.borderBottomWidth,
             serverRailStyle.borderLeftWidth,
           ],
-          borderRadius: serverRailStyle.borderTopLeftRadius,
-          paddingBlock: [serverRailStyle.paddingTop, serverRailStyle.paddingBottom],
-          marginBlock: [serverRailStyle.marginTop, serverRailStyle.marginBottom],
-          background: serverRailStyle.backgroundColor,
+          serverRailRadius: serverRailStyle.borderTopLeftRadius,
+          serverRailBackground: serverRailStyle.backgroundColor,
+          serverRailPadding: [serverRailStyle.paddingTop, serverRailStyle.paddingBottom],
+          serverRailMargin: [serverRailStyle.marginTop, serverRailStyle.marginBottom],
+          serverPanelMarked: serverPanelProbe.hasAttribute("data-arachnid-server-sidebar"),
+          serverPanelBorderWidths: [
+            serverPanelStyle.borderTopWidth,
+            serverPanelStyle.borderRightWidth,
+            serverPanelStyle.borderBottomWidth,
+            serverPanelStyle.borderLeftWidth,
+          ],
+          serverPanelRadius: serverPanelStyle.borderTopLeftRadius,
+          serverPanelBackground: serverPanelStyle.backgroundColor,
+          serverPanelHeaderBorderWidths: [
+            serverPanelHeaderStyle.borderTopWidth,
+            serverPanelHeaderStyle.borderRightWidth,
+            serverPanelHeaderStyle.borderBottomWidth,
+            serverPanelHeaderStyle.borderLeftWidth,
+          ],
+          channelListMarked: serverChannelListProbe.hasAttribute("data-arachnid-channel-list"),
+          channelListBorderWidths: [
+            serverChannelListStyle.borderTopWidth,
+            serverChannelListStyle.borderRightWidth,
+            serverChannelListStyle.borderBottomWidth,
+            serverChannelListStyle.borderLeftWidth,
+          ],
+          channelListRadius: serverChannelListStyle.borderTopLeftRadius,
+          channelListBackground: serverChannelListStyle.backgroundColor,
+          allSidebarSectionsInsideOneFrame: [
+            serverListBaseProbe,
+            homeEntryProbe,
+            profileTooltipProbe,
+            conversationEntryProbe,
+            serverRailProbe,
+            serverSettingsProbe,
+            serverPanelProbe,
+            serverChannelListProbe,
+          ].every((element) => serverMainBarProbe.contains(element)),
           containsServerEntry: serverRailProbe.contains(serverEntryProbe),
+          containsSecondServerEntry: serverRailProbe.contains(nextServerLinkProbe),
         };
         await check(
           "заголовок окна: логотип и название сервера по центру кастомной рамки",
@@ -3042,15 +3137,61 @@ ${sidebarGroup("", [
           { measured: true },
         );
         await check(
-          "список серверов: отдельная рамка вокруг именно рейки серверов",
+          "боковая панель: серверы, профиль, беседы и настройки в одном контейнере",
           serverRailMetrics.marked &&
             serverRailMetrics.containsServerEntry &&
-            serverRailMetrics.borderWidths.every((width) => width === "1px") &&
-            serverRailMetrics.borderRadius === "18px" &&
-            serverRailMetrics.paddingBlock.join() === "4px,4px" &&
-            serverRailMetrics.marginBlock.join() === "4px,4px" &&
-            serverRailMetrics.background !== "rgba(0, 0, 0, 0)",
+            serverRailMetrics.containsSecondServerEntry &&
+            serverRailMetrics.allSidebarSectionsInsideOneFrame &&
+            serverRailMetrics.outerBorderWidths.every((width) => width === "1px") &&
+            serverRailMetrics.outerRadius === "18px" &&
+            serverRailMetrics.outerBackground === "rgb(250, 250, 250)" &&
+            serverRailMetrics.outerOverflow === "hidden" &&
+            serverRailMetrics.railDivider === "1px" &&
+            serverRailMetrics.railPaddingStart === "8px" &&
+            serverRailMetrics.serverRailBorderWidths.every((width) => width === "0px") &&
+            serverRailMetrics.serverRailRadius === "0px" &&
+            serverRailMetrics.serverRailBackground === "rgba(0, 0, 0, 0)" &&
+            serverRailMetrics.serverRailPadding.join() === "0px,0px" &&
+            serverRailMetrics.serverRailMargin.join() === "0px,0px" &&
+            serverRailMetrics.serverPanelMarked &&
+            serverRailMetrics.serverPanelBorderWidths.every((width) => width === "0px") &&
+            serverRailMetrics.serverPanelRadius === "0px" &&
+            serverRailMetrics.serverPanelBackground === "rgba(0, 0, 0, 0)" &&
+            serverRailMetrics.serverPanelHeaderBorderWidths[0] === "0px" &&
+            serverRailMetrics.serverPanelHeaderBorderWidths[1] === "0px" &&
+            serverRailMetrics.serverPanelHeaderBorderWidths[3] === "0px" &&
+            serverRailMetrics.channelListMarked &&
+            serverRailMetrics.channelListBorderWidths.every((width) => width === "0px") &&
+            serverRailMetrics.channelListRadius === "0px" &&
+            serverRailMetrics.channelListBackground === "rgba(0, 0, 0, 0)",
           serverRailMetrics,
+          { measured: true },
+        );
+
+        const stopProbeServerNavigation = (event) => {
+          const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+          if (!target?.closest('[data-arachnid-server-list] a[href*="/server/"]')) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        };
+        document.addEventListener("click", stopProbeServerNavigation, true);
+        const titleSwitchStarted = performance.now();
+        nextServerLinkProbe.click();
+        const instantTitleSwitchMetrics = {
+          title: titlebarNameProbe?.textContent ?? null,
+          routeUnchanged: location.pathname === `/server/${serverIdProbe}/channel/e2e-channel`,
+          panelStillShowsPreviousServer: serverNameLinkProbe.textContent === serverNameProbe,
+          elapsedMs: Math.round((performance.now() - titleSwitchStarted) * 100) / 100,
+        };
+        serverEntryProbe.click();
+        document.removeEventListener("click", stopProbeServerNavigation, true);
+        await check(
+          "заголовок окна: имя сервера переключается сразу по клику, не дожидаясь рендера панели",
+          instantTitleSwitchMetrics.title === nextServerNameProbe &&
+            instantTitleSwitchMetrics.routeUnchanged &&
+            instantTitleSwitchMetrics.panelStillShowsPreviousServer &&
+            instantTitleSwitchMetrics.elapsedMs < 100,
+          instantTitleSwitchMetrics,
           { measured: true },
         );
       } finally {
