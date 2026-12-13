@@ -523,8 +523,8 @@
 
 /* The active standard-emoji category uses the theme's selected-container chip. */
 .arachnid-emoji-rail-button[data-active] > span {
-  color: var(--md-sys-color-on-secondary-container, CanvasText);
-  background: var(--md-sys-color-secondary-container, Canvas);
+  color: var(--md-sys-color-on-secondary-container, CanvasText) !important;
+  background: var(--md-sys-color-secondary-container, color-mix(in srgb, CanvasText 12%, Canvas)) !important;
 }
 
 /* Use the same moving two-way segmented control for the GIF/Emoji tabs. The
