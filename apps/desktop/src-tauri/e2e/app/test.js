@@ -1533,109 +1533,33 @@
       );
 
       const picker = gifPicker();
-      const floatingLayer = document.getElementById("floating");
-      const currentTabListProbe = document.createElement("nav");
-      currentTabListProbe.setAttribute("role", "tablist");
-      currentTabListProbe.style.cssText = "position:fixed;left:-10000px;top:0;width:400px;visibility:hidden;";
-      for (const [title, selected] of [["GIFs", true], ["Emoji", false]]) {
-        const tab = document.createElement("button");
-        tab.type = "button";
-        tab.setAttribute("role", "tab");
-        tab.setAttribute("data-title", title);
-        tab.setAttribute("aria-selected", String(selected));
-        tab.textContent = title;
-        currentTabListProbe.append(tab);
-      }
-      floatingLayer.append(picker.base, currentTabListProbe);
-      // Theme changes cross the native bridge; wait until its stylesheet is
-      // mounted before reading WebView2 computed styles.
-      await waitFor(
-        () => {
-          const style = getComputedStyle(currentTabListProbe);
-          return style.display === "grid" && style.height === "56px";
-        },
-        5000,
-        25,
-      );
-      const currentTabListStyle = getComputedStyle(currentTabListProbe);
-      const currentTabStyle = getComputedStyle(currentTabListProbe.firstElementChild);
-      await check(
-        "окно GIF: современный TabGroup без legacy-класса оформлен как segmented control",
-        currentTabListStyle.display === "grid" &&
-          currentTabListStyle.height === "56px" &&
-          currentTabListStyle.borderTopLeftRadius === "18px" &&
-          currentTabStyle.height === "46px",
-        {
-          display: currentTabListStyle.display,
-          height: currentTabListStyle.height,
-          radius: currentTabListStyle.borderTopLeftRadius,
-          tabHeight: currentTabStyle.height,
-        },
-      );
-      currentTabListProbe.remove();
-      const tabsStyle = getComputedStyle(picker.tabList);
-      const gifTabStyle = getComputedStyle(picker.gifTab);
-      const tabColumns = tabsStyle.gridTemplateColumns.split(" ").length;
-      const indicatorX = (value) => {
-        const matrix = /^matrix(?:3d)?\(([^)]+)\)$/.exec(value);
-        if (!matrix) return value === "none" ? 0 : Number.NaN;
-        const values = matrix[1].split(",").map(Number);
-        return values.length === 16 ? values[12] : values[4];
-      };
-      const gifIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
-      await check(
-        "окно GIF: вкладки оформлены как двухпозиционный segmented control",
-        tabsStyle.display === "grid" &&
-          tabsStyle.height === "56px" &&
-          tabsStyle.borderTopLeftRadius === "18px" &&
-          tabsStyle.padding === "5px" &&
-          tabColumns === 2 &&
-          picker.gifTab.getAttribute("aria-selected") === "true" &&
-          picker.emojiTab.getAttribute("aria-selected") === "false" &&
-          gifTabStyle.height === "46px" &&
-          gifIndicatorX === 0,
-        {
-          display: tabsStyle.display,
-          height: tabsStyle.height,
-          radius: tabsStyle.borderTopLeftRadius,
-          padding: tabsStyle.padding,
-          columns: tabsStyle.gridTemplateColumns,
-          gifTabHeight: gifTabStyle.height,
-          gifIndicatorX,
-        },
-      );
+      document.getElementById("floating").append(picker.base);
       picker.emojiTab.click();
       await sleep(360);
-      const emojiIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
       await check(
-        "окно GIF: щелчок переключает на Emoji и передвигает активный сегмент",
+        "окно GIF: щелчок переключает на Emoji и показывает панель эмодзи",
         picker.gifTab.getAttribute("aria-selected") === "false" &&
           picker.emojiTab.getAttribute("aria-selected") === "true" &&
           picker.stack.hidden &&
-          !picker.emojiPanel.hidden &&
-          emojiIndicatorX >= (picker.tabList.clientWidth - 10) / 2 - 1,
+          !picker.emojiPanel.hidden,
         {
           selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
           gifPanelHidden: picker.stack.hidden,
           emojiPanelHidden: picker.emojiPanel.hidden,
-          indicatorX: emojiIndicatorX,
         },
       );
       picker.gifTab.click();
       await sleep(360);
-      const restoredIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
       await check(
-        "окно GIF: повторное переключение возвращает содержимое и сегмент GIF",
+        "окно GIF: повторный щелчок возвращает панель GIF",
         picker.gifTab.getAttribute("aria-selected") === "true" &&
           picker.emojiTab.getAttribute("aria-selected") === "false" &&
           !picker.stack.hidden &&
-          picker.emojiPanel.hidden &&
-          Math.abs(restoredIndicatorX) < 1,
+          picker.emojiPanel.hidden,
         {
           selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
           gifPanelHidden: picker.stack.hidden,
           emojiPanelHidden: picker.emojiPanel.hidden,
-          indicatorX: restoredIndicatorX,
         },
       );
       const nativeCategory = await waitFor(
@@ -2208,6 +2132,110 @@ ${sidebarGroup("", [
         },
       );
       const themeStyle = await waitFor(() => document.querySelector('style[data-arachnid-style="theme:arachnid"]'), 3000, 50);
+      await frame();
+      await frame();
+      const currentTabListProbe = document.createElement("nav");
+      currentTabListProbe.setAttribute("role", "tablist");
+      currentTabListProbe.style.cssText = "position:fixed;left:-10000px;top:0;width:400px;visibility:hidden;";
+      for (const [title, selected] of [["GIFs", true], ["Emoji", false]]) {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("data-title", title);
+        tab.setAttribute("aria-selected", String(selected));
+        tab.textContent = title;
+        currentTabListProbe.append(tab);
+      }
+      document.getElementById("floating").append(currentTabListProbe);
+      await waitFor(
+        () => {
+          const style = getComputedStyle(currentTabListProbe);
+          return style.display === "grid" && style.height === "56px";
+        },
+        3000,
+        25,
+      );
+      const currentTabListStyle = getComputedStyle(currentTabListProbe);
+      const currentTabStyle = getComputedStyle(currentTabListProbe.firstElementChild);
+      await check(
+        "окно GIF: современный TabGroup без legacy-класса оформлен как segmented control",
+        currentTabListStyle.display === "grid" &&
+          currentTabListStyle.height === "56px" &&
+          currentTabListStyle.borderTopLeftRadius === "18px" &&
+          currentTabStyle.height === "46px",
+        {
+          display: currentTabListStyle.display,
+          height: currentTabListStyle.height,
+          radius: currentTabListStyle.borderTopLeftRadius,
+          tabHeight: currentTabStyle.height,
+        },
+      );
+      currentTabListProbe.remove();
+      const tabsStyle = getComputedStyle(picker.tabList);
+      const gifTabStyle = getComputedStyle(picker.gifTab);
+      const tabColumns = tabsStyle.gridTemplateColumns.trim().split(/\s+/).length;
+      const indicatorX = (value) => {
+        const matrix = /^matrix(?:3d)?\(([^)]+)\)$/.exec(value);
+        if (!matrix) return value === "none" ? 0 : Number.NaN;
+        const values = matrix[1].split(",").map(Number);
+        return values.length === 16 ? values[12] : values[4];
+      };
+      const gifIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
+      await check(
+        "окно GIF: активные GIF и Emoji оформлены как двухпозиционный segmented control",
+        tabsStyle.display === "grid" &&
+          tabsStyle.height === "56px" &&
+          tabsStyle.borderTopLeftRadius === "18px" &&
+          tabsStyle.padding === "5px" &&
+          tabColumns === 2 &&
+          picker.gifTab.getAttribute("aria-selected") === "true" &&
+          picker.emojiTab.getAttribute("aria-selected") === "false" &&
+          gifTabStyle.height === "46px" &&
+          gifIndicatorX === 0,
+        {
+          display: tabsStyle.display,
+          height: tabsStyle.height,
+          radius: tabsStyle.borderTopLeftRadius,
+          padding: tabsStyle.padding,
+          columns: tabsStyle.gridTemplateColumns,
+          gifTabHeight: gifTabStyle.height,
+          gifIndicatorX,
+        },
+      );
+      picker.emojiTab.click();
+      await sleep(360);
+      const emojiIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
+      await check(
+        "окно GIF: после выбора Emoji сегмент перемещается вправо",
+        picker.gifTab.getAttribute("aria-selected") === "false" &&
+          picker.emojiTab.getAttribute("aria-selected") === "true" &&
+          picker.stack.hidden &&
+          !picker.emojiPanel.hidden &&
+          emojiIndicatorX >= (picker.tabList.clientWidth - 10) / 2 - 1,
+        {
+          selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
+          gifPanelHidden: picker.stack.hidden,
+          emojiPanelHidden: picker.emojiPanel.hidden,
+          indicatorX: emojiIndicatorX,
+        },
+      );
+      picker.gifTab.click();
+      await sleep(360);
+      const restoredIndicatorX = indicatorX(getComputedStyle(picker.tabList, "::before").transform);
+      await check(
+        "окно GIF: повторный выбор возвращает содержимое и сегмент GIF",
+        picker.gifTab.getAttribute("aria-selected") === "true" &&
+          picker.emojiTab.getAttribute("aria-selected") === "false" &&
+          !picker.stack.hidden &&
+          picker.emojiPanel.hidden &&
+          Math.abs(restoredIndicatorX) < 1,
+        {
+          selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
+          gifPanelHidden: picker.stack.hidden,
+          emojiPanelHidden: picker.emojiPanel.hidden,
+          indicatorX: restoredIndicatorX,
+        },
+      );
       const [installedThemeCss, themeProvenance, activeStyles] = await Promise.all([
         fetch("/e2e/arachnid.css", { cache: "no-store" }).then((response) => {
           if (!response.ok) throw new Error(`Не удалось прочитать установленный theme.css: ${response.status}`);
