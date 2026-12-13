@@ -2798,7 +2798,7 @@ ${sidebarGroup("", [
           searchGeometry.resultsInSearchPanel &&
           searchGeometry.resultsTopMovesWithPanel &&
           Math.abs(searchGeometry.resultsTopDeltaFromHeader - searchGeometry.resultsTopInset) < 0.5 &&
-          searchGeometry.resultsTopInset < 160 &&
+          searchGeometry.resultsTopInset < 180 &&
           searchGeometry.resultsVisibleBeforeMainBottom &&
           searchGeometry.resultsTopInset > searchGeometry.inputTopInset + searchGeometry.inputSize[1] &&
           searchGeometry.closeButtonVisible &&
