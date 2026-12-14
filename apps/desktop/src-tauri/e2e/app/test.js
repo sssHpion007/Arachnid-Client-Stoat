@@ -1322,6 +1322,10 @@
       const buttonBox = standardButton?.getBoundingClientRect();
       const dockContainerBox = standardButton?.parentElement?.getBoundingClientRect();
       const nativePreviewBox = picker.preview.getBoundingClientRect();
+      const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const gapXsValue = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-xs"));
+      const expectedPreviewGap = Number.isFinite(gapXsValue) ? gapXsValue : 4;
+      const expectedPreviewHeight = 24 + rootFontSize * 0.9 + 1 + expectedPreviewGap * 2;
       const standardIcon = standardButton?.firstElementChild;
       const docked = {
         visible: Boolean(buttonShown && standardButton && !standardButton.hidden),
@@ -1348,7 +1352,7 @@
           docked.bottom === 0 &&
           Math.abs(docked.height - docked.previewHeight) <= 1 &&
           Math.abs(docked.containerHeight - docked.previewHeight) <= 1 &&
-          docked.height > 40 &&
+          Math.abs(docked.height - expectedPreviewHeight) <= 1 &&
           docked.width === 40 &&
           docked.opaque &&
           docked.icon?.glyph === "mood" &&
@@ -1358,7 +1362,7 @@
           categoriesTop >= 0 &&
           categoriesTop < railBox.height - docked.height &&
           returned,
-        { ...docked, jumped, categoriesTop, returned },
+        { ...docked, expectedPreviewHeight, jumped, categoriesTop, returned },
       );
 
       const nativeSection = (id) => picker.railList.querySelector(`[data-e2e-section="${id}"]`);
@@ -1514,6 +1518,8 @@
           iconHeight: icon?.height,
           iconCenterDelta: row && icon ? icon.top + icon.height / 2 - (row.top + row.height / 2) : null,
           labelCenterDelta: label && icon ? icon.top + icon.height / 2 - (label.top + label.height / 2) : null,
+          labelRowCenterDelta: label && row ? label.top + label.height / 2 - (row.top + row.height / 2) : null,
+          starRowCenterDelta: star && row ? star.top + star.height / 2 - (row.top + row.height / 2) : null,
           nameBarCenterDelta: centerDelta(label),
           rowBarCenterDelta: centerDelta(row),
           iconBarCenterDelta: centerDelta(icon),
@@ -1574,7 +1580,10 @@
         ? Math.abs(ownPreviewRect.height - ownPreviewDockRect.height)
         : null;
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
-      const nameYSpread = Math.max(...previewStates.map((item) => item.nameTop)) - Math.min(...previewStates.map((item) => item.nameTop));
+      const nameYSpread = Math.max(
+        Math.abs(favouritePreviewMetrics.nameTop - plainPreviewMetrics.nameTop),
+        Math.abs(favouriteSourcePreviewMetrics.nameTop - sourcePreviewMetrics.nameTop),
+      );
       const nameXShift = Math.max(
         Math.abs(favouritePreviewMetrics.nameLeft - plainPreviewMetrics.nameLeft),
         Math.abs(favouriteSourcePreviewMetrics.nameLeft - sourcePreviewMetrics.nameLeft),
@@ -1592,36 +1601,47 @@
         favouriteSourcePreviewMetrics.sourceTop - favouriteSourcePreviewMetrics.rowBottom,
       );
       const sourceBottomInset = Math.min(sourcePreviewMetrics.sourceBottomInset, favouriteSourcePreviewMetrics.sourceBottomInset);
-      const gapXs = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-xs"));
-      const expectedSourceBottomInset = Number.isFinite(gapXs) ? gapXs : 4;
-      const sourceBottomInsetError = Math.abs(sourceBottomInset - expectedSourceBottomInset);
-      const centerErrors = previewStates.flatMap((item) => [
-        Math.abs(item.nameBarCenterDelta),
-        Math.abs(item.rowBarCenterDelta),
+      const sourceBottomInsetError = Math.abs(sourceBottomInset - expectedPreviewGap);
+      const expectedSourceNameOffset = -(rootFontSize * 0.9 + 1) / 2;
+      const sourceNameOffsetError = Math.max(
+        Math.abs(sourcePreviewMetrics.nameBarCenterDelta - expectedSourceNameOffset),
+        Math.abs(favouriteSourcePreviewMetrics.nameBarCenterDelta - expectedSourceNameOffset),
+      );
+      const barCenterErrors = previewStates.flatMap((item) => [
         Math.abs(item.iconBarCenterDelta),
-        Math.abs(item.labelCenterDelta),
-        ...(item.starBarCenterDelta === null ? [] : [Math.abs(item.starBarCenterDelta)]),
         ...(item.avatarBarCenterDelta === null ? [] : [Math.abs(item.avatarBarCenterDelta)]),
       ]);
-      const maxCenterError = Math.max(...centerErrors);
+      const inlineCenterErrors = previewStates.flatMap((item) => [
+        Math.abs(item.labelRowCenterDelta),
+        ...(item.starRowCenterDelta === null ? [] : [Math.abs(item.starRowCenterDelta)]),
+      ]);
+      const maxBarCenterError = Math.max(...barCenterErrors);
+      const maxInlineCenterError = Math.max(...inlineCenterErrors);
+      const plainNameCenterError = Math.max(
+        Math.abs(plainPreviewMetrics.nameBarCenterDelta),
+        Math.abs(favouritePreviewMetrics.nameBarCenterDelta),
+      );
       await check(
-        "окно эмодзи: высота постоянна; имя и изображения по центру, подпись не пересекается с именем, dock той же высоты",
+        "окно эмодзи: компактная высота preview и dock; подпись собрана с именем, значки выровнены",
         Boolean(plainPreviewName && favouritePreviewName && sourcePreviewName && favouriteSourcePreviewName && previewIconBox) &&
           nameYSpread <= 1 &&
           nameXShift <= 1 &&
           barTopSpread <= 1 &&
           barHeightSpread <= 1 &&
+          previewStates.every((item) => Math.abs(item.barHeight - expectedPreviewHeight) <= 1) &&
           dockHeightSpread <= 1 &&
           dockContainerHeightSpread <= 1 &&
           sourceAlignmentError <= 1 &&
           sourceVerticalGap >= 0 &&
           sourceVerticalGap <= 2 &&
           sourceBottomInsetError <= 1 &&
-          maxCenterError <= 1 &&
+          sourceNameOffsetError <= 1 &&
+          plainNameCenterError <= 1 &&
+          maxBarCenterError <= 1 &&
+          maxInlineCenterError <= 1 &&
           previewStates.every((item) =>
             Math.abs(item.rowHeight - 24) <= 1 &&
-            Math.abs(item.iconHeight - 24) <= 1 &&
-            Math.abs(item.iconCenterDelta) <= 1
+            Math.abs(item.iconHeight - 24) <= 1
           ) &&
           previewStates[0].hasSource === false &&
           previewStates[1].hasSource === false &&
@@ -1652,9 +1672,14 @@
           sourceAlignmentError,
           sourceVerticalGap,
           sourceBottomInset,
-          expectedSourceBottomInset,
+          expectedSourceBottomInset: expectedPreviewGap,
+          expectedPreviewHeight,
           sourceBottomInsetError,
-          maxCenterError,
+          expectedSourceNameOffset,
+          sourceNameOffsetError,
+          plainNameCenterError,
+          maxBarCenterError,
+          maxInlineCenterError,
           ownPreviewCenterDelta,
           ownPreviewImageCenterDelta,
           ownPreviewNameCenterDelta,

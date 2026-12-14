@@ -343,13 +343,12 @@
   const icon = (name) =>
     h("span", { class: "material-symbols-outlined", "aria-hidden": "true" }, name);
 
-  // Одна высота для обоих preview-контейнеров и кнопки перехода. Основная
-  // строка эмодзи/имени — 24 px и центрируется; подпись сервера — 0.75rem ×
-  // line-height 1.2, с верхним inset 1 px и нижним gap-xs. Чтобы подпись не
-  // пересекала центрированную строку, нужно H >= 24px + 2 × (0.9rem + 1px +
-  // gap-xs). Та же высота остаётся и у стандартного эмодзи без подписи.
+  // Компактная общая высота штатного preview, своего preview и кнопки.
+  // Содержимое — строка имени 24 px, подпись сервера 0.9rem и зазор 1 px;
+  // сверху и снизу остаётся по gap-xs. Метаданные центрируются как единый блок,
+  // поэтому отдельную пустую высоту для центрирования строки имени не резервируем.
   const EMOJI_PREVIEW_HEIGHT =
-    "calc(24px + 1.8rem + 2px + var(--gap-xs, 4px) + var(--gap-xs, 4px))";
+    "calc(24px + 0.9rem + 1px + var(--gap-xs, 4px) + var(--gap-xs, 4px))";
 
   // Цвета — переменные Material 3 for-web, подходят к любой теме. Заголовки,
   // ячейки и полоса предпросмотра повторяют свои элементы for-web
@@ -510,11 +509,10 @@
   line-height: 24px;
   color: var(--colour-foreground);
 }
-/* Keep the native footer and its quick-jump button exactly the same height.
-   Center the emoji, name and optional server avatar on one shared midline;
-   anchor the server caption below the name instead of letting it push the
-   primary row toward the top. The 24px name row reserves the star column even
-   when the emoji is not favourited. */
+/* Keep the native footer and quick-jump button compact and equal in height.
+   Center the name and server caption together as one block, with the image and
+   optional server avatar aligned to that block's midline. The 24px name row
+   reserves the star column even when the emoji is not favourited. */
 [data-arachnid-emoji-native-preview] {
   box-sizing: border-box !important;
   height: ${EMOJI_PREVIEW_HEIGHT} !important;
@@ -543,7 +541,9 @@
 [data-arachnid-emoji-preview-details] {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: 24px auto;
+  row-gap: 1px;
+  align-content: center;
   box-sizing: border-box;
   flex: 1 1 0;
   height: 100% !important;
@@ -553,7 +553,7 @@
 }
 [data-arachnid-emoji-preview-name-block] {
   grid-column: 1;
-  grid-row: 1 / -1;
+  grid-row: 1;
   align-self: center;
   display: block;
   width: 100%;
@@ -603,9 +603,9 @@
   min-width: 0;
   line-height: 1.2;
   margin-top: 0 !important;
+  margin-bottom: 0;
   margin-inline-start: calc(24px + var(--gap-sm, 4px));
-  margin-bottom: var(--gap-xs, 4px);
-  padding-top: 1px;
+  padding-top: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
