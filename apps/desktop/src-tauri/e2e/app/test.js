@@ -448,18 +448,114 @@
     const gridList = h("div", `position:relative;flex-shrink:0;height:${(standardRows + 1) * 40}px`);
     gridList.className = "virtual-container-e2e";
     const grid = h("div", "height:300px;overflow-y:scroll;scrollbar-width:none", gridList);
-    const previewIcon = h("div", "width:24px;height:24px;flex-shrink:0");
-    const previewImage = h("img", "width:100%;height:100%;object-fit:contain");
+    if (!document.getElementById("e2e-emoji-preview-base-style")) {
+      const previewStyle = document.createElement("style");
+      previewStyle.id = "e2e-emoji-preview-base-style";
+      // The real picker uses Panda's layered component styles. Keep the fixture
+      // in a lower-priority layer so the production emoji.js rules are tested
+      // against, and override, the same kind of base styles.
+      previewStyle.textContent = `
+@layer e2e {
+  .e2e-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-sm, 4px);
+    padding: var(--gap-xs, 4px) var(--gap-md, 16px);
+    min-height: 36px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+  .e2e-preview-row {
+    display: flex;
+    flex-direction: row;
+    flex-grow: initial;
+    flex-wrap: initial;
+    gap: var(--gap-sm, 4px);
+    align-items: center;
+    justify-content: initial;
+  }
+  .e2e-preview-content { flex: 1; min-width: 0; }
+  .e2e-preview-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    --emoji-size: 24px;
+  }
+  .e2e-preview-icon img { width: 100%; height: 100%; object-fit: contain; }
+  .e2e-preview-name {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--colour-foreground);
+    line-height: 1.2;
+  }
+  .e2e-preview-from {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--colour-foreground-muted);
+    margin-top: 1px;
+  }
+  .e2e-preview-from strong {
+    color: var(--colour-foreground-secondary);
+    font-weight: 500;
+  }
+  .e2e-preview-star { font-size: 24px; line-height: 1; }
+  .e2e-preview-avatar { flex-shrink: 0; user-select: none; }
+  .e2e-preview-avatar-shape {
+    overflow: hidden;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: #777;
+  }
+  .e2e-preview-avatar-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: white;
+  }
+}
+`;
+      document.head.append(previewStyle);
+    }
+    const previewIcon = h("div", null);
+    previewIcon.className = "e2e-preview-icon";
+    const previewImage = h("img", null);
     previewIcon.append(previewImage);
-    // for-web wraps the star/name Row in PreviewName; PreviewFrom is its sibling.
-    const previewName = h("span");
-    const previewNameRow = h("div", "display:flex;align-items:center;gap:4px;min-width:0", previewName);
-    const previewNameBlock = h("span", "display:block;font-size:14px;font-weight:600;line-height:1.2", previewNameRow);
-    const previewFrom = h("span", "display:block;font-size:12px;line-height:1.2;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis");
-    previewFrom.textContent = "from Test Server";
-    const previewDetails = h("div", "min-width:0", previewNameBlock);
-    const previewContent = h("div", "display:flex;align-items:center;gap:4px;flex:1;min-width:0", previewIcon, previewDetails);
-    const preview = h("div", "display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:36px;padding:var(--gap-xs,4px) var(--gap-md,16px);box-sizing:border-box", previewContent);
+    // Keep the same element nesting as EmojiPreviewBar in EmojiPicker.tsx:
+    // Row(PreviewEmoji, div(PreviewName(Row(...)), PreviewFrom)) + Avatar.
+    const previewName = h("span", null);
+    const previewNameRow = h("div", null, previewName);
+    previewNameRow.className = "e2e-preview-row";
+    const previewNameBlock = h("span", null, previewNameRow);
+    previewNameBlock.className = "e2e-preview-name";
+    const previewFrom = h("span", null);
+    previewFrom.className = "e2e-preview-from";
+    previewFrom.append("from ", h("strong", null, "Test Server"));
+    const previewDetails = h("div", null, previewNameBlock);
+    const previewContent = h("div", "flex:1;min-width:0", previewIcon, previewDetails);
+    previewContent.className = "e2e-preview-row e2e-preview-content";
+    const previewAvatar = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    previewAvatar.setAttribute("viewBox", "0 0 32 32");
+    previewAvatar.style.cssText = "width:24px;height:24px";
+    previewAvatar.classList.add("e2e-preview-avatar");
+    const avatarObject = document.createElementNS("http://www.w3.org/2000/svg", "foreignObject");
+    avatarObject.setAttribute("x", "0");
+    avatarObject.setAttribute("y", "0");
+    avatarObject.setAttribute("width", "32");
+    avatarObject.setAttribute("height", "32");
+    const avatarShape = h("div", null, h("div", null, "TA"));
+    avatarShape.className = "e2e-preview-avatar-shape";
+    avatarShape.firstElementChild.className = "e2e-preview-avatar-fallback";
+    avatarObject.append(avatarShape);
+    previewAvatar.append(avatarObject);
+    const preview = h("div", null, previewContent);
+    preview.className = "e2e-preview-bar";
     const column = h("div", "display:flex;flex-direction:column;width:360px", grid, preview);
     const base = h(
       "div",
@@ -471,17 +567,22 @@
     const NAMES = [["😀", "smile"], ["😂", "joy"], ["🏁", "chequered-flag"]];
     const picked = [];
 
-    function showNativePreview(alt, code) {
-      const name = NAMES.find(([emoji]) => emoji === alt)?.[1] ?? "emoji";
+    function showNativePreview(alt, code, server = false) {
+      const name = server ? "tanker_aga" : NAMES.find(([emoji]) => emoji === alt)?.[1] ?? "emoji";
+      const favoriteKey = server ? "tanker_aga" : alt;
       previewImage.alt = alt;
       previewImage.src = emoji("twemoji", code);
       previewName.textContent = `:${name}:`;
-      const star = emojiPickerState.favourites.has(alt)
+      const star = emojiPickerState.favourites.has(favoriteKey)
         ? h("span", "display:block;font-size:24px;line-height:1;font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0", "star")
         : null;
-      if (star) star.className = "material-symbols-outlined";
+      if (star) {
+        star.className = "material-symbols-outlined e2e-preview-star";
+        star.setAttribute("aria-hidden", "true");
+      }
       previewNameRow.replaceChildren(...(star ? [star, previewName] : [previewName]));
-      previewDetails.replaceChildren(...(alt === "😂" ? [previewNameBlock, previewFrom] : [previewNameBlock]));
+      previewDetails.replaceChildren(...(server ? [previewNameBlock, previewFrom] : [previewNameBlock]));
+      preview.replaceChildren(...(server ? [previewContent, previewAvatar] : [previewContent]));
     }
 
     function sectionItem(id, iconName, index) {
@@ -593,7 +694,19 @@
     input.addEventListener("input", render);
     render();
     showNativePreview("😀", codes[0]);
-    return { base, input, rail, railList, grid, gridList, preview, render, renderRail, picked };
+    return {
+      base,
+      input,
+      rail,
+      railList,
+      grid,
+      gridList,
+      preview,
+      render,
+      renderRail,
+      showServerPreview: () => showNativePreview("😀", codes[0], true),
+      picked,
+    };
   }
   /** Правый щелчок по элементу; false — обработчик отменил меню браузера */
   function rightClick(target) {
@@ -1207,12 +1320,14 @@
       await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
       const railBox = picker.rail.getBoundingClientRect();
       const buttonBox = standardButton?.getBoundingClientRect();
+      const dockContainerBox = standardButton?.parentElement?.getBoundingClientRect();
       const nativePreviewBox = picker.preview.getBoundingClientRect();
       const standardIcon = standardButton?.firstElementChild;
       const docked = {
         visible: Boolean(buttonShown && standardButton && !standardButton.hidden),
         bottom: buttonBox && Math.round(railBox.bottom - buttonBox.bottom),
         height: buttonBox && Math.round(buttonBox.height * 10) / 10,
+        containerHeight: dockContainerBox && Math.round(dockContainerBox.height * 10) / 10,
         previewHeight: nativePreviewBox && Math.round(nativePreviewBox.height * 10) / 10,
         width: buttonBox && Math.round(buttonBox.width),
         opaque: standardButton ? getComputedStyle(standardButton).backgroundColor !== "rgba(0, 0, 0, 0)" : false,
@@ -1232,6 +1347,7 @@
         docked.visible &&
           docked.bottom === 0 &&
           Math.abs(docked.height - docked.previewHeight) <= 1 &&
+          Math.abs(docked.containerHeight - docked.previewHeight) <= 1 &&
           docked.height > 40 &&
           docked.width === 40 &&
           docked.opaque &&
@@ -1346,27 +1462,30 @@
           (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
         );
       const savedPreviewFavourites = [...emojiPickerState.favourites];
-      const previewBaseline = savedPreviewFavourites.filter((alt) => alt !== "😀" && alt !== "😂");
+      const previewBaseline = savedPreviewFavourites.filter((alt) => !["😀", "😂", "tanker_aga"].includes(alt));
       const setPreviewFavourites = (favourites) => {
         emojiPickerState.favourites.clear();
-        for (const alt of favourites) emojiPickerState.favourites.add(alt);
+        for (const favourite of favourites) emojiPickerState.favourites.add(favourite);
         picker.renderRail();
       };
       const previewIconBox = picker.preview.querySelector("[data-arachnid-emoji-preview-icon]");
-      async function showPreviewState(alt, favorite, source) {
-        setPreviewFavourites(favorite ? [...previewBaseline, alt] : previewBaseline);
-        previewCellFor(alt)?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-        const expectedName = alt === "😀" ? ":smile:" : ":joy:";
+      async function showPreviewState(alt, favorite, server = false) {
+        const favouriteKey = server ? "tanker_aga" : alt;
+        setPreviewFavourites(favorite ? [...previewBaseline, favouriteKey] : previewBaseline);
+        if (server) picker.showServerPreview();
+        else previewCellFor(alt)?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        const expectedName = server ? ":tanker_aga:" : alt === "😀" ? ":smile:" : ":joy:";
         return waitFor(() => {
           const name = previewNameElement();
           const nameRow = name?.parentElement;
           const star = nameRow?.querySelector(":scope > .material-symbols-outlined");
           const from = picker.preview.querySelector("[data-arachnid-emoji-preview-from]");
-          const rightSourceState = Boolean(from) === source && (!source || from.hasAttribute("data-arachnid-emoji-preview-from"));
+          const avatar = picker.preview.querySelector("[data-arachnid-emoji-preview-avatar]");
           return name?.textContent.trim() === expectedName &&
             nameRow?.hasAttribute("data-arachnid-emoji-preview-name-row") &&
             Boolean(star) === favorite &&
-            rightSourceState &&
+            Boolean(from) === server &&
+            Boolean(avatar) === server &&
             !picker.preview.hasAttribute("data-arachnid-emoji-hidden")
             ? name
             : null;
@@ -1377,41 +1496,54 @@
         const label = name?.getBoundingClientRect();
         const row = nameRow?.getBoundingClientRect();
         const icon = previewIconBox?.getBoundingClientRect();
+        const star = nameRow?.querySelector(":scope > .material-symbols-outlined")?.getBoundingClientRect();
         const from = picker.preview.querySelector("[data-arachnid-emoji-preview-from]");
         const source = from?.getBoundingClientRect();
+        const avatar = picker.preview.querySelector("[data-arachnid-emoji-preview-avatar]")?.getBoundingClientRect();
         const dock = standardButton?.getBoundingClientRect();
+        const dockContainer = standardButton?.parentElement?.getBoundingClientRect();
         const bar = picker.preview.getBoundingClientRect();
+        const barCenter = bar.top + bar.height / 2;
+        const centerDelta = (rect) => rect ? rect.top + rect.height / 2 - barCenter : null;
         return {
           nameLeft: label?.left,
           nameTop: label?.top,
           rowTop: row?.top,
+          rowBottom: row?.bottom,
           rowHeight: row?.height,
           iconHeight: icon?.height,
           iconCenterDelta: row && icon ? icon.top + icon.height / 2 - (row.top + row.height / 2) : null,
           labelCenterDelta: label && icon ? icon.top + icon.height / 2 - (label.top + label.height / 2) : null,
+          nameBarCenterDelta: centerDelta(label),
+          rowBarCenterDelta: centerDelta(row),
+          iconBarCenterDelta: centerDelta(icon),
+          starBarCenterDelta: centerDelta(star),
+          avatarBarCenterDelta: centerDelta(avatar),
           sourceLeft: source?.left,
           sourceTop: source?.top,
+          sourceBottomInset: source ? bar.bottom - source.bottom : null,
           dockHeight: dock?.height,
+          dockContainerHeight: dockContainer?.height,
           barTop: bar.top,
           barHeight: bar.height,
           hasSource: Boolean(from),
-          hasStar: Boolean(nameRow?.querySelector(":scope > .material-symbols-outlined")),
+          hasAvatar: Boolean(avatar),
+          hasStar: Boolean(star),
         };
       };
-      const plainPreviewName = await showPreviewState("😀", false, false);
+      const plainPreviewName = await showPreviewState("😀", false);
       const plainPreviewMetrics = previewMetrics(plainPreviewName);
-      const favouritePreviewName = await showPreviewState("😀", true, false);
+      const favouritePreviewName = await showPreviewState("😀", true);
       const favouritePreviewMetrics = previewMetrics(favouritePreviewName);
-      const sourcePreviewName = await showPreviewState("😂", false, true);
+      const sourcePreviewName = await showPreviewState("tanker_aga", false, true);
       const sourcePreviewMetrics = previewMetrics(sourcePreviewName);
-      const favouriteSourcePreviewName = await showPreviewState("😂", true, true);
+      const favouriteSourcePreviewName = await showPreviewState("tanker_aga", true, true);
       const favouriteSourcePreviewMetrics = previewMetrics(favouriteSourcePreviewName);
       setPreviewFavourites(savedPreviewFavourites);
       picker.render();
       await frame();
-      // Оставить предпросмотр на другом эмодзи: дальнейшая проверка меню
-      // избранного должна читать оптимистическое состояние, а не старый
-      // беззвёздный предпросмотр 😂 из fixture.
+      // Дальнейшая проверка меню избранного должна читать стандартный preview,
+      // а не оставшуюся от теста серверную подпись.
       previewCellFor("😀")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       await waitFor(() => {
         const name = previewNameElement();
@@ -1424,10 +1556,22 @@
       standardPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       await frame();
       const ownPreview = picker.preview.nextElementSibling;
+      const ownPreviewRect = ownPreview?.getBoundingClientRect();
       const ownPreviewImageRect = ownPreview?.querySelector("img")?.getBoundingClientRect();
       const ownPreviewNameRect = ownPreview?.querySelector("span")?.getBoundingClientRect();
+      const ownPreviewDockRect = standardButton?.getBoundingClientRect();
+      const ownPreviewCenter = ownPreviewRect ? ownPreviewRect.top + ownPreviewRect.height / 2 : null;
       const ownPreviewCenterDelta = ownPreviewImageRect && ownPreviewNameRect
         ? ownPreviewImageRect.top + ownPreviewImageRect.height / 2 - (ownPreviewNameRect.top + ownPreviewNameRect.height / 2)
+        : null;
+      const ownPreviewImageCenterDelta = ownPreviewImageRect && ownPreviewCenter !== null
+        ? ownPreviewImageRect.top + ownPreviewImageRect.height / 2 - ownPreviewCenter
+        : null;
+      const ownPreviewNameCenterDelta = ownPreviewNameRect && ownPreviewCenter !== null
+        ? ownPreviewNameRect.top + ownPreviewNameRect.height / 2 - ownPreviewCenter
+        : null;
+      const ownPreviewDockHeightDelta = ownPreviewRect && ownPreviewDockRect
+        ? Math.abs(ownPreviewRect.height - ownPreviewDockRect.height)
         : null;
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
       const nameYSpread = Math.max(...previewStates.map((item) => item.nameTop)) - Math.min(...previewStates.map((item) => item.nameTop));
@@ -1438,38 +1582,62 @@
       const barTopSpread = Math.max(...previewStates.map((item) => item.barTop)) - Math.min(...previewStates.map((item) => item.barTop));
       const barHeightSpread = Math.max(...previewStates.map((item) => item.barHeight)) - Math.min(...previewStates.map((item) => item.barHeight));
       const dockHeightSpread = Math.max(...previewStates.map((item) => Math.abs(item.dockHeight - item.barHeight)));
+      const dockContainerHeightSpread = Math.max(...previewStates.map((item) => Math.abs(item.dockContainerHeight - item.barHeight)));
       const sourceAlignmentError = Math.max(
         Math.abs(sourcePreviewMetrics.sourceLeft - sourcePreviewMetrics.nameLeft),
         Math.abs(favouriteSourcePreviewMetrics.sourceLeft - favouriteSourcePreviewMetrics.nameLeft),
       );
       const sourceVerticalGap = Math.min(
-        sourcePreviewMetrics.sourceTop - sourcePreviewMetrics.rowTop - sourcePreviewMetrics.rowHeight,
-        favouriteSourcePreviewMetrics.sourceTop - favouriteSourcePreviewMetrics.rowTop - favouriteSourcePreviewMetrics.rowHeight,
+        sourcePreviewMetrics.sourceTop - sourcePreviewMetrics.rowBottom,
+        favouriteSourcePreviewMetrics.sourceTop - favouriteSourcePreviewMetrics.rowBottom,
       );
+      const sourceBottomInset = Math.min(sourcePreviewMetrics.sourceBottomInset, favouriteSourcePreviewMetrics.sourceBottomInset);
+      const gapXs = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-xs"));
+      const expectedSourceBottomInset = Number.isFinite(gapXs) ? gapXs : 4;
+      const sourceBottomInsetError = Math.abs(sourceBottomInset - expectedSourceBottomInset);
+      const centerErrors = previewStates.flatMap((item) => [
+        Math.abs(item.nameBarCenterDelta),
+        Math.abs(item.rowBarCenterDelta),
+        Math.abs(item.iconBarCenterDelta),
+        Math.abs(item.labelCenterDelta),
+        ...(item.starBarCenterDelta === null ? [] : [Math.abs(item.starBarCenterDelta)]),
+        ...(item.avatarBarCenterDelta === null ? [] : [Math.abs(item.avatarBarCenterDelta)]),
+      ]);
+      const maxCenterError = Math.max(...centerErrors);
       await check(
-        "окно эмодзи: строка имени стабильна, подпись выровнена, кнопка и preview одной высоты",
+        "окно эмодзи: высота постоянна; имя и изображения по центру, подпись не пересекается с именем, dock той же высоты",
         Boolean(plainPreviewName && favouritePreviewName && sourcePreviewName && favouriteSourcePreviewName && previewIconBox) &&
           nameYSpread <= 1 &&
           nameXShift <= 1 &&
           barTopSpread <= 1 &&
           barHeightSpread <= 1 &&
           dockHeightSpread <= 1 &&
+          dockContainerHeightSpread <= 1 &&
           sourceAlignmentError <= 1 &&
           sourceVerticalGap >= 0 &&
-          sourceVerticalGap <= 3 &&
+          sourceVerticalGap <= 2 &&
+          sourceBottomInsetError <= 1 &&
+          maxCenterError <= 1 &&
           previewStates.every((item) =>
             Math.abs(item.rowHeight - 24) <= 1 &&
-            Math.abs(item.iconHeight - item.rowHeight) <= 1 &&
-            Math.abs(item.iconCenterDelta) <= 1 &&
-            Math.abs(item.labelCenterDelta) <= 1
+            Math.abs(item.iconHeight - 24) <= 1 &&
+            Math.abs(item.iconCenterDelta) <= 1
           ) &&
           previewStates[0].hasSource === false &&
-          previewStates[1].hasStar === true &&
+          previewStates[1].hasSource === false &&
           previewStates[2].hasSource === true &&
+          previewStates[3].hasSource === true &&
+          previewStates[2].hasAvatar === true &&
+          previewStates[3].hasAvatar === true &&
+          previewStates[1].hasStar === true &&
           previewStates[3].hasStar === true &&
           Boolean(ownPreview && !ownPreview.hasAttribute("data-arachnid-emoji-hidden")) &&
-          Math.abs(ownPreviewImageRect?.height - ownPreviewNameRect?.height) <= 1 &&
-          Math.abs(ownPreviewCenterDelta) <= 1,
+          Math.abs(ownPreviewDockHeightDelta) <= 1 &&
+          Math.abs(ownPreviewImageRect?.height - 24) <= 1 &&
+          Math.abs(ownPreviewNameRect?.height - 24) <= 1 &&
+          Math.abs(ownPreviewCenterDelta) <= 1 &&
+          Math.abs(ownPreviewImageCenterDelta) <= 1 &&
+          Math.abs(ownPreviewNameCenterDelta) <= 1,
         {
           plain: plainPreviewMetrics,
           favourite: favouritePreviewMetrics,
@@ -1480,10 +1648,18 @@
           barTopSpread,
           barHeightSpread,
           dockHeightSpread,
+          dockContainerHeightSpread,
           sourceAlignmentError,
           sourceVerticalGap,
+          sourceBottomInset,
+          expectedSourceBottomInset,
+          sourceBottomInsetError,
+          maxCenterError,
           ownPreviewCenterDelta,
-          ownPreviewHeights: [ownPreviewImageRect?.height, ownPreviewNameRect?.height],
+          ownPreviewImageCenterDelta,
+          ownPreviewNameCenterDelta,
+          ownPreviewDockHeightDelta,
+          ownPreviewHeights: [ownPreviewRect?.height, ownPreviewImageRect?.height, ownPreviewNameRect?.height],
         },
       );
 

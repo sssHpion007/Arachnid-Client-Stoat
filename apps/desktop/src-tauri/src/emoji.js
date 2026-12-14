@@ -343,9 +343,13 @@
   const icon = (name) =>
     h("span", { class: "material-symbols-outlined", "aria-hidden": "true" }, name);
 
-  // Высота native preview включает строку имени, строку сервера и отступы;
-  // нижняя кнопка стандартных эмодзи использует ту же величину.
-  const NATIVE_PREVIEW_HEIGHT = "calc(25px + 0.9rem + var(--gap-xs, 4px) + var(--gap-xs, 4px))";
+  // Одна высота для обоих preview-контейнеров и кнопки перехода. Основная
+  // строка эмодзи/имени — 24 px и центрируется; подпись сервера — 0.75rem ×
+  // line-height 1.2, с верхним inset 1 px и нижним gap-xs. Чтобы подпись не
+  // пересекала центрированную строку, нужно H >= 24px + 2 × (0.9rem + 1px +
+  // gap-xs). Та же высота остаётся и у стандартного эмодзи без подписи.
+  const EMOJI_PREVIEW_HEIGHT =
+    "calc(24px + 1.8rem + 2px + var(--gap-xs, 4px) + var(--gap-xs, 4px))";
 
   // Цвета — переменные Material 3 for-web, подходят к любой теме. Заголовки,
   // ячейки и полоса предпросмотра повторяют свои элементы for-web
@@ -390,21 +394,23 @@
   bottom: 0;
   z-index: 1;
   flex-shrink: 0;
-  height: 0;
-  /* у колонки for-web — промежуток между элементами, у этого блока его нет */
-  margin-top: calc(-1 * var(--gap-sm, 0px));
+  box-sizing: border-box;
+  pointer-events: none;
+  height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  /* Не меняем flow списка: компенсируем высоту дока и gap flex-колонки. */
+  margin-top: calc(0px - ${EMOJI_PREVIEW_HEIGHT} - var(--gap-sm, 0px));
 }
 /* Как unicodeShortcut в Discord: полоса во всю ширину колонки с линией
    сверху и фоном окна, значок — как у остальных кнопок колонки. Прячется,
    уезжая вниз за край колонки. */
 .arachnid-emoji-dock > .arachnid-emoji-rail-button {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  box-sizing: border-box;
-  height: ${NATIVE_PREVIEW_HEIGHT};
-  min-height: ${NATIVE_PREVIEW_HEIGHT};
-  max-height: ${NATIVE_PREVIEW_HEIGHT};
+  box-sizing: border-box !important;
+  height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  pointer-events: auto;
   border-top: 1px solid var(--md-sys-color-outline-variant, CanvasText);
   background: var(--md-sys-color-surface-container, Canvas);
   transition: transform 0.2s ease, opacity 0.2s ease;
@@ -479,7 +485,9 @@
   align-items: center;
   gap: var(--gap-sm);
   padding: var(--gap-xs) var(--gap-md);
-  min-height: 36px;
+  height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
   flex-shrink: 0;
   box-sizing: border-box;
 }
@@ -502,18 +510,25 @@
   line-height: 24px;
   color: var(--colour-foreground);
 }
-/* Keep Stoat's native preview bar and both optional metadata rows geometrically
-   stable. The name row is 24 px, the server line starts in its text column, and
-   both rows retain their layout slot even as preview content changes. */
+/* Keep the native footer and its quick-jump button exactly the same height.
+   Center the emoji, name and optional server avatar on one shared midline;
+   anchor the server caption below the name instead of letting it push the
+   primary row toward the top. The 24px name row reserves the star column even
+   when the emoji is not favourited. */
 [data-arachnid-emoji-native-preview] {
   box-sizing: border-box !important;
-  height: ${NATIVE_PREVIEW_HEIGHT} !important;
-  min-height: ${NATIVE_PREVIEW_HEIGHT} !important;
-  max-height: ${NATIVE_PREVIEW_HEIGHT} !important;
-  align-items: flex-start !important;
+  height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  padding-block: 0 !important;
+  align-items: center !important;
 }
 [data-arachnid-emoji-preview-content] {
-  align-items: flex-start !important;
+  box-sizing: border-box;
+  height: 100% !important;
+  min-height: 0;
+  align-self: stretch !important;
+  align-items: stretch !important;
 }
 [data-arachnid-emoji-preview-icon] {
   box-sizing: border-box;
@@ -523,21 +538,25 @@
   height: 24px;
   align-items: center;
   justify-content: center;
-  align-self: flex-start;
+  align-self: center !important;
 }
 [data-arachnid-emoji-preview-details] {
   display: grid !important;
-  grid-template-columns: 24px minmax(0, 1fr);
-  grid-template-rows: 24px auto;
-  column-gap: var(--gap-sm, 4px);
-  row-gap: 0;
-  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  flex: 1 1 0;
+  height: 100% !important;
   min-width: 0;
-  align-self: flex-start;
+  min-height: 0;
+  align-self: stretch !important;
 }
 [data-arachnid-emoji-preview-name-block] {
-  grid-column: 1 / -1;
-  grid-row: 1;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  align-self: center;
+  display: block;
+  width: 100%;
   height: 24px;
   min-height: 24px;
   min-width: 0;
@@ -549,6 +568,7 @@
   grid-template-rows: 24px;
   column-gap: var(--gap-sm, 4px);
   align-items: center;
+  width: 100%;
   height: 24px;
   min-height: 24px;
   min-width: 0;
@@ -556,9 +576,10 @@
 }
 [data-arachnid-emoji-preview-name-row] > .material-symbols-outlined {
   grid-column: 1;
+  box-sizing: border-box;
   width: 24px;
   height: 24px;
-  display: flex;
+  display: flex !important;
   align-items: center;
   justify-content: center;
   font-size: 24px;
@@ -566,21 +587,33 @@
 }
 [data-arachnid-emoji-preview-name-row] > :not(.material-symbols-outlined) {
   grid-column: 2;
+  display: block;
+  align-self: center;
   min-width: 0;
+  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 [data-arachnid-emoji-preview-from] {
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 2;
+  box-sizing: border-box;
   display: block;
   min-width: 0;
   line-height: 1.2;
+  margin-top: 0 !important;
+  margin-inline-start: calc(24px + var(--gap-sm, 4px));
+  margin-bottom: var(--gap-xs, 4px);
+  padding-top: 1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+[data-arachnid-emoji-preview-avatar] {
+  align-self: center !important;
+}
+
 [data-arachnid-emoji-hidden] { display: none !important; }
 .arachnid-emoji-menu {
   position: fixed;
@@ -1176,6 +1209,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     const nativePreviewContentAttribute = "data-arachnid-emoji-preview-content";
     const nativePreviewIconAttribute = "data-arachnid-emoji-preview-icon";
     const nativePreviewDetailsAttribute = "data-arachnid-emoji-preview-details";
+    const nativePreviewAvatarAttribute = "data-arachnid-emoji-preview-avatar";
     const nativePreviewNameBlockAttribute = "data-arachnid-emoji-preview-name-block";
     const nativePreviewNameRowAttribute = "data-arachnid-emoji-preview-name-row";
     const nativePreviewFromAttribute = "data-arachnid-emoji-preview-from";
@@ -1183,6 +1217,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       nativePreviewContentAttribute,
       nativePreviewIconAttribute,
       nativePreviewDetailsAttribute,
+      nativePreviewAvatarAttribute,
       nativePreviewNameBlockAttribute,
       nativePreviewNameRowAttribute,
       nativePreviewFromAttribute,
@@ -1194,6 +1229,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       content?.firstElementChild?.setAttribute(nativePreviewIconAttribute, "");
       const details = content?.children[1];
       details?.setAttribute(nativePreviewDetailsAttribute, "");
+      content?.nextElementSibling?.setAttribute(nativePreviewAvatarAttribute, "");
       details?.firstElementChild?.setAttribute(nativePreviewNameBlockAttribute, "");
       details?.children[1]?.setAttribute(nativePreviewFromAttribute, "");
       const name = Array.from(preview.querySelectorAll("span")).find(
