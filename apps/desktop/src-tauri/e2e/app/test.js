@@ -1736,6 +1736,11 @@
       );
       const topIcon = officialTop?.querySelector(".material-symbols-outlined");
       const topHeading = picker.gridList.querySelector('[data-e2e-native-section="top"]');
+      const topHeadingIcon = topHeading?.querySelector('[class*="material-symbols-"]');
+      const topHeadingIconStyle = topHeadingIcon && {
+        sourceGlyph: topHeadingIcon.textContent.trim(),
+        marker: topHeadingIcon.getAttribute("data-arachnid-emoji-section-heading-icon"),
+      };
       const topUse = Array.from(picker.gridList.querySelectorAll("img.emoji")).find((image) => image.alt === "😂");
       const topIconStyle = topIcon && {
         glyph: topIcon.textContent.trim(),
@@ -1744,14 +1749,16 @@
         marker: topIcon.getAttribute("data-arachnid-emoji-section-icon"),
       };
       await check(
-        "Frequently Used: штатный history остаётся в DOM с семантическим маркером темы",
+        "Frequently Used: значки в рейке и заголовке имеют семантические маркеры темы",
         Boolean(officialTop && topHeading && topUse) &&
           topIconStyle?.glyph === "history" &&
           topIconStyle.marker === "top" &&
+          topHeadingIconStyle?.sourceGlyph === "history" &&
+          topHeadingIconStyle.marker === "top" &&
           !picker.grid.querySelector("[data-arachnid-emoji-frequent]") &&
           !picker.rail.querySelector('[data-arachnid-emoji-rail="top"]') &&
           railButtons().length === 8,
-        { row: Boolean(officialTop), heading: Boolean(topHeading), emoji: topUse?.alt, icon: topIconStyle },
+        { row: Boolean(officialTop), heading: Boolean(topHeading), emoji: topUse?.alt, icon: topIconStyle, headingIcon: topHeadingIconStyle },
       );
 
       const flags = picker.rail.querySelector('.arachnid-emoji-rail-button[title="Flags"], .arachnid-emoji-rail-button[title="Флаги"]');
@@ -1839,6 +1846,11 @@
       await frame();
       const favouriteIcon = officialFavourite?.querySelector(".material-symbols-outlined");
       const favouriteHeading = picker.gridList.querySelector('[data-e2e-native-section="favourites"]');
+      const favouriteHeadingIcon = favouriteHeading?.querySelector('[class*="material-symbols-"]');
+      const favouriteHeadingIconStyle = favouriteHeadingIcon && {
+        sourceGlyph: favouriteHeadingIcon.textContent.trim(),
+        marker: favouriteHeadingIcon.getAttribute("data-arachnid-emoji-section-heading-icon"),
+      };
       const nativeFavouriteImage = Array.from(picker.gridList.querySelectorAll("img.emoji")).find((image) => image.alt === "😂");
       const favouriteIconStyle = favouriteIcon && {
         glyph: favouriteIcon.textContent.trim(),
@@ -1847,16 +1859,18 @@
         marker: favouriteIcon.getAttribute("data-arachnid-emoji-section-icon"),
       };
       await check(
-        "Favourites: штатный star остаётся в DOM с семантическим маркером темы",
+        "Favourites: значки в рейке и заголовке имеют семантические маркеры темы",
         !emojiMenu() &&
           Boolean(officialFavourite && favouriteHeading && nativeFavouriteImage) &&
           picker.picked.length === pickedBeforeFavorite &&
           favouriteIconStyle?.glyph === "star" &&
           favouriteIconStyle.marker === "favourites" &&
+          favouriteHeadingIconStyle?.sourceGlyph === "star" &&
+          favouriteHeadingIconStyle.marker === "favourites" &&
           !picker.grid.querySelector("[data-arachnid-emoji-favorites], [data-arachnid-emoji-frequent]") &&
           !picker.rail.querySelector('[data-arachnid-emoji-rail="top"]') &&
           railButtons().length === 8,
-        { row: Boolean(officialFavourite), heading: Boolean(favouriteHeading), emoji: nativeFavouriteImage?.alt, inserted: picker.picked.length - pickedBeforeFavorite, icon: favouriteIconStyle, buttons: railButtons().length },
+        { row: Boolean(officialFavourite), heading: Boolean(favouriteHeading), emoji: nativeFavouriteImage?.alt, inserted: picker.picked.length - pickedBeforeFavorite, icon: favouriteIconStyle, headingIcon: favouriteHeadingIconStyle, buttons: railButtons().length },
       );
       const activeFrequentItem = nativeSection("top");
       const activeFavouriteItem = nativeSection("favourites");
@@ -2782,8 +2796,12 @@ ${sidebarGroup("", [
       );
       const themedNativeFavourite = themedEmojiPicker.railList.querySelector('[data-e2e-section="favourites"]');
       const themedNativeFrequent = themedEmojiPicker.railList.querySelector('[data-e2e-section="top"]');
+      const themedFavouriteHeading = themedEmojiPicker.gridList.querySelector('[data-e2e-native-section="favourites"]');
+      const themedFrequentHeading = themedEmojiPicker.gridList.querySelector('[data-e2e-native-section="top"]');
       const themedStar = themedNativeFavourite?.querySelector(".material-symbols-outlined");
       const themedHistory = themedNativeFrequent?.querySelector(".material-symbols-outlined");
+      const themedFavouriteHeadingIcon = themedFavouriteHeading?.querySelector('[class*="material-symbols-"]');
+      const themedFrequentHeadingIcon = themedFrequentHeading?.querySelector('[class*="material-symbols-"]');
       const themedStandardIcon = themedEmojiPicker.rail.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button > span");
       const pseudoStyle = (element) => element && getComputedStyle(element, "::before");
       const nativeIconStyles = {
@@ -2800,6 +2818,20 @@ ${sidebarGroup("", [
           size: pseudoStyle(themedHistory).fontSize,
           variation: pseudoStyle(themedHistory).fontVariationSettings,
           marker: themedHistory.getAttribute("data-arachnid-emoji-section-icon"),
+        },
+        favouriteHeading: themedFavouriteHeadingIcon && {
+          sourceGlyph: themedFavouriteHeadingIcon.textContent.trim(),
+          glyph: pseudoStyle(themedFavouriteHeadingIcon).content,
+          size: pseudoStyle(themedFavouriteHeadingIcon).fontSize,
+          variation: pseudoStyle(themedFavouriteHeadingIcon).fontVariationSettings,
+          marker: themedFavouriteHeadingIcon.getAttribute("data-arachnid-emoji-section-heading-icon"),
+        },
+        frequentHeading: themedFrequentHeadingIcon && {
+          sourceGlyph: themedFrequentHeadingIcon.textContent.trim(),
+          glyph: pseudoStyle(themedFrequentHeadingIcon).content,
+          size: pseudoStyle(themedFrequentHeadingIcon).fontSize,
+          variation: pseudoStyle(themedFrequentHeadingIcon).fontVariationSettings,
+          marker: themedFrequentHeadingIcon.getAttribute("data-arachnid-emoji-section-heading-icon"),
         },
         standard: themedStandardIcon && {
           sourceGlyph: themedStandardIcon.textContent.trim(),
@@ -2838,14 +2870,58 @@ ${sidebarGroup("", [
       const themeEmojiRules =
         themeStyle?.textContent.includes('.arachnid-emoji-rail-button[data-active] > span') &&
         themeStyle?.textContent.includes('[data-arachnid-emoji-section-icon="favourites"]::before') &&
+        themeStyle?.textContent.includes('[data-arachnid-emoji-section-heading-icon="favourites"]::before') &&
+        themeStyle?.textContent.includes('[data-arachnid-emoji-section-heading-icon="top"]::before') &&
         themeStyle?.textContent.includes('content: "star";') &&
         themeStyle?.textContent.includes('content: "schedule";') &&
         themeStyle?.textContent.includes('content: "emoji_emotions";') &&
         themeStyle?.textContent.includes('[data-arachnid-emoji-section][data-active]');
+      const gifFavoritesSearch = picker.container.querySelector(".arachnid-gifs-view .arachnid-gifs-bar > .arachnid-gifs-field");
+      const searchFieldStyle = (field) => {
+        if (!field) return null;
+        const style = getComputedStyle(field);
+        return {
+          height: style.height,
+          borderWidth: style.borderTopWidth,
+          borderRadius: style.borderTopLeftRadius,
+          fontSize: style.fontSize,
+          lineHeight: style.lineHeight,
+          paddingLeft: style.paddingLeft,
+          textIndent: style.textIndent,
+        };
+      };
+      const themedSearchFields = {
+        emoji: searchFieldStyle(themedEmojiPicker.input),
+        gifs: searchFieldStyle(picker.input),
+        gifFavorites: searchFieldStyle(gifFavoritesSearch),
+      };
+      const matchingSearchStyle = (field) =>
+        field?.height === "40px" &&
+        field.borderWidth === "1px" &&
+        field.borderRadius === "12px" &&
+        field.fontSize === "14px" &&
+        field.lineHeight === "20px" &&
+        field.paddingLeft === "12px" &&
+        field.textIndent === "0px";
+      const themeSearchRules =
+        themeStyle?.textContent.includes('mdui-text-field[data-arachnid-emoji]') &&
+        themeStyle?.textContent.includes('mdui-text-field[data-arachnid-gifs]') &&
+        themeStyle?.textContent.includes('::part(container)') &&
+        themeStyle?.textContent.includes('::part(input)') &&
+        themeStyle?.textContent.includes('input[placeholder="Search for emojis..."]') &&
+        themeStyle?.textContent.includes('input[placeholder="Search for GIFs..."]');
+      await check(
+        "поиск эмодзи и GIF оформлен как поле поиска канала",
+        themeSearchRules &&
+          matchingSearchStyle(themedSearchFields.emoji) &&
+          matchingSearchStyle(themedSearchFields.gifs) &&
+          matchingSearchStyle(themedSearchFields.gifFavorites),
+        { themeSearchRules, themedSearchFields },
+      );
       const opaque = (color) => color !== "rgba(0, 0, 0, 0)" && color !== "transparent";
       const activeBackground = opaque(activeCategoryStyle?.background);
       await check(
-        "тема Arachnid уменьшает значки до 22px, сохраняет контурную звезду и выделяет активную категорию",
+        "тема Arachnid согласует значки рейки и заголовков, сохраняя контурную звезду и активную категорию",
         themedPickerEnhanced &&
           themeEmojiRules &&
           nativeIconStyles.favourite?.sourceGlyph === "star" &&
@@ -2858,6 +2934,16 @@ ${sidebarGroup("", [
           nativeIconStyles.frequent.size === "22px" &&
           /FILL.{0,5}0/.test(nativeIconStyles.frequent.variation) &&
           nativeIconStyles.frequent.marker === "top" &&
+          nativeIconStyles.favouriteHeading?.sourceGlyph === "star" &&
+          nativeIconStyles.favouriteHeading.glyph === '"star"' &&
+          nativeIconStyles.favouriteHeading.size === "22px" &&
+          /FILL.{0,5}0/.test(nativeIconStyles.favouriteHeading.variation) &&
+          nativeIconStyles.favouriteHeading.marker === "favourites" &&
+          nativeIconStyles.frequentHeading?.sourceGlyph === "history" &&
+          nativeIconStyles.frequentHeading.glyph === '"schedule"' &&
+          nativeIconStyles.frequentHeading.size === "22px" &&
+          /FILL.{0,5}0/.test(nativeIconStyles.frequentHeading.variation) &&
+          nativeIconStyles.frequentHeading.marker === "top" &&
           nativeIconStyles.standard?.sourceGlyph === "mood" &&
           nativeIconStyles.standard.glyph === '"emoji_emotions"' &&
           nativeIconStyles.standard.size === "22px" &&

@@ -1276,6 +1276,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     // ─────────── штатные категории рейки Stoat ───────────
     const nativeSectionAttribute = "data-arachnid-emoji-section";
     const nativeSectionIconAttribute = "data-arachnid-emoji-section-icon";
+    const nativeSectionHeadingIconAttribute = "data-arachnid-emoji-section-heading-icon";
     const nativeDefaultAttribute = "data-arachnid-emoji-default";
     const nativeSections = new Map();
     let activeNativeSection = null;
@@ -1313,6 +1314,20 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       }
     }
 
+    function updateNativeHeadings() {
+      for (const symbol of gridList.querySelectorAll(`[${nativeSectionHeadingIconAttribute}]`)) {
+        symbol.removeAttribute(nativeSectionHeadingIconAttribute);
+      }
+      for (const symbol of gridList.querySelectorAll('[class*="material-symbols-"]')) {
+        // Native section rows render their Symbol directly before the title span.
+        // Server headers and emoji cells do not have this icon/title pair.
+        if (symbol.nextElementSibling?.localName !== "span") continue;
+        const glyph = symbol.textContent.trim();
+        const section = glyph === "star" ? "favourites" : glyph === "history" || glyph === "schedule" ? "top" : null;
+        if (section) symbol.setAttribute(nativeSectionHeadingIconAttribute, section);
+      }
+    }
+
     function onNativeRailClick(event) {
       if (!(event.target instanceof Element)) return;
       const item = event.target.closest('[role="listitem"]');
@@ -1323,6 +1338,9 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     updateNativeRail();
     const nativeRailWatch = new MutationObserver(updateNativeRail);
     nativeRailWatch.observe(railList, { childList: true, subtree: true, characterData: true });
+    updateNativeHeadings();
+    const nativeHeadingWatch = new MutationObserver(updateNativeHeadings);
+    nativeHeadingWatch.observe(gridList, { childList: true, subtree: true, characterData: true });
     // ServerItem stops click bubbling, so capture its native section selection.
     railList.addEventListener("click", onNativeRailClick, true);
 
@@ -1738,6 +1756,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       closeMenu();
       resize.disconnect();
       nativeRailWatch.disconnect();
+      nativeHeadingWatch.disconnect();
       railList.removeEventListener("click", onNativeRailClick, true);
       nativePreviewWatch?.disconnect();
       preview?.removeAttribute(nativePreviewAttribute);

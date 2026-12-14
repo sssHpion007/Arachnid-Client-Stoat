@@ -513,8 +513,8 @@
 }
 
 /* Stoat keeps its source glyph text in the DOM. Arachnid restores the former
-   22 px Material Symbols Outlined rail glyphs here, instead of rewriting
-   picker content in JavaScript. */
+   22 px Material Symbols Outlined glyphs in the rail and section headings
+   here, instead of rewriting picker content in JavaScript. */
 #floating [data-arachnid-emoji-section-icon] {
   box-sizing: border-box;
   display: inline-flex !important;
@@ -548,6 +548,204 @@
 #floating [data-arachnid-emoji-section-icon="standard"]::before {
   content: "emoji_emotions";
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0;
+}
+
+/* Match the in-grid account-section headings to the compact rail glyphs. */
+#floating [data-arachnid-emoji-section-heading-icon] {
+  box-sizing: border-box;
+  display: inline-flex !important;
+  flex: 0 0 24px !important;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0 !important;
+  line-height: 0 !important;
+}
+
+#floating [data-arachnid-emoji-section-heading-icon]::before {
+  display: block;
+  color: inherit;
+  font-family: inherit;
+  font-size: 22px !important;
+  line-height: 1 !important;
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0;
+}
+
+#floating [data-arachnid-emoji-section-heading-icon="favourites"]::before {
+  content: "star";
+}
+
+#floating [data-arachnid-emoji-section-heading-icon="top"]::before {
+  content: "schedule";
+}
+
+/* Emoji and GIF search fields reuse the 40 px outlined style of channel search. */
+#floating :is(
+  mdui-text-field[placeholder="Search for emojis..."],
+  mdui-text-field[placeholder="Search for GIFs..."],
+  mdui-text-field[data-arachnid-emoji],
+  mdui-text-field[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > mdui-text-field.arachnid-gifs-field
+) {
+  box-sizing: border-box;
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+#floating :is(
+  mdui-text-field[placeholder="Search for emojis..."],
+  mdui-text-field[placeholder="Search for GIFs..."],
+  mdui-text-field[data-arachnid-emoji],
+  mdui-text-field[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > mdui-text-field.arachnid-gifs-field
+)::part(container) {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-high);
+  box-shadow: none !important;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+#floating :is(
+  mdui-text-field[placeholder="Search for emojis..."],
+  mdui-text-field[placeholder="Search for GIFs..."],
+  mdui-text-field[data-arachnid-emoji],
+  mdui-text-field[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > mdui-text-field.arachnid-gifs-field
+)::part(input) {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 !important;
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: normal;
+  caret-color: var(--md-sys-color-primary);
+}
+
+#floating :is(
+  mdui-text-field[placeholder="Search for emojis..."],
+  mdui-text-field[placeholder="Search for GIFs..."],
+  mdui-text-field[data-arachnid-emoji],
+  mdui-text-field[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > mdui-text-field.arachnid-gifs-field
+)::part(input)::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+  opacity: 1;
+}
+
+#floating :is(
+  mdui-text-field[placeholder="Search for emojis..."],
+  mdui-text-field[placeholder="Search for GIFs..."],
+  mdui-text-field[data-arachnid-emoji],
+  mdui-text-field[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > mdui-text-field.arachnid-gifs-field
+):hover::part(container),
+#floating :is(
+  input[placeholder="Search for emojis..."],
+  input[placeholder="Search for GIFs..."],
+  input[data-arachnid-emoji],
+  input[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > input.arachnid-gifs-field
+):hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, var(--md-sys-color-surface-container-high));
+}
+
+#floating :is(
+  mdui-text-field[placeholder="Search for emojis..."],
+  mdui-text-field[placeholder="Search for GIFs..."],
+  mdui-text-field[data-arachnid-emoji],
+  mdui-text-field[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > mdui-text-field.arachnid-gifs-field
+):focus-within::part(container) {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent) !important;
+}
+
+#floating :is(
+  input[placeholder="Search for emojis..."],
+  input[placeholder="Search for GIFs..."],
+  input[data-arachnid-emoji],
+  input[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > input.arachnid-gifs-field
+) {
+  box-sizing: border-box;
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 40px !important;
+  min-height: 40px;
+  max-height: 40px;
+  padding: 0 12px !important;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent) !important;
+  border-radius: 12px !important;
+  background: var(--md-sys-color-surface-container-high) !important;
+  color: var(--md-sys-color-on-surface) !important;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  box-shadow: none !important;
+  text-indent: 0 !important;
+  caret-color: auto !important;
+}
+
+#floating :is(
+  input[placeholder="Search for emojis..."],
+  input[placeholder="Search for GIFs..."],
+  input[data-arachnid-emoji],
+  input[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > input.arachnid-gifs-field
+)::placeholder {
+  color: var(--md-sys-color-on-surface-variant) !important;
+  opacity: 1;
+}
+
+#floating :is(
+  input[placeholder="Search for emojis..."],
+  input[placeholder="Search for GIFs..."],
+  input[data-arachnid-emoji],
+  input[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > input.arachnid-gifs-field
+):hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 8%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+#floating :is(
+  input[placeholder="Search for emojis..."],
+  input[placeholder="Search for GIFs..."],
+  input[data-arachnid-emoji],
+  input[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > input.arachnid-gifs-field
+):active {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface-variant) 12%, var(--md-sys-color-surface-container-high)) !important;
+}
+
+#floating :is(
+  input[placeholder="Search for emojis..."],
+  input[placeholder="Search for GIFs..."],
+  input[data-arachnid-emoji],
+  input[data-arachnid-gifs],
+  .arachnid-gifs-view .arachnid-gifs-bar > input.arachnid-gifs-field
+):focus-visible {
+  border-color: var(--md-sys-color-primary) !important;
+  outline: 2px solid color-mix(in srgb, var(--md-sys-color-primary) 24%, transparent);
+  outline-offset: 1px;
 }
 
 /* Keep both custom and native picker selections on Arachnid's selected chip. */
