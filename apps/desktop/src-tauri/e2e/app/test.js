@@ -1858,24 +1858,22 @@
           railButtons().length === 8,
         { row: Boolean(officialFavourite), heading: Boolean(favouriteHeading), emoji: nativeFavouriteImage?.alt, inserted: picker.picked.length - pickedBeforeFavorite, icon: favouriteIconStyle, buttons: railButtons().length },
       );
-      officialTop?.click();
+      const activeFrequentItem = nativeSection("top");
+      const activeFavouriteItem = nativeSection("favourites");
+      activeFrequentItem?.click();
       await frame();
-      const frequentActiveStyle = {
-        active: officialTop?.hasAttribute("data-active"),
-        background: topIcon && getComputedStyle(topIcon).backgroundColor,
-      };
-      officialFavourite?.click();
+      const frequentActive = activeFrequentItem?.hasAttribute("data-active");
+      activeFavouriteItem?.click();
       await frame();
-      const favouriteActiveStyle = {
-        active: officialFavourite?.hasAttribute("data-active"),
-        background: favouriteIcon && getComputedStyle(favouriteIcon).backgroundColor,
-      };
+      const favouriteActive = activeFavouriteItem?.hasAttribute("data-active");
       await check(
         "щелчок переключает маркер активного состояния штатных Favourites и Frequently Used",
-        frequentActiveStyle.active &&
-          favouriteActiveStyle.active &&
-          !officialTop?.hasAttribute("data-active"),
-        { frequent: frequentActiveStyle, favourites: favouriteActiveStyle },
+        frequentActive && favouriteActive && !activeFrequentItem?.hasAttribute("data-active"),
+        {
+          frequentActive,
+          favouriteActive,
+          frequentCleared: !activeFrequentItem?.hasAttribute("data-active"),
+        },
       );
       const pickedBefore = picker.picked.length;
       nativeFavouriteImage?.parentElement.click();
