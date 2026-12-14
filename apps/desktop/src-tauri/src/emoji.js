@@ -349,6 +349,8 @@
   // поэтому отдельную пустую высоту для центрирования строки имени не резервируем.
   const EMOJI_PREVIEW_HEIGHT =
     "calc(24px + 0.9rem + 1px + var(--gap-xs, 4px) + var(--gap-xs, 4px))";
+  // Текст и Material Symbols в компактной панели оптически сидят выше центра.
+  const PREVIEW_VERTICAL_NUDGE = "calc(var(--gap-xs, 4px) / 2)";
 
   // Цвета — переменные Material 3 for-web, подходят к любой теме. Заголовки,
   // ячейки и полоса предпросмотра повторяют свои элементы for-web
@@ -419,6 +421,7 @@
   font-size: 32px !important;
   line-height: 1 !important;
   font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0 !important;
+  transform: translateY(${PREVIEW_VERTICAL_NUDGE});
 }
 .arachnid-emoji-dock > .arachnid-emoji-rail-button[hidden] {
   display: flex;
@@ -511,8 +514,9 @@
 }
 /* Keep the native footer and quick-jump button compact and equal in height.
    Center the name and server caption together as one block, with the image and
-   optional server avatar aligned to that block's midline. The 24px name row
-   reserves the star column even when the emoji is not favourited. */
+   optional server avatar aligned to that block's midline. Nudge the group down
+   slightly for optical balance; keep the star optically centered on the name.
+   The 24px name row reserves its star column even when the emoji is not starred. */
 [data-arachnid-emoji-native-preview] {
   box-sizing: border-box !important;
   height: ${EMOJI_PREVIEW_HEIGHT} !important;
@@ -527,6 +531,7 @@
   min-height: 0;
   align-self: stretch !important;
   align-items: stretch !important;
+  transform: translateY(${PREVIEW_VERTICAL_NUDGE});
 }
 [data-arachnid-emoji-preview-icon] {
   box-sizing: border-box;
@@ -584,6 +589,7 @@
   justify-content: center;
   font-size: 24px;
   line-height: 1;
+  transform: translateY(${PREVIEW_VERTICAL_NUDGE});
 }
 [data-arachnid-emoji-preview-name-row] > :not(.material-symbols-outlined) {
   grid-column: 2;
@@ -612,6 +618,7 @@
 }
 [data-arachnid-emoji-preview-avatar] {
   align-self: center !important;
+  transform: translateY(${PREVIEW_VERTICAL_NUDGE});
 }
 
 [data-arachnid-emoji-hidden] { display: none !important; }
