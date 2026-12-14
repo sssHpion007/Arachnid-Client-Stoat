@@ -512,17 +512,48 @@
   outline-offset: -2px;
 }
 
-/* Keep Stoat's emoji-picker category glyphs and original fill variants; the
-   marker is metadata only, and the native symbol text is never rewritten. */
-[data-arachnid-emoji-section-icon="star"],
-[data-arachnid-emoji-section-icon="schedule"],
-[data-arachnid-emoji-section-icon="history"] {
-  font-size: 32px !important;
-  line-height: 1 !important;
+/* Stoat keeps its source glyph text in the DOM. Arachnid chooses the former
+   Favourites, Frequently Used, and Default symbols here instead of rewriting
+   picker content in JavaScript. */
+#floating [data-arachnid-emoji-section-icon] {
+  box-sizing: border-box;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  font-size: 0 !important;
+  line-height: 0 !important;
 }
 
-/* The active standard-emoji category uses the theme's selected-container chip. */
-#floating .arachnid-emoji-rail-button[data-active] > span {
+#floating [data-arachnid-emoji-section-icon]::before {
+  display: block;
+  color: inherit;
+  font-family: inherit;
+  font-size: 32px !important;
+  line-height: 1 !important;
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0;
+}
+
+#floating [data-arachnid-emoji-section-icon="favourites"]::before {
+  content: "star";
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0;
+}
+
+#floating [data-arachnid-emoji-section-icon="top"]::before {
+  content: "schedule";
+}
+
+#floating [data-arachnid-emoji-section-icon="standard"]::before {
+  content: "emoji_emotions";
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0;
+}
+
+/* Keep both custom and native picker selections on Arachnid's selected chip. */
+#floating .arachnid-emoji-rail-button[data-active] > span,
+#floating [data-arachnid-emoji-section][data-active] > [data-arachnid-emoji-section-icon] {
+  border-radius: 50%;
   color: var(--md-sys-color-on-secondary-container, #1d192b) !important;
   background-color: var(--md-sys-color-secondary-container, #e8def8) !important;
 }

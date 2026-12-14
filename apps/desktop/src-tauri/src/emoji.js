@@ -4,10 +4,10 @@
 // У for-web (EmojiPicker.tsx) слева от сетки — колонка категорий и серверов,
 // а стандартные эмодзи идут одним списком под заголовком «Default». Плагин
 // оставляет штатные синхронизируемые Stoat-категории `Favourites` и
-// `Frequently Used` в рейке и сетке без подмены их исходных значков, скрывает
-// штатную кнопку `Default` и добавляет нижнюю кнопку перехода к созданным
-// разделам стандартных эмодзи. Собственные дубликаты account-категорий
-// плагин не создаёт.
+// `Frequently Used` в рейке и сетке, помечает их значки для оформления темой,
+// скрывает штатную кнопку `Default` и добавляет нижнюю кнопку перехода к
+// созданным разделам стандартных эмодзи. Собственные дубликаты
+// account-категорий плагин не создаёт.
 //
 // * Стандартные эмодзи разбиты на разделы с заголовками так же, как в
 //   Discord: люди, природа, еда, занятия, путешествия, предметы, символы,
@@ -416,13 +416,6 @@
   background: var(--md-sys-color-surface-container, Canvas);
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
-/* Stoat's Default category uses a filled 32 px mood symbol. */
-.arachnid-emoji-dock > .arachnid-emoji-rail-button > span {
-  font-size: 32px !important;
-  line-height: 1 !important;
-  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0 !important;
-  transform: translateY(${PREVIEW_VERTICAL_NUDGE});
-}
 .arachnid-emoji-dock > .arachnid-emoji-rail-button[hidden] {
   display: flex;
   visibility: hidden;
@@ -430,6 +423,14 @@
   opacity: 0;
   transform: translateY(100%);
   transition: transform 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
+}
+/* Non-Arachnid fallback: keep Stoat's filled 32 px mood glyph. The theme
+   replaces it from its semantic marker and preserves this optical alignment. */
+.arachnid-emoji-dock > .arachnid-emoji-rail-button > span {
+  font-size: 32px !important;
+  line-height: 1 !important;
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0 !important;
+  transform: translateY(${PREVIEW_VERTICAL_NUDGE});
 }
 /* The native Default row is the final virtual row. Reclaim its hidden 40 px. */
 [data-arachnid-emoji-native-rail] { margin-bottom: -${CELL}px !important; }
@@ -1276,15 +1277,24 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     const nativeSectionAttribute = "data-arachnid-emoji-section";
     const nativeSectionIconAttribute = "data-arachnid-emoji-section-icon";
     const nativeDefaultAttribute = "data-arachnid-emoji-default";
+    const nativeSections = new Map();
+    let activeNativeSection = null;
+
+    function setActiveNativeSection(section) {
+      activeNativeSection = section;
+      for (const [id, item] of nativeSections) item.toggleAttribute("data-active", id === section);
+    }
 
     function updateNativeRail() {
+      nativeSections.clear();
       for (const item of railList.querySelectorAll('[role="listitem"]')) {
         const symbol = Array.from(item.children).find((child) => child.matches('[class*="material-symbols-"]'));
         const glyph = symbol?.textContent.trim();
-        const section = glyph === "star" ? "favourites" : glyph === "history" || glyph === "schedule" ? "top" : glyph === "mood" ? "default" : null;
+        const section = glyph === "star" ? "favourites" : glyph === "history" || glyph === "schedule" ? "top" : glyph === "mood" || glyph === "emoji_emotions" ? "default" : null;
 
         item.removeAttribute(nativeSectionAttribute);
         item.removeAttribute(nativeDefaultAttribute);
+        item.removeAttribute("data-active");
         for (const oldSymbol of item.querySelectorAll(`[${nativeSectionIconAttribute}]`)) {
           oldSymbol.removeAttribute(nativeSectionIconAttribute);
         }
@@ -1295,14 +1305,26 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
         }
 
         item.setAttribute(nativeSectionAttribute, section);
-        // Маркер нужен только теме для оформления; текст штатного значка не меняем.
-        symbol.setAttribute(nativeSectionIconAttribute, glyph);
+        // Keep Stoat's original text; the Arachnid theme maps semantic section
+        // markers to the historical glyphs in CSS.
+        symbol.setAttribute(nativeSectionIconAttribute, section);
+        nativeSections.set(section, item);
+        item.toggleAttribute("data-active", activeNativeSection === section);
       }
+    }
+
+    function onNativeRailClick(event) {
+      if (!(event.target instanceof Element)) return;
+      const item = event.target.closest('[role="listitem"]');
+      if (item?.parentElement !== railList) return;
+      setActiveNativeSection(item.getAttribute(nativeSectionAttribute));
     }
 
     updateNativeRail();
     const nativeRailWatch = new MutationObserver(updateNativeRail);
     nativeRailWatch.observe(railList, { childList: true, subtree: true, characterData: true });
+    // ServerItem stops click bubbling, so capture its native section selection.
+    railList.addEventListener("click", onNativeRailClick, true);
 
     async function toggleEmojiFavorite(entry, favorite) {
       let wasFavorite = favorite;
@@ -1577,7 +1599,16 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     const railButton = (id, iconName, label, onClick) => {
       const button = h(
         "button",
-        { type: "button", class: "arachnid-emoji-rail-button", title: label, "aria-label": label, onClick },
+        {
+          type: "button",
+          class: "arachnid-emoji-rail-button",
+          title: label,
+          "aria-label": label,
+          onClick: () => {
+            setActiveNativeSection(null);
+            onClick();
+          },
+        },
         icon(iconName),
       );
       buttons.set(id, button);
@@ -1585,6 +1616,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     };
 
     const standardButton = railButton("standard", "mood", text.standard, jumpToStandard);
+    standardButton.firstElementChild.setAttribute(nativeSectionIconAttribute, "standard");
     const standardDock = h("div", { class: "arachnid-emoji-dock" }, standardButton);
     const categoryBlock = h(
       "div",
@@ -1636,6 +1668,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       const active = activeSection();
       if (active === shown) return;
       shown = active;
+      if (active !== null) setActiveNativeSection(null);
       for (const [id, button] of buttons) button.toggleAttribute("data-active", id === active);
     }
 
@@ -1705,6 +1738,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       closeMenu();
       resize.disconnect();
       nativeRailWatch.disconnect();
+      railList.removeEventListener("click", onNativeRailClick, true);
       nativePreviewWatch?.disconnect();
       preview?.removeAttribute(nativePreviewAttribute);
       const nativePreviewMarkedSelector = nativePreviewMarkedAttributes.map((attribute) => `[${attribute}]`).join(",");
