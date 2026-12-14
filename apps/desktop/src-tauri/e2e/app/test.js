@@ -2845,23 +2845,23 @@ ${sidebarGroup("", [
       const opaque = (color) => color !== "rgba(0, 0, 0, 0)" && color !== "transparent";
       const activeBackground = opaque(activeCategoryStyle?.background);
       await check(
-        "тема Arachnid задаёт исторические значки и фон активным штатным и пользовательским кнопкам",
+        "тема Arachnid уменьшает значки до 22px, сохраняет контурную звезду и выделяет активную категорию",
         themedPickerEnhanced &&
           themeEmojiRules &&
           nativeIconStyles.favourite?.sourceGlyph === "star" &&
           nativeIconStyles.favourite.glyph === '"star"' &&
-          nativeIconStyles.favourite.size === "32px" &&
-          /FILL.{0,5}1/.test(nativeIconStyles.favourite.variation) &&
+          nativeIconStyles.favourite.size === "22px" &&
+          /FILL.{0,5}0/.test(nativeIconStyles.favourite.variation) &&
           nativeIconStyles.favourite.marker === "favourites" &&
           nativeIconStyles.frequent?.sourceGlyph === "history" &&
           nativeIconStyles.frequent.glyph === '"schedule"' &&
-          nativeIconStyles.frequent.size === "32px" &&
+          nativeIconStyles.frequent.size === "22px" &&
           /FILL.{0,5}0/.test(nativeIconStyles.frequent.variation) &&
           nativeIconStyles.frequent.marker === "top" &&
           nativeIconStyles.standard?.sourceGlyph === "mood" &&
           nativeIconStyles.standard.glyph === '"emoji_emotions"' &&
-          nativeIconStyles.standard.size === "32px" &&
-          /FILL.{0,5}1/.test(nativeIconStyles.standard.variation) &&
+          nativeIconStyles.standard.size === "22px" &&
+          /FILL.{0,5}0/.test(nativeIconStyles.standard.variation) &&
           nativeIconStyles.standard.marker === "standard" &&
           nativeFavouriteActive.active &&
           opaque(nativeFavouriteActive.background) &&
