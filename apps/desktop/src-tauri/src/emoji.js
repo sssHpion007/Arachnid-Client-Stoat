@@ -401,8 +401,9 @@
   height: ${EMOJI_PREVIEW_HEIGHT} !important;
   min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
   max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
-  background: var(--md-sys-color-surface-container, Canvas);
-  box-shadow: inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText);
+  /* Layout only; the two cells paint their own surface only while active. */
+  background: transparent;
+  box-shadow: none;
 }
 .arachnid-emoji-dock {
   display: flex;
@@ -413,7 +414,14 @@
   height: 100%;
   min-height: 0;
   pointer-events: none;
-  box-shadow: inset -1px 0 0 var(--md-sys-color-outline-variant, CanvasText);
+  background: var(--md-sys-color-surface-container, Canvas);
+  box-shadow:
+    inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText),
+    inset -1px 0 0 var(--md-sys-color-outline-variant, CanvasText);
+}
+.arachnid-emoji-dock[data-arachnid-emoji-dock-hidden] {
+  background: transparent;
+  box-shadow: none;
 }
 /* The quick-jump button and the live name preview are cells of one footer. */
 .arachnid-emoji-dock > .arachnid-emoji-rail-button {
@@ -443,11 +451,15 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
+  background: var(--md-sys-color-surface-container, Canvas);
+  box-shadow: inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText);
 }
 .arachnid-emoji-footer-preview[data-arachnid-emoji-preview-hidden] {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
+  background: transparent;
+  box-shadow: none;
 }
 .arachnid-emoji-footer-preview > [data-arachnid-emoji-native-preview],
 .arachnid-emoji-footer-preview > .arachnid-emoji-preview {
@@ -1714,6 +1726,11 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     const standardButton = railButton("standard", "mood", text.standard, jumpToStandard);
     standardButton.firstElementChild.setAttribute(nativeSectionIconAttribute, "standard");
     standardDock.append(standardButton);
+
+    function setStandardButtonHidden(hidden) {
+      standardButton.hidden = hidden;
+      standardDock.toggleAttribute("data-arachnid-emoji-dock-hidden", hidden);
+    }
     const categoryBlock = h(
       "div",
       { class: "arachnid-emoji-rail", "data-arachnid-emoji-rail": "categories" },
@@ -1728,7 +1745,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     // Observing the tall block itself hides it as soon as a few pixels (or just
     // its divider) enter; theme-dependent picker height can then leave no button
     // visible to navigate with.
-    standardButton.hidden = true;
+    setStandardButtonHidden(true);
     const visibleCategories = new Set();
     const categoryWatch = new IntersectionObserver(
       (entries) => {
@@ -1736,7 +1753,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
           if (entry.intersectionRatio >= 1) visibleCategories.add(entry.target);
           else visibleCategories.delete(entry.target);
         }
-        standardButton.hidden = visibleCategories.size > 0;
+        setStandardButtonHidden(visibleCategories.size > 0);
       },
       { root: rail, threshold: 1 },
     );
