@@ -1711,20 +1711,6 @@
         ? Math.abs(ownPreviewRect.height - ownPreviewDockRect.height)
         : null;
       const visibleOnHover = Boolean(footerPreview && !footerPreview.hasAttribute("data-arachnid-emoji-preview-hidden"));
-      standardPreviewCell?.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: picker.base }));
-      const hiddenOnLeave = await waitFor(
-        () =>
-          Boolean(footerPreview?.hasAttribute("data-arachnid-emoji-preview-hidden")) &&
-          Boolean(ownPreview?.hasAttribute("data-arachnid-emoji-hidden")) &&
-          picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
-        1000,
-        25,
-      );
-      await check(
-        "окно эмодзи: название показывается при наведении и скрывается, когда курсор ушёл",
-        visibleOnHover && hiddenOnLeave,
-        { visibleOnHover, hiddenOnLeave },
-      );
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
       const nameYSpread = Math.max(
         Math.abs(favouritePreviewMetrics.nameTop - plainPreviewMetrics.nameTop),
@@ -1834,6 +1820,20 @@
           ownPreviewDockHeightDelta,
           ownPreviewHeights: [ownPreviewRect?.height, ownPreviewImageRect?.height, ownPreviewNameRect?.height],
         },
+      );
+      standardPreviewCell?.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: picker.base }));
+      const hiddenOnLeave = await waitFor(
+        () =>
+          Boolean(footerPreview?.hasAttribute("data-arachnid-emoji-preview-hidden")) &&
+          Boolean(ownPreview?.hasAttribute("data-arachnid-emoji-hidden")) &&
+          picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        1000,
+        25,
+      );
+      await check(
+        "окно эмодзи: название показывается при наведении и скрывается, когда курсор ушёл",
+        visibleOnHover && hiddenOnLeave,
+        { visibleOnHover, hiddenOnLeave },
       );
 
       // Щелчок по своей ячейке доходит до ячейки for-web (через поиск), а
