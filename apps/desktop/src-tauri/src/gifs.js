@@ -1711,18 +1711,43 @@
     const searchArea = input.parentElement;
     const stack = searchArea?.parentElement;
     const container = stack?.parentElement;
-    if (!container || !container.querySelector(":scope > .CompositionButton")) return null;
+    if (!container) return null;
+
+    // До TabGroup кнопки и содержимое были соседями в одном контейнере
+    // (.CompositionButton). Актуальный TabGroup выводит nav[role=tablist]
+    // рядом с панелью содержимого [role=tabpanel]. В обоих случаях поиск
+    // найден по placeholder, а не по сгенерированным классам for-web.
+    const legacyTabs = container.querySelector(':scope > .CompositionButton, :scope > [role="tablist"]');
+    const tabPanel =
+      container.matches('[role="tabpanel"]') &&
+      container.previousElementSibling?.matches('[role="tablist"]');
+    if (!legacyTabs && !tabPanel) return null;
     return { input, searchArea, stack, container };
   }
 
-  /** Список Gifbox (Masonry) или сетка категорий в окне */
+  /** Содержимое окна выбора: старый CompositionButton или актуальный TabGroup */
+  function isPickerContent(element) {
+    if (element.closest(".CompositionButton ~ *")) return true;
+    const panel = element.closest('[role="tabpanel"]');
+    return Boolean(panel?.previousElementSibling?.matches('[role="tablist"]'));
+  }
+
+  /** Список категорий (Grid) и результаты Gifbox (Masonry) в окне */
   function lists(stack) {
     let grid = null;
     let masonry = null;
     for (const list of stack.querySelectorAll('[role="list"]')) {
       if (list.closest(".arachnid-gifs-view")) continue;
-      if (list.querySelector('[role="listitem"] video') || getComputedStyle(list).columnCount === "2") masonry = list;
-      else grid = list;
+      const style = getComputedStyle(list);
+      const hasDirectItems = Boolean(list.querySelector(':scope > [role="listitem"]'));
+      const hasMedia = Boolean(list.querySelector('[role="listitem"] video, [role="listitem"] img'));
+      // Текущий GifPicker использует display:grid для категорий, а для
+      // результатов — flex-контейнер с колонками. Старые клиенты размечали
+      // Masonry через две CSS columns. У превью категорий тоже бывают media,
+      // поэтому одного наличия video внутри listitem недостаточно.
+      if (style.columnCount === "2" || (style.display === "flex" && !hasDirectItems)) masonry = list;
+      else if (style.display === "grid" || hasDirectItems) grid = list;
+      else if (hasMedia) masonry = list;
     }
     return { grid, masonry };
   }
@@ -1748,12 +1773,12 @@
   }
 
   /**
-   * Ответ Gifbox для плитки: в разметке for-web есть только видео
-   * (tinywebm), а отправляет он ссылку на страницу GIF (`url`). Запрос — тот
-   * же, что for-web сделал для этих результатов.
+   * Ответ Gifbox для плитки: клиент рисует preview как video или image, а
+   * отправляет ссылку страницы GIF (`url`). Повторяем тот же запрос, который
+   * for-web выполнил для результатов, и сопоставляем по URL media-формата.
    */
-  async function gifboxResult(video, query) {
-    const src = video.currentSrc || video.src;
+  async function gifboxResult(mediaElement, query) {
+    const src = mediaElement.currentSrc || mediaElement.src;
     const origin = gifboxRequest?.origin ?? GIFBOX_URL;
     const path = query === "trending" ? "/trending" : "/search";
     const url = new URL(`${origin}${path}`);
@@ -1770,22 +1795,22 @@
     );
   }
 
-  /** GIF из плитки Gifbox */
-  async function gifboxEntry(tile, query) {
-    const video = tile.querySelector("video");
-    const media = video.currentSrc || video.src;
+  /** GIF из плитки результатов Gifbox (video или image внутри GifTile) */
+  async function gifboxEntry(mediaElement, query) {
+    const media = mediaElement.currentSrc || mediaElement.src;
     let url = media;
     try {
-      url = (await gifboxResult(video, query))?.url || media;
+      url = (await gifboxResult(mediaElement, query))?.url || media;
     } catch (error) {
       console.warn("[favorite gifs] Gifbox", error);
     }
+    const isVideo = mediaElement instanceof HTMLVideoElement;
     return {
       url,
       media,
-      kind: "video",
-      width: video.videoWidth,
-      height: video.videoHeight,
+      kind: isVideo ? "video" : "image",
+      width: isVideo ? mediaElement.videoWidth : mediaElement.naturalWidth,
+      height: isVideo ? mediaElement.videoHeight : mediaElement.naturalHeight,
       description: "",
       query: query.trim(),
     };
@@ -1878,31 +1903,42 @@
     }
 
     // ───── плитки Gifbox: только под указателем, до того — первый кадр
+    let currentMasonry = null;
     function quiet(masonry) {
       for (const video of masonry.querySelectorAll("video")) quietVideo(video);
     }
 
+    function resultTile(target) {
+      const tile = target.closest?.('[role="listitem"]');
+      return tile && currentMasonry?.contains(tile) ? tile : null;
+    }
+
     function onOver(event) {
-      const video = event.target.closest?.('[role="listitem"]')?.querySelector(":scope > video[data-arachnid-gifs]");
+      const tile = resultTile(event.target);
+      const video = tile?.querySelector("video[data-arachnid-gifs]");
       if (video?.paused) void video.play().catch(() => {});
     }
 
     function onOut(event) {
-      const tile = event.target.closest?.('[role="listitem"]');
-      const video = tile?.querySelector(":scope > video[data-arachnid-gifs]");
+      const tile = resultTile(event.target);
+      const video = tile?.querySelector("video[data-arachnid-gifs]");
       if (!video || tile.contains(event.relatedTarget)) return;
       video.pause();
       video.currentTime = 0;
     }
 
     function onContextMenu(event) {
-      const tile = event.target.closest?.('[role="listitem"]');
-      if (!tile?.querySelector(":scope > video")) return;
+      const tile = resultTile(event.target);
+      const mediaElement = tile?.querySelector("video, img");
+      if (!mediaElement) return;
+      // The current Gif component handles contextmenu on the media node and
+      // stops propagation. Capture here so the picker menu wins before that
+      // handler; category-card previews are excluded by resultTile().
       event.preventDefault();
       event.stopPropagation();
       const value = query();
-      const video = tile.querySelector(":scope > video");
-      const known = findFavorite(video.currentSrc || video.src);
+      const media = mediaElement.currentSrc || mediaElement.src;
+      const known = findFavorite(media);
       showMenu(event.clientX, event.clientY, [
         known
           ? {
@@ -1915,7 +1951,7 @@
               icon: "star",
               label: text.add,
               action: () =>
-                gifboxEntry(tile, value)
+                gifboxEntry(mediaElement, value)
                   .then((entry) => addFavorite(entry))
                   .then(() => toast(text.added), failure),
             },
@@ -1923,14 +1959,14 @@
           icon: "link",
           label: text.copyLink,
           action: () =>
-            gifboxEntry(tile, value).then((entry) => copyLink(entry.url), failure),
+            gifboxEntry(mediaElement, value).then((entry) => copyLink(entry.url), failure),
         },
       ]);
     }
 
     stack.addEventListener("pointerover", onOver);
     stack.addEventListener("pointerout", onOut);
-    stack.addEventListener("contextmenu", onContextMenu);
+    stack.addEventListener("contextmenu", onContextMenu, true);
     stack.addEventListener("click", onNativeFavoritesClick, true);
 
     function openFavorites() {
@@ -1948,6 +1984,7 @@
 
     function refresh() {
       const { grid, masonry } = lists(stack);
+      currentMasonry = masonry;
       if (grid) {
         const native = Array.from(grid.querySelectorAll(':scope > [role="listitem"]')).find(isNativeFavoritesTile);
         if (native) {
@@ -1977,7 +2014,7 @@
       input.removeEventListener("input", onInput);
       stack.removeEventListener("pointerover", onOver);
       stack.removeEventListener("pointerout", onOut);
-      stack.removeEventListener("contextmenu", onContextMenu);
+      stack.removeEventListener("contextmenu", onContextMenu, true);
       stack.removeEventListener("click", onNativeFavoritesClick, true);
       picker.view?.dispose();
       picker.category?.remove();
@@ -2015,7 +2052,7 @@
     if (!favoritesOn) return;
     if (!(target instanceof HTMLImageElement || target instanceof HTMLVideoElement)) return;
     if (target.classList.contains("emoji") || target.closest("foreignObject")) return;
-    if (target.closest(".arachnid-gifs-view, .arachnid-gifs-dialog, .CompositionButton ~ *")) return;
+    if (target.closest(".arachnid-gifs-view, .arachnid-gifs-dialog") || isPickerContent(target)) return;
     const own = { element: target, file: true, time: performance.now() };
     candidate = own;
     const controller = new AbortController();
@@ -2142,9 +2179,10 @@
   // свойство.
   //
   // Окно GIF появляется целиком — новым блоком в #floating (Portal for-web) —
-  // или содержимым окна при переключении «Emoji → GIFs»: тогда блок встаёт
-  // за рядом кнопок .CompositionButton. Только в таких блоках и ищется поле:
-  // остальные добавления (строки окна эмодзи при прокрутке, меню) по
+  // или содержимым окна при переключении «Emoji → GIFs»: старый CompositionButton
+  // соседствует с содержимым, а в TabGroup новое содержимое попадает в
+  // [role=tabpanel] рядом с [role=tablist]. Остальные добавления (строки окна
+  // эмодзи при прокрутке, меню) по
   // документу не ищутся.
   const FIELDS = "mdui-text-field, input";
   let floating = null;
@@ -2191,7 +2229,8 @@
     return (
       target === floating ||
       target.parentElement === floating ||
-      node.previousElementSibling?.classList.contains("CompositionButton") === true
+      node.previousElementSibling?.matches('.CompositionButton, [role="tablist"]') === true ||
+      (target instanceof Element && isPickerContent(target))
     );
   }
 
@@ -2208,7 +2247,7 @@
           // autoplay сработал бы раньше следующего кадра
           const videos = node instanceof HTMLVideoElement ? [node] : node.getElementsByTagName("video");
           for (const video of videos) {
-            if (video.closest(".CompositionButton ~ *")) quietVideo(video);
+            if (isPickerContent(video)) quietVideo(video);
           }
         }
         if (candidate?.file && performance.now() - candidate.time < 1000) {

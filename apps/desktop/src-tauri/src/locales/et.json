@@ -60,35 +60,8 @@
         "gifs_open_favorites": {
           "label": "Ava GIF-ivalija lemmikutega",
           "hint": "Tagasi-nool avab Gifboxi."
-        },
-        "hotkeys": {
-          "label": "Kiirklahvid",
-          "hint": "Juhi kõnesid ja kliendi akent klaviatuuri ja hiirega, ka siis, kui see on minimeeritud."
         }
       }
-    },
-    "hotkeys": "Kiirklahvid",
-    "hotkeysIntro": "Need töötavad kõikjal, ka siis, kui klient on minimeeritud või süsteemisalve peidetud. Kliendi aknas teeb kiirklahv ainult oma toimingu; teised programmid saavad selle samuti. Kõnetoimingud töötavad nagu kõnekaardi nupud.",
-    "hotkeysInactive": "Kiirklahvid hakkavad tööle, kui „Elukvaliteet” uuesti käivitub – pärast kliendi uuesti laadimist.",
-    "hotkeyActions": {
-      "toggle_mute": "Mikrofon",
-      "toggle_deafen": "Heli",
-      "disconnect": "Lõpeta kõne",
-      "toggle_camera": "Kaamera",
-      "toggle_screenshare": "Ekraani jagamine",
-      "toggle_window": "Peida aken salve"
-    },
-    "hotkeyNone": "Määramata",
-    "hotkeyRecording": "Vajuta klahvikombinatsiooni või hiirenuppu… Esc tühistab",
-    "assignHotkey": "Määra",
-    "clearHotkey": "Eemalda kiirklahv",
-    "keyNames": {
-      "win": "Win",
-      "space": "Tühik",
-      "middle": "Hiire keskmine nupp",
-      "x1": "Hiire tagasinupp",
-      "x2": "Hiire edasinupp",
-      "key": "Klahv {0}"
     },
     "needsGrant": "Ootab võrguluba",
     "broken": "Pole laaditud: {0}",
@@ -262,9 +235,6 @@
     "quickCssUnreadable": "quickcss.css pole loetav või on suurem kui 8 MB – ava see redaktoris",
     "quickCssTooLarge": "QuickCSS on suurem kui 8 MB",
     "quickCssNotSaved": "{0}",
-    "hotkeyUnknown": "sellist toimingut pole",
-    "hotkeyInvalid": "seda kombinatsiooni ei saa määrata",
-    "hotkeysOff": "kiirklahvid on välja lülitatud või sellist toimingut pole",
     "catalogUnsupported": "pluginate kataloog on olemas ainult Windowsis",
     "themeCatalogUnsupported": "Teemakataloog on saadaval ainult Windowsis",
     "themeCatalogMissing": "See teema pole enam kataloogis",

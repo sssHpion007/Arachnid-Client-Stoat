@@ -49,8 +49,6 @@
   const WELCOME = "Welcome to the new appearance menu";
   /** Значок пункта «ПК» в боковой панели */
   const DESKTOP_ICON = "desktop_windows";
-  /** Значок пункта «Горячие клавиши» (шрифтом, как у «ПК») */
-  const HOTKEYS_ICON = "keyboard";
   /**
    * Значок «extension» из Material Symbols (@material-symbols/svg-400,
    * outlined) — набор, которым for-web рисует и значок «ПК». У него
@@ -357,14 +355,6 @@ img.arachnid-plugin-icon { object-fit: contain; }
 label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start: 0; margin-top: 2px; }
 .arachnid-hosts { margin: 0; padding-inline-start: 20px; font-family: var(--fonts-monospace, monospace); overflow-wrap: anywhere; }
 .arachnid-item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-/* сочетание горячей клавиши: клавиши плашками */
-.arachnid-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; }
-.arachnid-key {
-  padding: 1px 8px; border-radius: 6px; font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500;
-  background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface);
-  box-shadow: inset 0 -1px 0 var(--md-sys-color-outline-variant);
-}
-.arachnid-item[data-recording] { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
 .arachnid-icon-button {
   width: 40px; height: 40px; padding: 0; border: none; display: grid; place-items: center; cursor: pointer;
   border-radius: var(--borderRadius-full, 9999px); background: transparent; color: inherit;
@@ -1004,8 +994,6 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       .then((next) => {
         overview = next;
         if (rerender) renderAll();
-        // пункт «Горячие клавиши» зависит от настроек «Quality of Life»
-        else queueScan();
       })
       .catch((error) => {
         console.warn(`[Arachnid] ${command}:`, error);
@@ -1017,7 +1005,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
   // ───────────────────────────── раздел «Плагины» ─────────────────────────────
   /** Открытый свой раздел: { kind, sidebar, entry, column, panel, observer, pluginFile? };
-   *  kind — "plugins" или "hotkeys"; pluginFile — открытые настройки плагина */
+   *  kind — "plugins"; pluginFile — открытые настройки плагина */
   let page = null;
 
   // CSS темы включает переходы своим маркером; клиент только помечает
@@ -1307,176 +1295,8 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     syncPluginActions(page.panel);
   }
 
-  // ─────────────────────────── раздел «Горячие клавиши» ───────────────────────────
-  // Назначения хранит Rust (hotkeys.rs); здесь — последний ответ:
-  // { active, recording, bindings, actions }.
-  let hotkeys = null;
-  let hotkeysError = null;
-
-  const QOL = "builtin:qol";
-  /** Значки действий по порядку раздела */
-  const HOTKEY_ICONS = {
-    toggle_mute: "mic",
-    toggle_deafen: "headset",
-    disconnect: "call_end",
-    toggle_camera: "videocam",
-    toggle_screenshare: "screen_share",
-    toggle_window: "web_asset",
-  };
-
-  /** Названия клавиш по виртуальным кодам Windows (у остальных — правила
-   *  в keyName) */
-  const KEY_NAMES = new Map([
-    [0x08, "Backspace"],
-    [0x09, "Tab"],
-    [0x0c, "Clear"],
-    [0x0d, "Enter"],
-    [0x13, "Pause"],
-    [0x14, "Caps Lock"],
-    [0x1b, "Esc"],
-    [0x21, "Page Up"],
-    [0x22, "Page Down"],
-    [0x23, "End"],
-    [0x24, "Home"],
-    [0x25, "←"],
-    [0x26, "↑"],
-    [0x27, "→"],
-    [0x28, "↓"],
-    [0x2c, "Print Screen"],
-    [0x2d, "Insert"],
-    [0x2e, "Delete"],
-    [0x5d, "Menu"],
-    [0x6a, "Num *"],
-    [0x6b, "Num +"],
-    [0x6d, "Num -"],
-    [0x6e, "Num ."],
-    [0x6f, "Num /"],
-    [0x90, "Num Lock"],
-    [0x91, "Scroll Lock"],
-    [0xad, "Volume Mute"],
-    [0xae, "Volume Down"],
-    [0xaf, "Volume Up"],
-    [0xb0, "Next Track"],
-    [0xb1, "Previous Track"],
-    [0xb2, "Stop"],
-    [0xb3, "Play/Pause"],
-    [0xba, ";"],
-    [0xbb, "="],
-    [0xbc, ","],
-    [0xbd, "-"],
-    [0xbe, "."],
-    [0xbf, "/"],
-    [0xc0, "`"],
-    [0xdb, "["],
-    [0xdc, "\\"],
-    [0xdd, "]"],
-    [0xde, "'"],
-    [0xe2, "\\"],
-  ]);
-
-  function keyName(code) {
-    if (code === 0x20) return text.keyNames.space;
-    // цифры и латинские буквы — коды их символов
-    if ((code >= 0x30 && code <= 0x39) || (code >= 0x41 && code <= 0x5a)) return String.fromCharCode(code);
-    if (code >= 0x60 && code <= 0x69) return `Num ${code - 0x60}`;
-    if (code >= 0x70 && code <= 0x87) return `F${code - 0x6f}`;
-    return KEY_NAMES.get(code) ?? text.keyNames.key(code);
-  }
-
-  /** Клавиши сочетания hotkeys.rs: «ctrl+shift+key:120» → Ctrl, Shift, F9 */
-  function comboParts(combo) {
-    return combo.split("+").map((part) => {
-      if (part === "ctrl") return "Ctrl";
-      if (part === "shift") return "Shift";
-      if (part === "alt") return "Alt";
-      if (part === "win") return text.keyNames.win;
-      if (part.startsWith("mouse:")) return text.keyNames[part.slice("mouse:".length)] ?? part;
-      if (part.startsWith("key:")) return keyName(Number(part.slice("key:".length)));
-      return part;
-    });
-  }
-
-  /** Раздел виден, пока включены «Quality of Life» и её настройка `hotkeys` */
-  function hotkeysEnabled() {
-    const qol = overview?.plugins?.find((plugin) => plugin.file === QOL);
-    return Boolean(qol?.enabled && qol.values?.hotkeys === "1");
-  }
-
-  /** Команда hotkeys.rs, которая возвращает новое состояние */
-  function hotkeysCommand(command, args) {
-    return invoke(command, args).then(
-      (next) => {
-        hotkeys = next;
-        hotkeysError = null;
-        renderHotkeysPage();
-      },
-      (error) => {
-        console.warn(`[Arachnid] ${command}:`, error);
-        hotkeysError = i18n.errorText(error);
-        renderHotkeysPage();
-      },
-    );
-  }
-
-  const refreshHotkeys = () => hotkeysCommand("hotkeys_overview");
-
-  function renderHotkeysPage() {
-    if (page?.kind !== "hotkeys" || !page.panel.isConnected) return;
-    const rows = (hotkeys?.actions ?? []).map((action) => {
-      const combo = hotkeys.bindings[action];
-      const recording = hotkeys.recording === action;
-      let description = text.hotkeyNone;
-      if (recording) description = text.hotkeyRecording;
-      else if (combo) {
-        description = h(
-          "span",
-          { class: "arachnid-keys" },
-          comboParts(combo).map((part) => h("span", { class: "arachnid-key" }, part)),
-        );
-      }
-      const buttons = [
-        combo && !recording
-          ? iconButton("backspace", text.clearHotkey, () => void hotkeysCommand("hotkeys_set", { action, code: null }))
-          : null,
-        recording
-          ? button(text.cancel, () => void hotkeysCommand("hotkeys_record", { action: null }), "text")
-          : button(text.assignHotkey, () => void hotkeysCommand("hotkeys_record", { action })),
-      ];
-      const row = item({
-        iconName: HOTKEY_ICONS[action] ?? "keyboard",
-        title: text.hotkeyActions[action] ?? action,
-        description,
-        action: h("div", { class: "arachnid-item-actions" }, buttons),
-      });
-      row.dataset.arachnidHotkey = action;
-      if (recording) row.dataset.recording = "";
-      return row;
-    });
-
-    setChildren(
-      page.panel,
-      h("div", { class: "arachnid-page-header" }, h("span", { class: "arachnid-title" }, text.hotkeys)),
-      h("span", { class: "arachnid-label" }, text.hotkeysIntro),
-      // настройку включили, а «Quality of Life» ещё не запущена
-      hotkeys && !hotkeys.active
-        ? h(
-            "div",
-            { class: "arachnid-banner", role: "status" },
-            icon("restart_alt"),
-            h("span", {}, text.hotkeysInactive),
-            button(text.reload, () => location.reload(), "filled"),
-          )
-        : null,
-      hotkeysError
-        ? h("span", { class: "arachnid-label", role: "alert", style: { color: "var(--md-sys-color-error)" } }, hotkeysError)
-        : null,
-      rows.length ? h("div", { class: "arachnid-group" }, rows) : null,
-    );
-  }
-
   function renderPage() {
     renderPluginsPage();
-    renderHotkeysPage();
   }
 
   /** Показать раздел вместо текущей страницы настроек */
@@ -1518,16 +1338,10 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     content.querySelector(".settings_cont")?.scrollTo({ top: 0 });
     renderPage();
     void refresh();
-    if (kind === "hotkeys") void refreshHotkeys();
   }
 
   function closePage() {
     if (!page) return;
-    // ушли из раздела, не нажав сочетание: запись отменяется
-    if (page.kind === "hotkeys" && hotkeys?.recording) {
-      hotkeys = { ...hotkeys, recording: null };
-      void invoke("hotkeys_record", { action: null }).catch(() => {});
-    }
     page.observer.disconnect();
     page.panel.remove();
     delete page.column.dataset.arachnidContentPage;
@@ -1632,8 +1446,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
 
   /**
    * Свой пункт — копия пункта for-web: «Плагины» (копия «Внешнего вида» со
-   * значком extension) или «Горячие клавиши» (копия «ПК» со значком
-   * keyboard). `svgIcon` — значок для пункта со значком svg.
+   * значком extension). `svgIcon` — значок для пункта со значком svg.
    */
   function createEntry(sidebar, template, { kind, textKey, symbol: symbolName, svgIcon }) {
     const entry = template.cloneNode(true);
@@ -1690,7 +1503,6 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     }
     // for-web мог перерисовать список: пункт остаётся после «Внешнего вида»
     if (appearanceEntry.nextElementSibling !== entry) appearanceEntry.after(entry);
-    ensureHotkeysEntry(sidebar);
 
     if (!sidebar.dataset.arachnidListening) {
       sidebar.dataset.arachnidListening = "";
@@ -1710,24 +1522,6 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
         true,
       );
     }
-  }
-
-  /**
-   * Пункт «Горячие клавиши» сразу после «ПК» — пока включена настройка
-   * `hotkeys` «Quality of Life». Выключили — пункт и раздел убираются.
-   */
-  function ensureHotkeysEntry(sidebar) {
-    const desktopEntry = findDesktopEntry(sidebar);
-    let entry = sidebar.querySelector('a.button[data-arachnid-entry="hotkeys"]');
-    if (!desktopEntry || !hotkeysEnabled()) {
-      if (page?.kind === "hotkeys" && page.sidebar === sidebar) closePage();
-      entry?.remove();
-      return;
-    }
-    if (!entry) {
-      entry = createEntry(sidebar, desktopEntry, { kind: "hotkeys", textKey: "hotkeys", symbol: HOTKEYS_ICON });
-    }
-    if (desktopEntry.nextElementSibling !== entry) desktopEntry.after(entry);
   }
 
   // ─────────────────────────── группы боковой панели ───────────────────────────
@@ -2949,7 +2743,6 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     // отметка о состоянии зависит от установленных тем и плагинов
     catalogView?.render();
     themeCatalogView?.render();
-    // пункт «Горячие клавиши» зависит от настроек «Quality of Life»
     queueScan();
   }
 
@@ -3378,7 +3171,6 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     else if (type === "menu") renderPluginsPage();
     else if (type === "quickcss") quickCss?.reload();
     else if (type === "open-quickcss") openQuickCss();
-    else if (type === "hotkeys") void refreshHotkeys();
     else if (type === "catalog-progress") catalogView?.progress(detail);
     else if (type === "theme-catalog-progress") themeCatalogView?.progress(detail);
   });

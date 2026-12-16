@@ -60,35 +60,8 @@
         "gifs_open_favorites": {
           "label": "Ouvrir le sélecteur de GIF sur les favoris",
           "hint": "La flèche Retour ouvre Gifbox."
-        },
-        "hotkeys": {
-          "label": "Raccourcis",
-          "hint": "Contrôlez les appels et la fenêtre du client au clavier et à la souris, même réduite."
         }
       }
-    },
-    "hotkeys": "Raccourcis",
-    "hotkeysIntro": "Ils fonctionnent partout, même lorsque le client est réduit ou masqué dans la zone de notification. Dans la fenêtre du client, un raccourci effectue seulement son action ; les autres programmes le reçoivent aussi. Les actions d’appel fonctionnent comme les boutons de la carte d’appel.",
-    "hotkeysInactive": "Les raccourcis fonctionneront quand « Qualité de vie » sera relancée — après le rechargement du client.",
-    "hotkeyActions": {
-      "toggle_mute": "Microphone",
-      "toggle_deafen": "Son",
-      "disconnect": "Terminer l’appel",
-      "toggle_camera": "Caméra",
-      "toggle_screenshare": "Partage d’écran",
-      "toggle_window": "Masquer la fenêtre dans la zone de notification"
-    },
-    "hotkeyNone": "Non défini",
-    "hotkeyRecording": "Appuyez sur une combinaison de touches ou un bouton de la souris… Échap pour annuler",
-    "assignHotkey": "Définir",
-    "clearHotkey": "Supprimer le raccourci",
-    "keyNames": {
-      "win": "Win",
-      "space": "Espace",
-      "middle": "Bouton central de la souris",
-      "x1": "Bouton Précédent de la souris",
-      "x2": "Bouton Suivant de la souris",
-      "key": "Touche {0}"
     },
     "needsGrant": "En attente de l’autorisation réseau",
     "broken": "Non chargé : {0}",
@@ -262,9 +235,6 @@
     "quickCssUnreadable": "quickcss.css est illisible ou dépasse 8 Mo — ouvrez-le dans un éditeur",
     "quickCssTooLarge": "le QuickCSS dépasse 8 Mo",
     "quickCssNotSaved": "{0}",
-    "hotkeyUnknown": "cette action n’existe pas",
-    "hotkeyInvalid": "cette combinaison ne peut pas être attribuée",
-    "hotkeysOff": "les raccourcis sont désactivés ou cette action n’existe pas",
     "catalogUnsupported": "le catalogue de plugins n’existe que sous Windows",
     "themeCatalogUnsupported": "Le catalogue de thèmes est disponible uniquement sous Windows",
     "themeCatalogMissing": "Ce thème ne figure plus dans le catalogue",

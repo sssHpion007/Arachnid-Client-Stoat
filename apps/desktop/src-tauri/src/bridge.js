@@ -189,8 +189,7 @@
 
   // ─────────────────────────────── события ───────────────────────────────
   // Раздел «Плагины» и выбор темы (settings.js) узнают отсюда, что темы,
-  // плагины или пункты AviaMenu изменились, «Quality of Life» (hotkeys.js) —
-  // что нажата горячая клавиша.
+  // плагины или пункты AviaMenu изменились.
   const listeners = new Set();
 
   function emit(type, detail) {
@@ -456,10 +455,6 @@
       // ход скачивания плагина или темы из каталога (catalog.rs)
       catalogProgress: (progress) => emit("catalog-progress", progress),
       themeCatalogProgress: (progress) => emit("theme-catalog-progress", progress),
-      // горячие клавиши (hotkeys.rs): нажатое действие звонка выполняет
-      // hotkeys.js, записанное сочетание показывает settings.js
-      hotkey: (action) => emit("hotkey", String(action)),
-      hotkeysChanged: () => emit("hotkeys"),
       subscribe(listener) {
         listeners.add(listener);
         return () => listeners.delete(listener);

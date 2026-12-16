@@ -339,9 +339,8 @@ fn checkbox(name: &str, label: &str, default: bool) -> usercss::Setting {
 }
 
 /// Настройки «Quality of Life»: каждая часть включается отдельно
-/// (`emoji.js`, `gifs.js`, `hotkeys.js`, `history.js`, `player.js`,
-/// `formatting.js`). Подписи
-/// на странице переводит `settings.js`.
+/// (`emoji.js`, `gifs.js`, `history.js`, `player.js`, `formatting.js`).
+/// Подписи на странице переводит `settings.js`.
 fn qol_settings() -> Vec<usercss::Setting> {
     vec![
         checkbox("interface", "Исправление деталей интерфейса", true),
@@ -361,7 +360,6 @@ fn qol_settings() -> Vec<usercss::Setting> {
             "Открывать окно GIF сразу на избранном",
             false,
         ),
-        checkbox("hotkeys", "Горячие клавиши", false),
     ]
 }
 
@@ -2956,7 +2954,7 @@ mod tests {
         assert_eq!(
             names.join(","),
             "interface,history,media_player,emoji_picker,format_menu,live_formatting,\
-             colored_text_font,favorite_gifs,gifs_open_favorites,hotkeys"
+             colored_text_font,favorite_gifs,gifs_open_favorites"
         );
         assert_eq!(qol.values["history"], "1");
         assert_eq!(qol.values["media_player"], "1");
@@ -2965,7 +2963,6 @@ mod tests {
         assert_eq!(qol.values["colored_text_font"], "1");
         assert_eq!(qol.values["favorite_gifs"], "1");
         assert_eq!(qol.values["gifs_open_favorites"], "0");
-        assert_eq!(qol.values["hotkeys"], "0");
 
         // код получает объект `plugin` со значениями настроек
         let script = &extensions.plugins()[0].1;

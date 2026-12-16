@@ -557,11 +557,39 @@
     const preview = h("div", null, previewContent);
     preview.className = "e2e-preview-bar";
     const column = h("div", "display:flex;flex-direction:column;width:360px", grid, preview);
+    const pickerRow = h("div", "display:flex;flex-grow:1;min-height:0", rail, column);
+    const pickerStack = h(
+      "div",
+      "display:flex;flex:1 1 auto;flex-direction:column;gap:var(--gap-md,8px);min-height:0",
+      input,
+      pickerRow,
+    );
+    const tabList = h("nav", "display:flex;flex-shrink:0");
+    tabList.setAttribute("role", "tablist");
+    for (const [title, selected] of [["GIFs", true], ["Emoji", false]]) {
+      const tab = h("button", "height:48px", title);
+      tab.type = "button";
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("data-title", title);
+      tab.setAttribute("aria-selected", String(selected));
+      tabList.append(tab);
+    }
+    const tabPanel = h(
+      "div",
+      "display:flex;flex:1 1 auto;flex-direction:column;height:100%;min-height:0;overflow:hidden;padding-top:8px",
+      pickerStack,
+    );
+    tabPanel.setAttribute("role", "tabpanel");
+    const tabGroup = h(
+      "div",
+      "display:flex;flex-direction:column;width:100%;height:100%",
+      tabList,
+      tabPanel,
+    );
     const base = h(
       "div",
       "position:fixed;left:0;top:0;width:400px;height:400px;display:flex;flex-direction:column",
-      h("div", null, input),
-      h("div", "display:flex;flex-grow:1;min-height:0", rail, column),
+      tabGroup,
     );
     const codes = ["1f600", "1f602", "1f60d", "1f618", "1f923", "1f44d", "1f525", "1f389"];
     const NAMES = [["😀", "smile"], ["😂", "joy"], ["🏁", "chequered-flag"]];
@@ -895,40 +923,65 @@
 
   /**
    * Окно GIF, как его строит for-web (CompositionMediaPicker.tsx,
-   * GifPicker.tsx): в Container — TabGroup с рядом «GIFs/Emoji» (role=tablist;
-   * старая разметка использует класс .CompositionButton)
-   * и Stack из поля поиска в SearchArea и прокрутки с сеткой категорий
-   * (role=list). `search` показывает результаты Gifbox — Masonry из плиток с
-   * видео, `categories` — снова сетку.
+   * GifPicker.tsx): актуальный TabGroup — nav[role=tablist] рядом с
+   * [role=tabpanel], а GifPicker монтируется в этой панели. `legacy` оставляет
+   * старую разметку с .CompositionButton для проверки совместимости.
    */
-  function gifPicker() {
+  function gifPicker({ legacy = false } = {}) {
     const base = document.createElement("div");
     base.style.cssText = "position:fixed;right:0;bottom:0;width:400px;height:400px";
-    base.innerHTML = `<div class="e2e-container" style="width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden">
+    base.innerHTML = legacy
+      ? `<div class="e2e-container" style="width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden">
 <nav class="CompositionButton" role="tablist">
 <button type="button" role="tab" data-title="GIFs" aria-selected="true">GIFs</button>
 <button type="button" role="tab" data-title="Emoji" aria-selected="false">Emoji</button>
 </nav>
-<div class="e2e-stack" role="tabpanel" style="min-height:0;flex-grow:1;display:flex;flex-direction:column">
+<div class="e2e-stack" style="min-height:0;flex-grow:1;display:flex;flex-direction:column">
 <div class="e2e-search" style="display:flex"><input placeholder="Search for GIFs..."></div>
 </div>
-<div class="e2e-emoji-panel" role="tabpanel" hidden>Emoji picker</div>
+<div class="e2e-emoji-panel" hidden>Emoji picker</div>
+</div>`
+      : `<div class="e2e-container" style="width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden">
+<div class="e2e-tab-group" style="width:100%;height:100%;display:flex;flex-direction:column">
+<nav role="tablist">
+<button type="button" role="tab" data-title="GIFs" aria-selected="true">GIFs</button>
+<button type="button" role="tab" data-title="Emoji" aria-selected="false">Emoji</button>
+</nav>
+<div class="e2e-panel" role="tabpanel" tabindex="0" style="min-height:0;height:100%;flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden">
+<div class="e2e-stack" style="min-height:0;flex-grow:1;display:flex;flex-direction:column">
+<div class="e2e-search" style="display:flex"><input placeholder="Search for GIFs..."></div>
+</div>
+</div>
+</div>
 </div>`;
-    const container = base.firstElementChild;
-    const tabList = container.querySelector(".CompositionButton");
+    const outer = base.firstElementChild;
+    const tabGroup = outer.querySelector(".e2e-tab-group") ?? outer;
+    const tabList = tabGroup.querySelector('[role="tablist"]');
     const [gifTab, emojiTab] = tabList.querySelectorAll('[role="tab"]');
-    const stack = container.querySelector(".e2e-stack");
-    const emojiPanel = container.querySelector(".e2e-emoji-panel");
+    const panel = legacy ? outer : tabGroup.querySelector('[role="tabpanel"]');
+    const stack = outer.querySelector(".e2e-stack");
+    let emojiPanel = outer.querySelector(".e2e-emoji-panel");
+    if (!emojiPanel) {
+      emojiPanel = document.createElement("div");
+      emojiPanel.className = "e2e-emoji-panel";
+      emojiPanel.textContent = "Emoji picker";
+    }
     const selectMode = (mode) => {
       const gifMode = mode === "gif";
       gifTab.setAttribute("aria-selected", String(gifMode));
       emojiTab.setAttribute("aria-selected", String(!gifMode));
-      stack.hidden = !gifMode;
-      emojiPanel.hidden = gifMode;
+      if (legacy) {
+        stack.hidden = !gifMode;
+        emojiPanel.hidden = gifMode;
+      } else {
+        // TabGroup replaces its active page rather than hiding the old picker.
+        panel.replaceChildren(gifMode ? stack : emojiPanel);
+      }
     };
     gifTab.addEventListener("click", () => selectMode("gif"));
     emojiTab.addEventListener("click", () => selectMode("emoji"));
     const input = stack.querySelector("input");
+    let nativeContextMenus = 0;
     const scroller = () => {
       const element = document.createElement("div");
       element.style.cssText = "flex-grow:1;min-height:0;overflow-y:auto";
@@ -954,7 +1007,8 @@
     };
     return {
       base,
-      container,
+      container: legacy ? outer : panel,
+      panel,
       tabList,
       gifTab,
       emojiTab,
@@ -962,21 +1016,37 @@
       stack,
       input,
       grid,
+      get nativeContextMenus() {
+        return nativeContextMenus;
+      },
       search(value) {
         input.value = value;
         input.dispatchEvent(new Event("input", { bubbles: true }));
         const masonry = document.createElement("div");
         masonry.setAttribute("role", "list");
-        masonry.style.columnCount = "2";
+        masonry.style.cssText = "display:flex;gap:8px";
+        const columns = [document.createElement("div"), document.createElement("div")];
+        for (const column of columns) {
+          column.style.cssText = "flex:1;min-width:0";
+          masonry.append(column);
+        }
         const tile = document.createElement("div");
         tile.setAttribute("role", "listitem");
+        const mediaHolder = document.createElement("div");
+        mediaHolder.className = "e2e-gif-media";
         const video = document.createElement("video");
         video.muted = true;
         video.loop = true;
         video.autoplay = true;
         video.src = "/e2e/missing.webm";
-        tile.append(video);
-        masonry.append(tile);
+        video.addEventListener("contextmenu", (event) => {
+          nativeContextMenus++;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        });
+        mediaHolder.append(video);
+        tile.append(mediaHolder);
+        columns[0].append(tile);
         const results = scroller();
         results.append(masonry);
         show(results);
@@ -1346,8 +1416,12 @@
       const expectedPreviewNudge = expectedPreviewGap / 2;
       const standardIcon = standardButton?.firstElementChild;
       const standardIconBox = standardIcon?.getBoundingClientRect();
+      const dockHit = buttonBox
+        ? document.elementFromPoint(buttonBox.left + buttonBox.width / 2, buttonBox.top + buttonBox.height / 2)
+        : null;
       const docked = {
         visible: Boolean(buttonShown && standardButton && !standardButton.hidden),
+        hitTest: Boolean(dockHit && standardButton?.contains(dockHit)),
         bottom: buttonBox && Math.round(railBox.bottom - buttonBox.bottom),
         height: buttonBox && Math.round(buttonBox.height * 10) / 10,
         containerHeight: dockContainerBox && Math.round(dockContainerBox.height * 10) / 10,
@@ -1364,6 +1438,21 @@
           marker: standardIcon.getAttribute("data-arachnid-emoji-section-icon"),
         },
       };
+      const initialRailScroll = picker.rail.scrollTop;
+      const boundaryOffset = categoryBlock.getBoundingClientRect().top - picker.rail.getBoundingClientRect().bottom;
+      picker.rail.scrollTop = Math.max(0, initialRailScroll + boundaryOffset);
+      const boundary = await waitFor(() => {
+        const rail = picker.rail.getBoundingClientRect();
+        const categories = categoryBlock.getBoundingClientRect();
+        return Math.abs(categories.top - rail.bottom) <= 0.75
+          ? { railBottom: rail.bottom, categoriesTop: categories.top, hidden: standardButton.hidden }
+          : null;
+      }, 3000, 25);
+      const edgeDockAvailable = Boolean(
+        boundary && await waitFor(() => !standardButton.hidden, 1000, 25),
+      );
+      picker.rail.scrollTop = initialRailScroll;
+      await waitFor(() => !standardButton.hidden, 3000, 25);
       standardButton?.click();
       const jumped = await waitFor(() => standardButton?.hidden, 3000, 25);
       const categoriesTop = categoryBlock && Math.round(categoryBlock.getBoundingClientRect().top - railBox.top);
@@ -1372,6 +1461,8 @@
       await check(
         "окно эмодзи: кнопка стандартных внизу, переводит к разделам и возвращается при прокрутке вверх",
         docked.visible &&
+          docked.hitTest &&
+          edgeDockAvailable &&
           docked.bottom === 0 &&
           Math.abs(docked.height - docked.previewHeight) <= 1 &&
           Math.abs(docked.containerHeight - docked.previewHeight) <= 1 &&
@@ -1385,7 +1476,7 @@
           categoriesTop >= 0 &&
           categoriesTop < railBox.height - docked.height &&
           returned,
-        { ...docked, expectedPreviewHeight, expectedPreviewNudge, jumped, categoriesTop, returned },
+        { ...docked, edgeDockAvailable, boundary, expectedPreviewHeight, expectedPreviewNudge, jumped, categoriesTop, returned },
       );
 
       const nativeSection = (id) => picker.railList.querySelector(`[data-e2e-section="${id}"]`);
@@ -2150,32 +2241,38 @@
 
       const picker = gifPicker();
       document.getElementById("floating").append(picker.base);
+      const initiallyEnhanced = await waitFor(() => picker.input.dataset.arachnidGifs !== undefined, 3000, 25);
+      await check(
+        "актуальный TabGroup: окно GIF распознано при первом открытии",
+        initiallyEnhanced && picker.tabList.getAttribute("role") === "tablist",
+        { enhanced: initiallyEnhanced, tabListRole: picker.tabList.getAttribute("role") },
+      );
       picker.emojiTab.click();
       await sleep(360);
       await check(
-        "окно GIF: щелчок переключает на Emoji и показывает панель эмодзи",
+        "окно GIF: щелчок переключает на Emoji и монтирует её вместо GIF-панели",
         picker.gifTab.getAttribute("aria-selected") === "false" &&
           picker.emojiTab.getAttribute("aria-selected") === "true" &&
-          picker.stack.hidden &&
-          !picker.emojiPanel.hidden,
+          !picker.panel.contains(picker.stack) &&
+          picker.panel.contains(picker.emojiPanel),
         {
           selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
-          gifPanelHidden: picker.stack.hidden,
-          emojiPanelHidden: picker.emojiPanel.hidden,
+          gifPanelMounted: picker.panel.contains(picker.stack),
+          emojiPanelMounted: picker.panel.contains(picker.emojiPanel),
         },
       );
       picker.gifTab.click();
       await sleep(360);
       await check(
-        "окно GIF: повторный щелчок возвращает панель GIF",
+        "окно GIF: повторный щелчок перемонтирует GIF-панель",
         picker.gifTab.getAttribute("aria-selected") === "true" &&
           picker.emojiTab.getAttribute("aria-selected") === "false" &&
-          !picker.stack.hidden &&
-          picker.emojiPanel.hidden,
+          picker.panel.contains(picker.stack) &&
+          !picker.panel.contains(picker.emojiPanel),
         {
           selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
-          gifPanelHidden: picker.stack.hidden,
-          emojiPanelHidden: picker.emojiPanel.hidden,
+          gifPanelMounted: picker.panel.contains(picker.stack),
+          emojiPanelMounted: picker.panel.contains(picker.emojiPanel),
         },
       );
       const nativeCategory = await waitFor(
@@ -2568,6 +2665,38 @@
           picker.stack.textContent.indexOf("From Favorites") === -1,
         { video: Boolean(video), autoplay: video?.autoplay, tiles: picker.stack.querySelectorAll(".arachnid-gifs-tile").length },
       );
+      const [resultMenuX, resultMenuY] = center(video);
+      const resultTile = video.closest('[role="listitem"]');
+      const resultHit = document.elementFromPoint(resultMenuX, resultMenuY);
+      const resultHitTest = Boolean(resultHit && resultTile?.contains(resultHit));
+      const resultContextEvent = new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        button: 2,
+        clientX: resultMenuX,
+        clientY: resultMenuY,
+      });
+      video.dispatchEvent(resultContextEvent);
+      const resultMenu = document.querySelector(".arachnid-gifs-menu");
+      const resultMenuItems = resultMenu?.querySelectorAll('[role="menuitem"]') ?? [];
+      await check(
+        "актуальный TabGroup: GIF-плитка получает hit-test и своё контекстное меню раньше обработчика for-web",
+        resultHitTest &&
+          resultContextEvent.defaultPrevented &&
+          resultMenuItems.length === 2 &&
+          picker.nativeContextMenus === 0 &&
+          Boolean(resultMenuItems[0].textContent.trim()) &&
+          Boolean(resultMenuItems[1].textContent.trim()),
+        {
+          hitTarget: resultHit?.className ?? resultHit?.tagName,
+          canceled: resultContextEvent.defaultPrevented,
+          nativeHandlerCalls: picker.nativeContextMenus,
+          role: resultMenu?.getAttribute("role"),
+          items: [...resultMenuItems].map((item) => item.textContent.trim()),
+        },
+      );
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await waitFor(() => !document.querySelector(".arachnid-gifs-menu"), 1000, 25);
 
       // Контекстное меню удаляет избранное на сервере, а не только из окна.
       picker.input.value = "";
@@ -2601,6 +2730,21 @@
       // До общих проверок интерфейса возвращаем тестовую страницу в исходное состояние.
       localStorage.removeItem("auth");
       history.pushState(null, "", "/app/");
+
+      // Старый ряд оставляем совместимым, хотя for-web уже монтирует picker в TabGroup.
+      const legacyPicker = gifPicker({ legacy: true });
+      document.getElementById("floating").append(legacyPicker.base);
+      const legacyEnhanced = await waitFor(
+        () => legacyPicker.input.dataset.arachnidGifs !== undefined,
+        3000,
+        25,
+      );
+      await check(
+        "GIF picker: legacy CompositionButton по-прежнему распознаётся",
+        legacyEnhanced,
+        { enhanced: legacyEnhanced },
+      );
+      legacyPicker.base.remove();
 
       // раздел «Плагины» в настройках, как их строит for-web
       // (UserSettings.tsx, Sidebar.tsx): группы с заголовками — «Настройки
@@ -2802,7 +2946,50 @@ ${sidebarGroup("", [
       const themedHistory = themedNativeFrequent?.querySelector(".material-symbols-outlined");
       const themedFavouriteHeadingIcon = themedFavouriteHeading?.querySelector('[class*="material-symbols-"]');
       const themedFrequentHeadingIcon = themedFrequentHeading?.querySelector('[class*="material-symbols-"]');
-      const themedStandardIcon = themedEmojiPicker.rail.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button > span");
+      const themedCategoryBlock = themedEmojiPicker.rail.querySelector('[data-arachnid-emoji-rail="categories"]');
+      const themedStandardButton = themedEmojiPicker.rail.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
+      const themedStandardIcon = themedStandardButton?.firstElementChild;
+      const themedDockShown = await waitFor(
+        () => themedStandardButton && !themedStandardButton.hidden,
+        3000,
+        25,
+      );
+      await Promise.all(themedStandardButton?.getAnimations().map((animation) => animation.finished) ?? []);
+      const themedDockRect = themedStandardButton?.getBoundingClientRect();
+      const themedDockHit = themedDockRect
+        ? document.elementFromPoint(themedDockRect.left + themedDockRect.width / 2, themedDockRect.top + themedDockRect.height / 2)
+        : null;
+      const themedDockHitTest = Boolean(themedDockHit && themedStandardButton?.contains(themedDockHit));
+      const themedInitialRailScroll = themedEmojiPicker.rail.scrollTop;
+      const firstThemedCategory = themedCategoryBlock.querySelector(".arachnid-emoji-rail-button");
+      const themedPartialOffset =
+        firstThemedCategory.getBoundingClientRect().top - themedEmojiPicker.rail.getBoundingClientRect().bottom + 1;
+      themedEmojiPicker.rail.scrollTop = Math.max(0, themedInitialRailScroll + themedPartialOffset);
+      const themedBoundary = await waitFor(() => {
+        const rail = themedEmojiPicker.rail.getBoundingClientRect();
+        const category = firstThemedCategory.getBoundingClientRect();
+        const exposedPixels = Math.max(0, Math.min(category.bottom, rail.bottom) - Math.max(category.top, rail.top));
+        return exposedPixels > 0 && exposedPixels <= 1.5
+          ? { exposedPixels, railBottom: rail.bottom, categoryTop: category.top, hidden: themedStandardButton.hidden }
+          : null;
+      }, 3000, 25);
+      const themedDockAtEdge = Boolean(
+        themedBoundary && await waitFor(() => !themedStandardButton.hidden, 1000, 25),
+      );
+      themedEmojiPicker.rail.scrollTop = themedInitialRailScroll;
+      const themedDockRestored = await waitFor(() => !themedStandardButton.hidden, 3000, 25);
+      await check(
+        "тема Arachnid оставляет кнопку стандартных эмодзи видимой и доступной даже при касании разделами края рейки",
+        themedDockShown && themedDockHitTest && themedDockAtEdge && themedDockRestored,
+        {
+          shown: themedDockShown,
+          hitTarget: themedDockHit?.className ?? themedDockHit?.tagName,
+          rect: themedDockRect && { top: themedDockRect.top, bottom: themedDockRect.bottom, height: themedDockRect.height },
+          boundary: themedBoundary,
+          availableAtEdge: themedDockAtEdge,
+          restored: themedDockRestored,
+        },
+      );
       const pseudoStyle = (element) => element && getComputedStyle(element, "::before");
       const nativeIconStyles = {
         favourite: themedStar && {
@@ -2853,6 +3040,32 @@ ${sidebarGroup("", [
         previousCleared: !themedNativeFavourite?.hasAttribute("data-active"),
       };
       const themedCategories = themedEmojiPicker.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button');
+      const themedPeople = themedEmojiPicker.rail.querySelector('.arachnid-emoji-rail-button[title="People"], .arachnid-emoji-rail-button[title="Люди"]');
+      const peopleOffset = themedPeople
+        ? themedPeople.getBoundingClientRect().top - themedEmojiPicker.rail.getBoundingClientRect().top + themedEmojiPicker.rail.scrollTop
+        : 0;
+      themedEmojiPicker.rail.scrollTop = Math.max(0, peopleOffset - 8);
+      await frame();
+      const peopleRect = themedPeople?.getBoundingClientRect();
+      const peopleHit = peopleRect
+        ? document.elementFromPoint(peopleRect.left + peopleRect.width / 2, peopleRect.top + peopleRect.height / 2)
+        : null;
+      const peopleHitTest = Boolean(peopleHit && themedPeople?.contains(peopleHit));
+      themedPeople?.click();
+      const themedPeopleActive = await waitFor(
+        () => themedPeople?.hasAttribute("data-active") ? themedPeople : null,
+        3000,
+        25,
+      );
+      await check(
+        "Arachnid theme: «Люди» доступна по hit-testing и переводит к началу стандартных эмодзи",
+        peopleHitTest && Boolean(themedPeopleActive),
+        {
+          hitTarget: peopleHit?.className ?? peopleHit?.tagName,
+          active: Boolean(themedPeopleActive),
+          gridTop: themedEmojiPicker.grid.scrollTop,
+        },
+      );
       const themedLastCategory = themedCategories[themedCategories.length - 1];
       themedLastCategory?.click();
       const themedActiveCategory = await waitFor(
@@ -3047,13 +3260,13 @@ ${sidebarGroup("", [
         "окно GIF: после выбора Emoji сегмент перемещается вправо",
         picker.gifTab.getAttribute("aria-selected") === "false" &&
           picker.emojiTab.getAttribute("aria-selected") === "true" &&
-          picker.stack.hidden &&
-          !picker.emojiPanel.hidden &&
+          !picker.panel.contains(picker.stack) &&
+          picker.panel.contains(picker.emojiPanel) &&
           emojiIndicatorX >= (picker.tabList.clientWidth - 10) / 2 - 1,
         {
           selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
-          gifPanelHidden: picker.stack.hidden,
-          emojiPanelHidden: picker.emojiPanel.hidden,
+          gifPanelMounted: picker.panel.contains(picker.stack),
+          emojiPanelMounted: picker.panel.contains(picker.emojiPanel),
           indicatorX: emojiIndicatorX,
         },
       );
@@ -3064,13 +3277,13 @@ ${sidebarGroup("", [
         "окно GIF: повторный выбор возвращает содержимое и сегмент GIF",
         picker.gifTab.getAttribute("aria-selected") === "true" &&
           picker.emojiTab.getAttribute("aria-selected") === "false" &&
-          !picker.stack.hidden &&
-          picker.emojiPanel.hidden &&
+          picker.panel.contains(picker.stack) &&
+          !picker.panel.contains(picker.emojiPanel) &&
           Math.abs(restoredIndicatorX) < 1,
         {
           selected: [picker.gifTab.getAttribute("aria-selected"), picker.emojiTab.getAttribute("aria-selected")],
-          gifPanelHidden: picker.stack.hidden,
-          emojiPanelHidden: picker.emojiPanel.hidden,
+          gifPanelMounted: picker.panel.contains(picker.stack),
+          emojiPanelMounted: picker.panel.contains(picker.emojiPanel),
           indicatorX: restoredIndicatorX,
         },
       );
@@ -5933,8 +6146,8 @@ ${sidebarGroup("", [
       );
 
       // The shared-header checks above use the desktop layout fixture. Restore
-      // the unstyled functional fixture so later plugin and hotkey probes remain
-      // independent of the presentation-only header layout.
+      // the unstyled functional fixture so later plugin probes remain independent
+      // of the presentation-only header layout.
       settingsPage.classList.remove("settings_overlay");
       settingsPage.removeAttribute("style");
       accountSource.remove();
@@ -6104,9 +6317,9 @@ ${sidebarGroup("", [
       await check(
         "«Quality of Life»: шестерёнка открывает окно с настройкой каждой части",
         qolBoxes.map((input) => `${input.dataset.arachnidSetting}=${input.checked}`).join() ===
-          "interface=true,history=true,media_player=true,emoji_picker=true,format_menu=true,live_formatting=true,colored_text_font=true,favorite_gifs=true,gifs_open_favorites=false,hotkeys=false" &&
+          "interface=true,history=true,media_player=true,emoji_picker=true,format_menu=true,live_formatting=true,colored_text_font=true,favorite_gifs=true,gifs_open_favorites=false" &&
           !qolInput("gifs_open_favorites").disabled &&
-          qolDialog.querySelectorAll(".arachnid-setting-hint").length === 10,
+          qolDialog.querySelectorAll(".arachnid-setting-hint").length === 9,
         qolInputs.map((input) => [input.dataset.arachnidSetting, input.checked, input.disabled]),
       );
       const qolDescribedRows = [...qolDialog.querySelectorAll(".arachnid-column:has(> .arachnid-setting-hint)")];
@@ -6139,7 +6352,7 @@ ${sidebarGroup("", [
       });
       await check(
         "«Quality of Life»: текст вверху каждой карточки, переключатель по центру всего пункта",
-        qolCardMetrics.length === 10 &&
+        qolCardMetrics.length === 9 &&
           qolCardMetrics.every(
             (metric) =>
               metric.radius === "14px" &&
@@ -6921,102 +7134,11 @@ ${sidebarGroup("", [
         downloadOff,
         downloadOn,
       });
-      // «Горячие клавиши»: пункт сразу после «ПК» — только с настройкой,
-      // раздел назначает и убирает сочетания, нажатое сочетание жмёт кнопку
-      // карточки звонка, боковые кнопки мыши не листают страницы
-      const hotkeysEntry = () => settingsPage.querySelector('a.button[data-arachnid-entry="hotkeys"]');
-      const desktopLink = [...settingsPage.querySelectorAll("a.button")].find((link) =>
-        link.querySelector(".material-symbols-outlined")?.textContent === "desktop_windows",
-      );
-      const sideUp = () => {
-        const event = new MouseEvent("mouseup", { button: 3, bubbles: true, cancelable: true });
-        document.body.dispatchEvent(event);
-        return event.defaultPrevented;
-      };
-      const hotkeysOff = { entry: !hotkeysEntry(), active: (await invoke("hotkeys_overview")).active, side: sideUp() };
-      qolInput("hotkeys")?.click();
-      const hotkeysPlaced = await waitFor(() => hotkeysEntry() && desktopLink?.nextElementSibling === hotkeysEntry(), 3000, 50);
-      const hotkeysActive = await waitFor(async () => (await invoke("hotkeys_overview")).active, 3000, 50);
-      hotkeysEntry()?.click();
-      const hotkeyRows = await waitFor(
-        () => settingsPage.querySelectorAll('[data-arachnid-content-page="hotkeys"] [data-arachnid-panel] [data-arachnid-hotkey]').length,
-        3000,
-        50,
-      );
-      await invoke("hotkeys_set", { action: "toggle_mute", code: "ctrl+shift+key:120" });
-      await invoke("hotkeys_set", { action: "toggle_deafen", code: "mouse:x1" });
-      window.__arachnidDesktop.hotkeysChanged();
-      const muteKeys = await waitFor(
-        () => settingsPage.querySelector('[data-arachnid-hotkey="toggle_mute"] .arachnid-keys')?.textContent,
-        3000,
-        50,
-      );
-      settingsPage.querySelector('[data-arachnid-hotkey="toggle_deafen"] .arachnid-icon-button')?.click();
-      const hotkeyState = { cleared: await waitFor(async () => !(await invoke("hotkeys_overview")).bindings.toggle_deafen, 3000, 50) };
-      settingsPage.querySelector('[data-arachnid-hotkey="disconnect"] .arachnid-button')?.click();
-      hotkeyState.recording = await waitFor(
-        async () =>
-          (await invoke("hotkeys_overview")).recording === "disconnect" &&
-          settingsPage.querySelector('[data-arachnid-hotkey="disconnect"]')?.hasAttribute("data-recording"),
-        3000,
-        50,
-      );
-      settingsPage.querySelector('[data-arachnid-hotkey="disconnect"] .arachnid-button')?.click();
-      hotkeyState.cancelled = await waitFor(async () => (await invoke("hotkeys_overview")).recording === null, 3000, 50);
-
-      const callBar = document.createElement("div");
-      const callPresses = [];
-      for (const symbol of ["mic_off", "headset", "camera_video", "screen_share", "call_end"]) {
-        const callButton = document.createElement("button");
-        const symbolSpan = document.createElement("span");
-        symbolSpan.textContent = symbol;
-        callButton.append(symbolSpan);
-        callButton.disabled = symbol === "camera_video";
-        callButton.addEventListener("click", () => callPresses.push(symbol));
-        callBar.append(callButton);
-      }
-      document.getElementById("floating").append(callBar);
-      for (const action of ["toggle_mute", "toggle_camera", "disconnect", "toggle_window"]) window.__arachnidDesktop.hotkey(action);
-      await frame();
-      callBar.remove();
-      hotkeyState.side = sideUp();
-
-      qolInput("hotkeys")?.click();
-      hotkeyState.removed = await waitFor(
-        async () =>
-          !hotkeysEntry() &&
-          !settingsPage.querySelector('[data-arachnid-content-page="hotkeys"]') &&
-          !(await invoke("hotkeys_overview")).active,
-        3000,
-        50,
-      );
-      hotkeyState.sideAfter = sideUp();
-      await invoke("hotkeys_set", { action: "toggle_mute", code: null });
-      Object.assign(hotkeyState, { hotkeysOff, hotkeysPlaced: Boolean(hotkeysPlaced), hotkeysActive, hotkeyRows, muteKeys, presses: callPresses.join() });
-      await check(
-        "«Горячие клавиши»: пункт после «ПК» с настройкой, сочетания назначаются, действие жмёт кнопку звонка",
-        hotkeysOff.entry &&
-          !hotkeysOff.active &&
-          !hotkeysOff.side &&
-          hotkeysPlaced &&
-          hotkeysActive &&
-          hotkeyRows === 6 &&
-          muteKeys === "CtrlShiftF9" &&
-          hotkeyState.cleared &&
-          hotkeyState.recording &&
-          hotkeyState.cancelled &&
-          callPresses.join() === "mic_off,call_end" &&
-          hotkeyState.side &&
-          hotkeyState.removed &&
-          !hotkeyState.sideAfter,
-        hotkeyState,
-      );
-
       qolDialog?.querySelector(".arachnid-dialog-actions > :last-child")?.click();
       await invoke("extensions_reset_plugin", { file: "builtin:qol" });
 
-      // выбор в окне настроек плагина-папки виден сразу, без повторного открытия
-      // перед этим открыт раздел «Горячие клавиши» — вернуться в «Плагины»
+      // После сброса настроек встроенного плагина открываем каталог и
+      // проверяем, что выбор в окне плагина-папки виден без повторного открытия.
       settingsPage.querySelector('a.button[data-arachnid-entry="plugins"]')?.click();
       const folderRow = await waitFor(
         () =>

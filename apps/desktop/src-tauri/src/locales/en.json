@@ -60,35 +60,8 @@
         "gifs_open_favorites": {
           "label": "Open the GIF Picker on Favorites",
           "hint": "The Back arrow returns to Gifbox."
-        },
-        "hotkeys": {
-          "label": "Keybinds",
-          "hint": "Control calls and the client window from the keyboard and mouse, even when minimized."
         }
       }
-    },
-    "hotkeys": "Keybinds",
-    "hotkeysIntro": "They work everywhere, even while the client is minimized or hidden in the tray. In the client window a keybind only does its action; other programs receive it as well. Call actions work like the buttons on the call card.",
-    "hotkeysInactive": "Keybinds start working when “Quality of Life” runs again — after the client reloads.",
-    "hotkeyActions": {
-      "toggle_mute": "Microphone",
-      "toggle_deafen": "Sound",
-      "disconnect": "End Call",
-      "toggle_camera": "Camera",
-      "toggle_screenshare": "Screen Share",
-      "toggle_window": "Hide Window to Tray"
-    },
-    "hotkeyNone": "Not set",
-    "hotkeyRecording": "Press a key combination or a mouse button… Esc cancels",
-    "assignHotkey": "Set",
-    "clearHotkey": "Remove Keybind",
-    "keyNames": {
-      "win": "Win",
-      "space": "Space",
-      "middle": "Middle Mouse Button",
-      "x1": "Mouse Back Button",
-      "x2": "Mouse Forward Button",
-      "key": "Key {0}"
     },
     "needsGrant": "Waiting for network permission",
     "broken": "Not loaded: {0}",
@@ -262,9 +235,6 @@
     "quickCssUnreadable": "quickcss.css cannot be read or is larger than 8 MB — open it in an editor",
     "quickCssTooLarge": "QuickCSS is larger than 8 MB",
     "quickCssNotSaved": "{0}",
-    "hotkeyUnknown": "there is no such action",
-    "hotkeyInvalid": "this combination cannot be assigned",
-    "hotkeysOff": "keybinds are turned off or there is no such action",
     "catalogUnsupported": "the plugin catalog is only available on Windows",
     "themeCatalogUnsupported": "the theme catalog is only available on Windows",
     "themeCatalogMissing": "this theme is no longer in the catalog",

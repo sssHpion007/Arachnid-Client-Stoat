@@ -60,35 +60,8 @@
         "gifs_open_favorites": {
           "label": "A GIF-választó a kedvencekkel nyíljon meg",
           "hint": "A Vissza nyíl a Gifboxot nyitja meg."
-        },
-        "hotkeys": {
-          "label": "Billentyűparancsok",
-          "hint": "Irányítsd a hívásokat és a kliens ablakát billentyűzetről és egérrel, akár kis méretre állítva is."
         }
       }
-    },
-    "hotkeys": "Billentyűparancsok",
-    "hotkeysIntro": "Mindenhol működnek, akkor is, ha a kliens kis méretre van állítva vagy a tálcaikonok közé van rejtve. A kliens ablakában a billentyűparancs csak a saját műveletét hajtja végre; más programok is megkapják. A hívásműveletek úgy működnek, mint a híváskártya gombjai.",
-    "hotkeysInactive": "A billentyűparancsok akkor kezdenek működni, amikor a „Életminőség” újra fut – a kliens újratöltése után.",
-    "hotkeyActions": {
-      "toggle_mute": "Mikrofon",
-      "toggle_deafen": "Hang",
-      "disconnect": "Hívás befejezése",
-      "toggle_camera": "Kamera",
-      "toggle_screenshare": "Képernyőmegosztás",
-      "toggle_window": "Ablak elrejtése a tálcára"
-    },
-    "hotkeyNone": "Nincs beállítva",
-    "hotkeyRecording": "Nyomj meg egy billentyűkombinációt vagy egérgombot… Esc: mégse",
-    "assignHotkey": "Beállítás",
-    "clearHotkey": "Billentyűparancs törlése",
-    "keyNames": {
-      "win": "Win",
-      "space": "Szóköz",
-      "middle": "Középső egérgomb",
-      "x1": "Egér Vissza gombja",
-      "x2": "Egér Előre gombja",
-      "key": "{0} billentyű"
     },
     "needsGrant": "Hálózati engedélyre vár",
     "broken": "Nem töltődött be: {0}",
@@ -262,9 +235,6 @@
     "quickCssUnreadable": "a quickcss.css nem olvasható vagy nagyobb 8 MB-nál – nyisd meg egy szerkesztőben",
     "quickCssTooLarge": "a QuickCSS nagyobb 8 MB-nál",
     "quickCssNotSaved": "{0}",
-    "hotkeyUnknown": "nincs ilyen művelet",
-    "hotkeyInvalid": "ez a kombináció nem rendelhető hozzá",
-    "hotkeysOff": "a billentyűparancsok ki vannak kapcsolva, vagy nincs ilyen művelet",
     "catalogUnsupported": "a bővítménykatalógus csak Windowson érhető el",
     "themeCatalogUnsupported": "A témakatalógus csak Windowson érhető el",
     "themeCatalogMissing": "Ez a téma már nincs a katalógusban",

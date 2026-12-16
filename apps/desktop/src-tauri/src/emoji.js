@@ -1646,15 +1646,25 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     );
     railList.after(standardDock, categoryBlock);
 
-    // Кнопка внизу колонки видна, пока пользовательские разделы вне рейки.
+    // Dock hides only after a whole category control is usable in the rail.
+    // Observing the tall block itself hides it as soon as a few pixels (or just
+    // its divider) enter; theme-dependent picker height can then leave no button
+    // visible to navigate with.
     standardButton.hidden = true;
+    const visibleCategories = new Set();
     const categoryWatch = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) standardButton.hidden = entry.isIntersecting;
+        for (const entry of entries) {
+          if (entry.intersectionRatio >= 1) visibleCategories.add(entry.target);
+          else visibleCategories.delete(entry.target);
+        }
+        standardButton.hidden = visibleCategories.size > 0;
       },
-      { root: rail },
+      { root: rail, threshold: 1 },
     );
-    categoryWatch.observe(categoryBlock);
+    for (const button of categoryBlock.querySelectorAll(".arachnid-emoji-rail-button")) {
+      categoryWatch.observe(button);
+    }
 
     // ─────────────────────────── прокрутка ───────────────────────────
     // Размеры сетки читаются не при каждой прокрутке: чтение заставляет
@@ -1755,6 +1765,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       pickerRoots.delete(root);
       closeMenu();
       resize.disconnect();
+      categoryWatch.disconnect();
       nativeRailWatch.disconnect();
       nativeHeadingWatch.disconnect();
       railList.removeEventListener("click", onNativeRailClick, true);

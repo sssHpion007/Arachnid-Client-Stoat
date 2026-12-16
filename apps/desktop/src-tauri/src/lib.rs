@@ -23,7 +23,6 @@ mod emoji_packs;
 mod emoji_raster;
 mod extensions;
 mod favorite_gifs;
-mod hotkeys;
 #[cfg(windows)]
 mod http;
 mod icon;
@@ -127,10 +126,6 @@ const BRIDGE_PERMISSIONS: &[&str] = &[
     "allow-favorite-gifs-resolve",
     "allow-favorite-gifs-download",
     "allow-image-save",
-    "allow-hotkeys-overview",
-    "allow-hotkeys-activate",
-    "allow-hotkeys-set",
-    "allow-hotkeys-record",
     "allow-media-transcode",
     "allow-media-report",
     "allow-scroll-report",
@@ -352,9 +347,6 @@ pub fn run() {
             // до создания окна: оно отдаёт картинки эмодзи из этих наборов
             let emoji_dir = data_dir.join(emoji_packs::DIR);
             app.manage(Arc::new(emoji_packs::EmojiPacks::new(emoji_dir)));
-            // горячие клавиши «Quality of Life»: до создания окна, оно
-            // подключает к ним WebView2
-            app.manage(hotkeys::start(app.handle(), &data_dir));
             // перекодирование видео, которые WebView2 не показывает (плеер)
             app.manage(Arc::new(transcode::Transcoder::in_temp_dir()));
 
@@ -410,10 +402,6 @@ pub fn run() {
             favorite_gifs::favorite_gifs_resolve,
             favorite_gifs::favorite_gifs_download,
             image_save::image_save,
-            hotkeys::hotkeys_overview,
-            hotkeys::hotkeys_activate,
-            hotkeys::hotkeys_set,
-            hotkeys::hotkeys_record,
             transcode::media_transcode,
             transcode::media_report,
             desktop::scroll_report,

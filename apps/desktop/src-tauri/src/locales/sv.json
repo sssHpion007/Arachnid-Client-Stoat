@@ -60,35 +60,8 @@
         "gifs_open_favorites": {
           "label": "Öppna GIF-väljaren på favoriter",
           "hint": "Bakåtpilen öppnar Gifbox."
-        },
-        "hotkeys": {
-          "label": "Kortkommandon",
-          "hint": "Styr samtal och klientfönstret med tangentbord och mus, även när det är minimerat."
         }
       }
-    },
-    "hotkeys": "Kortkommandon",
-    "hotkeysIntro": "De fungerar överallt, även när klienten är minimerad eller dold i meddelandefältet. I klientfönstret utför ett kortkommando bara sin åtgärd; andra program tar också emot det. Samtalsåtgärder fungerar som knapparna på samtalskortet.",
-    "hotkeysInactive": "Kortkommandon börjar fungera när ”Livskvalitet” körs igen – efter att klienten laddats om.",
-    "hotkeyActions": {
-      "toggle_mute": "Mikrofon",
-      "toggle_deafen": "Ljud",
-      "disconnect": "Avsluta samtal",
-      "toggle_camera": "Kamera",
-      "toggle_screenshare": "Skärmdelning",
-      "toggle_window": "Dölj fönstret i meddelandefältet"
-    },
-    "hotkeyNone": "Inte angivet",
-    "hotkeyRecording": "Tryck på en tangentkombination eller en musknapp… Esc avbryter",
-    "assignHotkey": "Ange",
-    "clearHotkey": "Ta bort kortkommando",
-    "keyNames": {
-      "win": "Win",
-      "space": "Mellanslag",
-      "middle": "Mittenmusknapp",
-      "x1": "Musknappen Bakåt",
-      "x2": "Musknappen Framåt",
-      "key": "Tangent {0}"
     },
     "needsGrant": "Väntar på nätverksbehörighet",
     "broken": "Inte inläst: {0}",
@@ -262,9 +235,6 @@
     "quickCssUnreadable": "quickcss.css går inte att läsa eller är större än 8 MB – öppna den i en redigerare",
     "quickCssTooLarge": "QuickCSS är större än 8 MB",
     "quickCssNotSaved": "{0}",
-    "hotkeyUnknown": "den åtgärden finns inte",
-    "hotkeyInvalid": "den kombinationen kan inte tilldelas",
-    "hotkeysOff": "kortkommandon är avstängda eller åtgärden finns inte",
     "catalogUnsupported": "tilläggskatalogen finns bara i Windows",
     "themeCatalogUnsupported": "Temakatalogen är bara tillgänglig i Windows",
     "themeCatalogMissing": "Det här temat finns inte längre i katalogen",

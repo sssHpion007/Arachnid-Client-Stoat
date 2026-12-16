@@ -1,5 +1,5 @@
 // Улучшенный медиаплеер: часть встроенного плагина «Quality of Life»
-// (выполняется вместе с emoji.js, gifs.js, hotkeys.js и history.js),
+// (выполняется вместе с emoji.js, gifs.js и history.js),
 // настройка `media_player`.
 //
 // Плеер встаёт поверх элементов for-web, не заменяя их: <video>/<audio>

@@ -60,35 +60,8 @@
         "gifs_open_favorites": {
           "label": "GIF-Auswahl mit Favoriten öffnen",
           "hint": "Der Zurück-Pfeil öffnet Gifbox."
-        },
-        "hotkeys": {
-          "label": "Tastenkürzel",
-          "hint": "Steuere Anrufe und das Client-Fenster mit Tastatur und Maus, auch wenn es minimiert ist."
         }
       }
-    },
-    "hotkeys": "Tastenkürzel",
-    "hotkeysIntro": "Sie funktionieren überall, auch wenn der Client minimiert oder im Infobereich ausgeblendet ist. Im Client-Fenster führt ein Tastenkürzel nur seine Aktion aus; andere Programme erhalten es ebenfalls. Anrufaktionen wirken wie die Schaltflächen auf der Anrufkarte.",
-    "hotkeysInactive": "Tastenkürzel funktionieren, sobald „Lebensqualität“ wieder läuft – nach dem Neuladen des Clients.",
-    "hotkeyActions": {
-      "toggle_mute": "Mikrofon",
-      "toggle_deafen": "Ton",
-      "disconnect": "Anruf beenden",
-      "toggle_camera": "Kamera",
-      "toggle_screenshare": "Bildschirmübertragung",
-      "toggle_window": "Fenster in den Infobereich"
-    },
-    "hotkeyNone": "Nicht festgelegt",
-    "hotkeyRecording": "Drücke eine Tastenkombination oder eine Maustaste… Esc bricht ab",
-    "assignHotkey": "Festlegen",
-    "clearHotkey": "Tastenkürzel entfernen",
-    "keyNames": {
-      "win": "Win",
-      "space": "Leertaste",
-      "middle": "Mittlere Maustaste",
-      "x1": "Maustaste „Zurück“",
-      "x2": "Maustaste „Vorwärts“",
-      "key": "Taste {0}"
     },
     "needsGrant": "Wartet auf Netzwerkfreigabe",
     "broken": "Nicht geladen: {0}",
@@ -262,9 +235,6 @@
     "quickCssUnreadable": "quickcss.css ist nicht lesbar oder größer als 8 MB – öffne sie in einem Editor",
     "quickCssTooLarge": "QuickCSS ist größer als 8 MB",
     "quickCssNotSaved": "{0}",
-    "hotkeyUnknown": "diese Aktion gibt es nicht",
-    "hotkeyInvalid": "diese Kombination lässt sich nicht zuweisen",
-    "hotkeysOff": "Tastenkürzel sind ausgeschaltet oder diese Aktion gibt es nicht",
     "catalogUnsupported": "den Plugin-Katalog gibt es nur unter Windows",
     "themeCatalogUnsupported": "Den Theme-Katalog gibt es nur unter Windows",
     "themeCatalogMissing": "Dieses Theme ist nicht mehr im Katalog",
