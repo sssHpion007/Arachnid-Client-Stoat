@@ -390,30 +390,42 @@
   color: var(--md-sys-color-on-surface);
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
 }
-.arachnid-emoji-dock {
-  position: sticky;
-  bottom: 0;
+.arachnid-emoji-footer {
+  position: relative;
   z-index: 1;
-  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: stretch;
+  flex: 0 0 ${EMOJI_PREVIEW_HEIGHT};
   box-sizing: border-box;
-  pointer-events: none;
   height: ${EMOJI_PREVIEW_HEIGHT} !important;
   min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
   max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
-  /* Не меняем flow списка: компенсируем высоту дока и gap flex-колонки. */
-  margin-top: calc(0px - ${EMOJI_PREVIEW_HEIGHT} - var(--gap-sm, 0px));
-}
-/* Как unicodeShortcut в Discord: полоса во всю ширину колонки с линией
-   сверху и фоном окна, значок — как у остальных кнопок колонки. Прячется,
-   уезжая вниз за край колонки. */
-.arachnid-emoji-dock > .arachnid-emoji-rail-button {
-  box-sizing: border-box !important;
-  height: ${EMOJI_PREVIEW_HEIGHT} !important;
-  min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
-  max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
-  pointer-events: auto;
-  border-top: 1px solid var(--md-sys-color-outline-variant, CanvasText);
   background: var(--md-sys-color-surface-container, Canvas);
+  box-shadow: inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText);
+}
+.arachnid-emoji-dock {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: 40px;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  pointer-events: none;
+  box-shadow: inset -1px 0 0 var(--md-sys-color-outline-variant, CanvasText);
+}
+/* The quick-jump button and the live name preview are cells of one footer. */
+.arachnid-emoji-dock > .arachnid-emoji-rail-button {
+  flex: 1 1 auto;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  pointer-events: auto;
+  border: 0 !important;
+  background: transparent !important;
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
 .arachnid-emoji-dock > .arachnid-emoji-rail-button[hidden] {
@@ -423,6 +435,25 @@
   opacity: 0;
   transform: translateY(100%);
   transition: transform 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
+}
+.arachnid-emoji-footer-preview {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.arachnid-emoji-footer-preview[data-arachnid-emoji-preview-hidden] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.arachnid-emoji-footer-preview > [data-arachnid-emoji-native-preview],
+.arachnid-emoji-footer-preview > .arachnid-emoji-preview {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
 }
 /* Non-Arachnid fallback: keep Stoat's filled 32 px mood glyph. The theme
    replaces it from its semantic marker and preserves this optical alignment. */
@@ -523,8 +554,13 @@
   height: ${EMOJI_PREVIEW_HEIGHT} !important;
   min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
   max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
+  margin: 0 !important;
   padding-block: 0 !important;
+  align-self: stretch !important;
   align-items: center !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 [data-arachnid-emoji-preview-content] {
   box-sizing: border-box;
@@ -1024,7 +1060,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
         if (!railList || !gridList) return null;
         // всё окно — блок в #floating (Portal for-web), иначе — поле с рядом
         const root = input.closest("#floating > *") ?? row.parentElement;
-        return { root, input, rail, railList, grid, gridList, preview: column.children[1] ?? null };
+        return { root, input, row, rail, railList, grid, gridList, column, preview: column.children[1] ?? null };
       }
       block = block.parentElement;
     }
@@ -1074,7 +1110,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
 
   /** Дополнить окно; возвращает, что сделать, когда оно закроется */
   function enhance(picker) {
-    const { root, input, rail, railList, grid, gridList, preview } = picker;
+    const { root, input, row, rail, railList, grid, gridList, preview } = picker;
     const nativeRailAttribute = "data-arachnid-emoji-native-rail";
     railList.setAttribute(nativeRailAttribute, "");
     input.dataset.arachnidEmoji = "";
@@ -1211,7 +1247,27 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
           h("span"),
         )
       : null;
-    preview?.after(ownPreview);
+    const standardDock = h("div", { class: "arachnid-emoji-dock" });
+    const previewArea = h("div", {
+      class: "arachnid-emoji-footer-preview",
+      "data-arachnid-emoji-preview-hidden": true,
+      "aria-hidden": "true",
+    });
+    const footer = h(
+      "div",
+      { class: "arachnid-emoji-footer", "data-arachnid-emoji-footer": true },
+      standardDock,
+      previewArea,
+    );
+    if (preview) {
+      preview.setAttribute("data-arachnid-emoji-hidden", "");
+      previewArea.append(preview, ownPreview);
+    }
+    row.after(footer);
+    // Footer sits in the same flex stack as the row; cancel that stack's gap so
+    // the button and the name bar read as one continuous strip.
+    const rowGap = getComputedStyle(row.parentElement).rowGap;
+    if (rowGap !== "normal" && rowGap !== "0px") footer.style.marginBlockStart = `calc(0px - ${rowGap})`;
 
     const nativePreviewAttribute = "data-arachnid-emoji-native-preview";
     const nativePreviewContentAttribute = "data-arachnid-emoji-preview-content";
@@ -1255,9 +1311,18 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     }
 
     function showOwnPreview(own) {
-      if (!ownPreview) return;
+      if (!ownPreview || !preview) return;
       ownPreview.toggleAttribute("data-arachnid-emoji-hidden", !own);
       preview.toggleAttribute("data-arachnid-emoji-hidden", own);
+      previewArea.removeAttribute("data-arachnid-emoji-preview-hidden");
+      previewArea.setAttribute("aria-hidden", "false");
+    }
+
+    function hidePreview() {
+      ownPreview?.setAttribute("data-arachnid-emoji-hidden", "");
+      preview?.setAttribute("data-arachnid-emoji-hidden", "");
+      previewArea.setAttribute("data-arachnid-emoji-preview-hidden", "");
+      previewArea.setAttribute("aria-hidden", "true");
     }
 
     function showPreview(src, alt, name) {
@@ -1270,8 +1335,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       showOwnPreview(true);
     }
 
-    // ячейки for-web — снова полоса for-web
-    gridList.addEventListener("mouseover", () => showOwnPreview(false));
+    hidePreview();
 
     // ─────────── штатные категории рейки Stoat ───────────
     const nativeSectionAttribute = "data-arachnid-emoji-section";
@@ -1486,7 +1550,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       standard.hidden = searching;
       if (searching) {
         uncutList();
-        showOwnPreview(false);
+        hidePreview();
       } else cutList();
       layout = null;
       update();
@@ -1497,10 +1561,6 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       const entry = button && !button.hidden ? MAPPING[Number(button.dataset.index)] : null;
       return entry ? { button, emoji: entry[0], name: entry[1] } : null;
     };
-    standard.addEventListener("mouseover", (event) => {
-      const cell = cellOf(event);
-      if (cell) showPreview(cell.button.firstChild.getAttribute("src"), cell.emoji, cell.name);
-    });
     standard.addEventListener("click", (event) => {
       const cell = cellOf(event);
       if (cell) void activate({ text: cell.emoji, name: cell.name });
@@ -1566,6 +1626,24 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       const key = `c:${image.src}`;
       return { key, name: previewName(image) ?? knownName(key), src: image.src };
     }
+
+    function onEmojiMouseOver(event) {
+      const custom = cellOf(event);
+      if (custom) {
+        showPreview(custom.button.firstChild.getAttribute("src"), custom.emoji, custom.name);
+        return;
+      }
+      if (emojiAt(event.target)) showOwnPreview(false);
+    }
+
+    function onEmojiMouseOut(event) {
+      const next = event.relatedTarget;
+      if (next instanceof Element && grid.contains(next) && emojiAt(next)) return;
+      hidePreview();
+    }
+
+    grid.addEventListener("mouseover", onEmojiMouseOver);
+    grid.addEventListener("mouseout", onEmojiMouseOut);
 
     // На эмодзи — своё меню. Обработчик стоит на всём окне в фазе
     // перехвата: меню for-web на картинках ячеек (если оно есть) не
@@ -1635,7 +1713,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
 
     const standardButton = railButton("standard", "mood", text.standard, jumpToStandard);
     standardButton.firstElementChild.setAttribute(nativeSectionIconAttribute, "standard");
-    const standardDock = h("div", { class: "arachnid-emoji-dock" }, standardButton);
+    standardDock.append(standardButton);
     const categoryBlock = h(
       "div",
       { class: "arachnid-emoji-rail", "data-arachnid-emoji-rail": "categories" },
@@ -1644,7 +1722,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
         railButton(category.id, category.icon, text[category.id], () => jumpToCategory(index)),
       ),
     );
-    railList.after(standardDock, categoryBlock);
+    railList.after(categoryBlock);
 
     // Dock hides only after a whole category control is usable in the rail.
     // Observing the tall block itself hides it as soon as a few pixels (or just
@@ -1770,11 +1848,17 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       nativeHeadingWatch.disconnect();
       railList.removeEventListener("click", onNativeRailClick, true);
       nativePreviewWatch?.disconnect();
+      grid.removeEventListener("mouseover", onEmojiMouseOver);
+      grid.removeEventListener("mouseout", onEmojiMouseOut);
       preview?.removeAttribute(nativePreviewAttribute);
       const nativePreviewMarkedSelector = nativePreviewMarkedAttributes.map((attribute) => `[${attribute}]`).join(",");
       for (const marked of preview?.querySelectorAll(nativePreviewMarkedSelector) ?? []) {
         for (const attribute of nativePreviewMarkedAttributes) marked.removeAttribute(attribute);
       }
+      preview?.removeAttribute("data-arachnid-emoji-hidden");
+      if (preview && grid.parentElement) grid.after(preview);
+      ownPreview?.remove();
+      footer.remove();
       railList.removeAttribute(nativeRailAttribute);
       listWatch.disconnect();
       packWatch?.disconnect();

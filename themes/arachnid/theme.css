@@ -612,7 +612,7 @@
   box-sizing: border-box;
   height: 100%;
   padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant, var(--md-sys-color-outline, currentColor)) 44%, transparent);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
   border-radius: 12px;
   background: var(--md-sys-color-surface-container-high);
   box-shadow: none !important;
@@ -693,7 +693,7 @@
   min-height: 40px;
   max-height: 40px;
   padding: 0 12px !important;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant, var(--md-sys-color-outline, currentColor)) 44%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent) !important;
   border-radius: 12px !important;
   background: var(--md-sys-color-surface-container-high) !important;
   color: var(--md-sys-color-on-surface) !important;
@@ -1891,7 +1891,7 @@ mdui-checkbox:focus-visible::part(control) {
   border-radius: 14px !important;
 }
 
-/* Installed-plugin and hotkey rows are separate rounded cards; action buttons match their shape. */
+/* Installed-plugin rows are separate rounded cards; action buttons match their shape. */
 .arachnid-group:has(> .arachnid-item) {
   gap: var(--arachnid-theme-gap-card) !important;
   border-radius: 0 !important;

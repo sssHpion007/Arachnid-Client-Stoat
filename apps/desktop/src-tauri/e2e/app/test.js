@@ -749,7 +749,10 @@
       preview,
       render,
       renderRail,
-      showServerPreview: () => showNativePreview("😀", codes[0], true),
+      showServerPreview: () => {
+        gridList.querySelector("img.emoji")?.parentElement.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        showNativePreview("😀", codes[0], true);
+      },
       picked,
     };
   }
@@ -1401,14 +1404,17 @@
       const enhanced = await waitFor(() => railButtons().length === 8, 5000, 50);
       await check("окно эмодзи: разделы стандартных эмодзи добавлены в рейку", enhanced, railButtons().length);
 
-      const standardButton = picker.rail.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
+      const footer = picker.base.querySelector(".arachnid-emoji-footer");
+      const footerPreview = footer?.querySelector(".arachnid-emoji-footer-preview");
+      const standardButton = footer?.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
       const categoryBlock = picker.rail.querySelector('[data-arachnid-emoji-rail="categories"]');
       const buttonShown = await waitFor(() => standardButton && !standardButton.hidden, 3000, 25);
       await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
       const railBox = picker.rail.getBoundingClientRect();
+      const footerBox = footer?.getBoundingClientRect();
       const buttonBox = standardButton?.getBoundingClientRect();
       const dockContainerBox = standardButton?.parentElement?.getBoundingClientRect();
-      const nativePreviewBox = picker.preview.getBoundingClientRect();
+      const nativePreviewBox = footerPreview?.getBoundingClientRect();
       const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gapXsValue = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-xs"));
       const expectedPreviewGap = Number.isFinite(gapXsValue) ? gapXsValue : 4;
@@ -1421,16 +1427,25 @@
         : null;
       const docked = {
         visible: Boolean(buttonShown && standardButton && !standardButton.hidden),
+        unified: Boolean(
+          footer &&
+          footerPreview &&
+          standardButton &&
+          standardButton.parentElement?.parentElement === footer &&
+          footerPreview.contains(picker.preview),
+        ),
+        previewInitiallyHidden: Boolean(footerPreview?.hasAttribute("data-arachnid-emoji-preview-hidden")),
         hitTest: Boolean(dockHit && standardButton?.contains(dockHit)),
-        bottom: buttonBox && Math.round(railBox.bottom - buttonBox.bottom),
+        bottom: footerBox && buttonBox ? Math.round(footerBox.bottom - buttonBox.bottom) : null,
         height: buttonBox && Math.round(buttonBox.height * 10) / 10,
         containerHeight: dockContainerBox && Math.round(dockContainerBox.height * 10) / 10,
         previewHeight: nativePreviewBox && Math.round(nativePreviewBox.height * 10) / 10,
+        footerHeight: footerBox && Math.round(footerBox.height * 10) / 10,
         iconCenterDelta: buttonBox && standardIconBox
           ? standardIconBox.top + standardIconBox.height / 2 - (buttonBox.top + buttonBox.height / 2)
           : null,
         width: buttonBox && Math.round(buttonBox.width),
-        opaque: standardButton ? getComputedStyle(standardButton).backgroundColor !== "rgba(0, 0, 0, 0)" : false,
+        opaque: footer ? getComputedStyle(footer).backgroundColor !== "rgba(0, 0, 0, 0)" : false,
         icon: standardIcon && {
           glyph: standardIcon.textContent.trim(),
           size: getComputedStyle(standardIcon).fontSize,
@@ -1461,11 +1476,14 @@
       await check(
         "окно эмодзи: кнопка стандартных внизу, переводит к разделам и возвращается при прокрутке вверх",
         docked.visible &&
+          docked.unified &&
+          docked.previewInitiallyHidden &&
           docked.hitTest &&
           edgeDockAvailable &&
           docked.bottom === 0 &&
           Math.abs(docked.height - docked.previewHeight) <= 1 &&
           Math.abs(docked.containerHeight - docked.previewHeight) <= 1 &&
+          Math.abs(docked.footerHeight - docked.previewHeight) <= 1 &&
           Math.abs(docked.height - expectedPreviewHeight) <= 1 &&
           Math.abs(docked.iconCenterDelta - expectedPreviewNudge) <= 1 &&
           docked.width === 40 &&
@@ -1474,7 +1492,7 @@
           docked.icon.marker === "standard" &&
           jumped &&
           categoriesTop >= 0 &&
-          categoriesTop < railBox.height - docked.height &&
+          categoriesTop < railBox.height &&
           returned,
         { ...docked, edgeDockAvailable, boundary, expectedPreviewHeight, expectedPreviewNudge, jumped, categoriesTop, returned },
       );
@@ -1491,7 +1509,7 @@
         hiddenDefault &&
           Boolean(standardButton) &&
           picker.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button').length === 8 &&
-          picker.rail.querySelectorAll(".arachnid-emoji-dock > .arachnid-emoji-rail-button").length === 1,
+          picker.base.querySelectorAll(".arachnid-emoji-dock > .arachnid-emoji-rail-button").length === 1,
         { hiddenDefault, buttons: railButtons().length, defaultDisplay: nativeDefault && getComputedStyle(nativeDefault).display },
       );
       const nativeRailHeight = Number.parseFloat(picker.railList.style.height);
@@ -1692,6 +1710,21 @@
       const ownPreviewDockHeightDelta = ownPreviewRect && ownPreviewDockRect
         ? Math.abs(ownPreviewRect.height - ownPreviewDockRect.height)
         : null;
+      const visibleOnHover = Boolean(footerPreview && !footerPreview.hasAttribute("data-arachnid-emoji-preview-hidden"));
+      standardPreviewCell?.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: picker.base }));
+      const hiddenOnLeave = await waitFor(
+        () =>
+          Boolean(footerPreview?.hasAttribute("data-arachnid-emoji-preview-hidden")) &&
+          Boolean(ownPreview?.hasAttribute("data-arachnid-emoji-hidden")) &&
+          picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        1000,
+        25,
+      );
+      await check(
+        "окно эмодзи: название показывается при наведении и скрывается, когда курсор ушёл",
+        visibleOnHover && hiddenOnLeave,
+        { visibleOnHover, hiddenOnLeave },
+      );
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
       const nameYSpread = Math.max(
         Math.abs(favouritePreviewMetrics.nameTop - plainPreviewMetrics.nameTop),
@@ -2947,7 +2980,7 @@ ${sidebarGroup("", [
       const themedFavouriteHeadingIcon = themedFavouriteHeading?.querySelector('[class*="material-symbols-"]');
       const themedFrequentHeadingIcon = themedFrequentHeading?.querySelector('[class*="material-symbols-"]');
       const themedCategoryBlock = themedEmojiPicker.rail.querySelector('[data-arachnid-emoji-rail="categories"]');
-      const themedStandardButton = themedEmojiPicker.rail.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
+      const themedStandardButton = themedEmojiPicker.base.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
       const themedStandardIcon = themedStandardButton?.firstElementChild;
       const themedDockShown = await waitFor(
         () => themedStandardButton && !themedStandardButton.hidden,
