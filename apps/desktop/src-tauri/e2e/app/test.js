@@ -1405,20 +1405,35 @@
       await check("окно эмодзи: разделы стандартных эмодзи добавлены в рейку", enhanced, railButtons().length);
 
       const footer = picker.base.querySelector(".arachnid-emoji-footer");
-      const footerPreview = footer?.querySelector(".arachnid-emoji-footer-preview");
-      const standardButton = footer?.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
+      const dockSlot = footer?.querySelector(".arachnid-emoji-dock-slot");
+      const previewSlot = footer?.querySelector(".arachnid-emoji-preview-slot");
+      const dockSurface = dockSlot?.querySelector(".arachnid-emoji-dock");
+      const footerPreview = previewSlot?.querySelector(".arachnid-emoji-footer-preview");
+      const standardButton = dockSurface?.querySelector(".arachnid-emoji-rail-button");
       const categoryBlock = picker.rail.querySelector('[data-arachnid-emoji-rail="categories"]');
-      const buttonShown = await waitFor(() => standardButton && !standardButton.hidden, 3000, 25);
+      const buttonShown = await waitFor(() => standardButton && dockSurface && !dockSurface.hidden, 3000, 25);
       await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
       const railBox = picker.rail.getBoundingClientRect();
       const footerBox = footer?.getBoundingClientRect();
       const buttonBox = standardButton?.getBoundingClientRect();
-      const dockSurface = standardButton?.parentElement;
       const dockContainerBox = dockSurface?.getBoundingClientRect();
-      const nativePreviewBox = footerPreview?.getBoundingClientRect();
+      const dockSlotBox = dockSlot?.getBoundingClientRect();
+      const previewSlotBox = previewSlot?.getBoundingClientRect();
+      const previewSurfaceBox = footerPreview?.getBoundingClientRect();
       const transparentBackground = "rgba(0, 0, 0, 0)";
+      const surfaceIsClear = (element) => {
+        if (!element) return false;
+        const style = getComputedStyle(element);
+        return style.pointerEvents === "none" &&
+          style.backgroundColor === transparentBackground &&
+          style.backgroundImage === "none" &&
+          style.boxShadow === "none" &&
+          style.borderTopStyle === "none" &&
+          style.borderRightStyle === "none" &&
+          style.borderBottomStyle === "none" &&
+          style.borderLeftStyle === "none";
+      };
       const dockSurfaceStyle = dockSurface && getComputedStyle(dockSurface);
-      const footerSurfaceStyle = footer && getComputedStyle(footer);
       const previewSurfaceStyle = footerPreview && getComputedStyle(footerPreview);
       const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gapXsValue = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-xs"));
@@ -1431,35 +1446,42 @@
         ? document.elementFromPoint(buttonBox.left + buttonBox.width / 2, buttonBox.top + buttonBox.height / 2)
         : null;
       const docked = {
-        visible: Boolean(buttonShown && standardButton && !standardButton.hidden),
+        visible: Boolean(buttonShown && standardButton && dockSurface && !dockSurface.hidden),
         unified: Boolean(
           footer &&
-          footerPreview &&
-          standardButton &&
-          standardButton.parentElement?.parentElement === footer &&
+          dockSlot?.parentElement === footer &&
+          previewSlot?.parentElement === footer &&
+          standardButton?.parentElement === dockSurface &&
+          dockSurface?.parentElement === dockSlot &&
+          footerPreview?.parentElement === previewSlot &&
           footerPreview.contains(picker.preview),
         ),
         previewInitiallyHidden: Boolean(
-          footerPreview?.hasAttribute("data-arachnid-emoji-preview-hidden") &&
-          previewSurfaceStyle?.backgroundColor === transparentBackground &&
-          previewSurfaceStyle.boxShadow === "none",
+          footerPreview?.hidden &&
+          previewSurfaceStyle?.display === "none" &&
+          previewSurfaceBox?.width === 0 &&
+          previewSurfaceBox?.height === 0 &&
+          previewSlotBox?.width > 0 &&
+          previewSlotBox?.height > 0,
         ),
         dockSurfaceVisible: Boolean(
           dockSurfaceStyle &&
-          !dockSurface?.hasAttribute("data-arachnid-emoji-dock-hidden") &&
+          dockSurface &&
+          !dockSurface.hidden &&
+          dockSurfaceStyle.display !== "none" &&
           dockSurfaceStyle.backgroundColor !== transparentBackground &&
           dockSurfaceStyle.boxShadow !== "none",
         ),
-        footerSurfaceClear: Boolean(
-          footerSurfaceStyle &&
-          footerSurfaceStyle.backgroundColor === transparentBackground &&
-          footerSurfaceStyle.boxShadow === "none",
-        ),
+        dockSlotClear: surfaceIsClear(dockSlot),
+        previewSlotClear: surfaceIsClear(previewSlot),
+        footerSurfaceClear: surfaceIsClear(footer),
         hitTest: Boolean(dockHit && standardButton?.contains(dockHit)),
         bottom: footerBox && buttonBox ? Math.round(footerBox.bottom - buttonBox.bottom) : null,
         height: buttonBox && Math.round(buttonBox.height * 10) / 10,
         containerHeight: dockContainerBox && Math.round(dockContainerBox.height * 10) / 10,
-        previewHeight: nativePreviewBox && Math.round(nativePreviewBox.height * 10) / 10,
+        dockSlotHeight: dockSlotBox && Math.round(dockSlotBox.height * 10) / 10,
+        previewHeight: previewSlotBox && Math.round(previewSlotBox.height * 10) / 10,
+        hiddenPreviewBox: previewSurfaceBox && { width: previewSurfaceBox.width, height: previewSurfaceBox.height },
         footerHeight: footerBox && Math.round(footerBox.height * 10) / 10,
         iconCenterDelta: buttonBox && standardIconBox
           ? standardIconBox.top + standardIconBox.height / 2 - (buttonBox.top + buttonBox.height / 2)
@@ -1479,34 +1501,40 @@
         const rail = picker.rail.getBoundingClientRect();
         const categories = categoryBlock.getBoundingClientRect();
         return Math.abs(categories.top - rail.bottom) <= 0.75
-          ? { railBottom: rail.bottom, categoriesTop: categories.top, hidden: standardButton.hidden }
+          ? { railBottom: rail.bottom, categoriesTop: categories.top, dockHidden: dockSurface.hidden }
           : null;
       }, 3000, 25);
       const edgeDockAvailable = Boolean(
-        boundary && await waitFor(() => !standardButton.hidden, 1000, 25),
+        boundary && await waitFor(() => !dockSurface.hidden, 1000, 25),
       );
       picker.rail.scrollTop = initialRailScroll;
-      await waitFor(() => !standardButton.hidden, 3000, 25);
+      await waitFor(() => !dockSurface.hidden, 3000, 25);
       standardButton?.click();
-      const jumped = await waitFor(() => standardButton?.hidden, 3000, 25);
+      const jumped = await waitFor(() => dockSurface?.hidden, 3000, 25);
       const dockSurfaceHidden = await waitFor(() => {
-        const surface = standardButton?.parentElement;
-        if (!standardButton?.hidden || !surface?.hasAttribute("data-arachnid-emoji-dock-hidden")) return false;
-        const style = getComputedStyle(surface);
-        return style.backgroundColor === transparentBackground && style.boxShadow === "none";
+        const surfaceBox = dockSurface?.getBoundingClientRect();
+        const slotBox = dockSlot?.getBoundingClientRect();
+        const footerHeight = footer?.getBoundingClientRect().height;
+        return Boolean(
+          dockSurface?.hidden &&
+          getComputedStyle(dockSurface).display === "none" &&
+          surfaceBox?.width === 0 &&
+          surfaceBox?.height === 0 &&
+          slotBox &&
+          Math.abs(slotBox.width - 40) <= 1 &&
+          Math.abs(slotBox.height - expectedPreviewHeight) <= 1 &&
+          Math.abs(footerHeight - expectedPreviewHeight) <= 1 &&
+          surfaceIsClear(dockSlot) &&
+          surfaceIsClear(footer),
+        );
       }, 1000, 25);
       const categoriesTop = categoryBlock && Math.round(categoryBlock.getBoundingClientRect().top - railBox.top);
       picker.rail.scrollTop = 0;
-      const returned = await waitFor(
-        () => standardButton && !standardButton.hidden && !standardButton.parentElement?.hasAttribute("data-arachnid-emoji-dock-hidden"),
-        3000,
-        25,
-      );
+      const returned = await waitFor(() => standardButton && !dockSurface.hidden, 3000, 25);
       const dockSurfaceRestored = await waitFor(() => {
-        const surface = standardButton?.parentElement;
-        if (!surface || surface.hasAttribute("data-arachnid-emoji-dock-hidden")) return false;
-        const style = getComputedStyle(surface);
-        return style.backgroundColor !== transparentBackground && style.boxShadow !== "none";
+        if (dockSurface.hidden) return false;
+        const style = getComputedStyle(dockSurface);
+        return style.display !== "none" && style.backgroundColor !== transparentBackground && style.boxShadow !== "none";
       }, 1000, 25);
       await check(
         "окно эмодзи: кнопка стандартных внизу, переводит к разделам и возвращается при прокрутке вверх",
@@ -1514,12 +1542,15 @@
           docked.unified &&
           docked.previewInitiallyHidden &&
           docked.dockSurfaceVisible &&
+          docked.dockSlotClear &&
+          docked.previewSlotClear &&
           docked.footerSurfaceClear &&
           docked.hitTest &&
           edgeDockAvailable &&
           docked.bottom === 0 &&
           Math.abs(docked.height - docked.previewHeight) <= 1 &&
           Math.abs(docked.containerHeight - docked.previewHeight) <= 1 &&
+          Math.abs(docked.dockSlotHeight - docked.previewHeight) <= 1 &&
           Math.abs(docked.footerHeight - docked.previewHeight) <= 1 &&
           Math.abs(docked.height - expectedPreviewHeight) <= 1 &&
           Math.abs(docked.iconCenterDelta - expectedPreviewNudge) <= 1 &&
@@ -1760,11 +1791,20 @@
         ? Math.abs(ownPreviewRect.height - ownPreviewDockRect.height)
         : null;
       const previewSurfaceOnHover = footerPreview && getComputedStyle(footerPreview);
+      const previewSurfaceOnHoverBox = footerPreview?.getBoundingClientRect();
+      const previewSlotOnHoverBox = previewSlot?.getBoundingClientRect();
       const visibleOnHover = Boolean(
         previewSurfaceOnHover &&
-        !footerPreview.hasAttribute("data-arachnid-emoji-preview-hidden") &&
+        !footerPreview.hidden &&
+        previewSurfaceOnHover.display !== "none" &&
         previewSurfaceOnHover.backgroundColor !== transparentBackground &&
-        previewSurfaceOnHover.boxShadow !== "none",
+        previewSurfaceOnHover.boxShadow !== "none" &&
+        previewSurfaceOnHoverBox?.width > 0 &&
+        previewSurfaceOnHoverBox?.height > 0 &&
+        Math.abs(previewSurfaceOnHoverBox.width - previewSlotOnHoverBox?.width) <= 1 &&
+        Math.abs(previewSurfaceOnHoverBox.height - previewSlotOnHoverBox?.height) <= 1 &&
+        surfaceIsClear(previewSlot) &&
+        surfaceIsClear(footer),
       );
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
       const nameYSpread = Math.max(
@@ -1880,10 +1920,20 @@
       const hiddenOnLeave = await waitFor(
         () => {
           const surfaceStyle = footerPreview && getComputedStyle(footerPreview);
+          const surfaceBox = footerPreview?.getBoundingClientRect();
+          const slotBox = previewSlot?.getBoundingClientRect();
+          const footerHeight = footer?.getBoundingClientRect().height;
           return Boolean(
-            footerPreview?.hasAttribute("data-arachnid-emoji-preview-hidden") &&
-            surfaceStyle?.backgroundColor === transparentBackground &&
-            surfaceStyle.boxShadow === "none" &&
+            footerPreview?.hidden &&
+            surfaceStyle?.display === "none" &&
+            surfaceBox?.width === 0 &&
+            surfaceBox?.height === 0 &&
+            slotBox &&
+            slotBox.width > 0 &&
+            Math.abs(slotBox.height - expectedPreviewHeight) <= 1 &&
+            Math.abs(footerHeight - expectedPreviewHeight) <= 1 &&
+            surfaceIsClear(previewSlot) &&
+            surfaceIsClear(footer) &&
             ownPreview?.hasAttribute("data-arachnid-emoji-hidden") &&
             picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
           );
@@ -3042,9 +3092,10 @@ ${sidebarGroup("", [
       const themedFrequentHeadingIcon = themedFrequentHeading?.querySelector('[class*="material-symbols-"]');
       const themedCategoryBlock = themedEmojiPicker.rail.querySelector('[data-arachnid-emoji-rail="categories"]');
       const themedStandardButton = themedEmojiPicker.base.querySelector(".arachnid-emoji-dock > .arachnid-emoji-rail-button");
+      const themedDockSurface = themedStandardButton?.parentElement;
       const themedStandardIcon = themedStandardButton?.firstElementChild;
       const themedDockShown = await waitFor(
-        () => themedStandardButton && !themedStandardButton.hidden,
+        () => themedStandardButton && themedDockSurface && !themedDockSurface.hidden,
         3000,
         25,
       );
@@ -3064,14 +3115,14 @@ ${sidebarGroup("", [
         const category = firstThemedCategory.getBoundingClientRect();
         const exposedPixels = Math.max(0, Math.min(category.bottom, rail.bottom) - Math.max(category.top, rail.top));
         return exposedPixels > 0 && exposedPixels <= 1.5
-          ? { exposedPixels, railBottom: rail.bottom, categoryTop: category.top, hidden: themedStandardButton.hidden }
+          ? { exposedPixels, railBottom: rail.bottom, categoryTop: category.top, hidden: themedDockSurface.hidden }
           : null;
       }, 3000, 25);
       const themedDockAtEdge = Boolean(
-        themedBoundary && await waitFor(() => !themedStandardButton.hidden, 1000, 25),
+        themedBoundary && await waitFor(() => !themedDockSurface.hidden, 1000, 25),
       );
       themedEmojiPicker.rail.scrollTop = themedInitialRailScroll;
-      const themedDockRestored = await waitFor(() => !themedStandardButton.hidden, 3000, 25);
+      const themedDockRestored = await waitFor(() => !themedDockSurface.hidden, 3000, 25);
       await check(
         "тема Arachnid оставляет кнопку стандартных эмодзи видимой и доступной даже при касании разделами края рейки",
         themedDockShown && themedDockHitTest && themedDockAtEdge && themedDockRestored,

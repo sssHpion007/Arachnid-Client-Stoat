@@ -402,14 +402,34 @@
   min-height: ${EMOJI_PREVIEW_HEIGHT} !important;
   max-height: ${EMOJI_PREVIEW_HEIGHT} !important;
   /* Layout only; the two cells paint their own surface only while active. */
+  pointer-events: none;
   background: transparent;
   box-shadow: none;
+}
+.arachnid-emoji-dock-slot,
+.arachnid-emoji-preview-slot {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.arachnid-emoji-dock-slot {
+  width: 40px;
+  pointer-events: none;
+}
+.arachnid-emoji-preview-slot {
+  pointer-events: none;
 }
 .arachnid-emoji-dock {
   display: flex;
   align-items: stretch;
   box-sizing: border-box;
-  width: 40px;
+  width: 100%;
   min-width: 0;
   height: 100%;
   min-height: 0;
@@ -418,10 +438,6 @@
   box-shadow:
     inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText),
     inset -1px 0 0 var(--md-sys-color-outline-variant, CanvasText);
-}
-.arachnid-emoji-dock[data-arachnid-emoji-dock-hidden] {
-  background: transparent;
-  box-shadow: none;
 }
 /* The quick-jump button and the live name preview are cells of one footer. */
 .arachnid-emoji-dock > .arachnid-emoji-rail-button {
@@ -434,32 +450,23 @@
   pointer-events: auto;
   border: 0 !important;
   background: transparent !important;
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-.arachnid-emoji-dock > .arachnid-emoji-rail-button[hidden] {
-  display: flex;
-  visibility: hidden;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(100%);
-  transition: transform 0.2s ease, opacity 0.2s ease, visibility 0s 0.2s;
 }
 .arachnid-emoji-footer-preview {
   display: flex;
+  flex: 1 1 auto;
   align-items: stretch;
   box-sizing: border-box;
+  width: 100%;
   min-width: 0;
   height: 100%;
   overflow: hidden;
+  pointer-events: auto;
   background: var(--md-sys-color-surface-container, Canvas);
   box-shadow: inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText);
 }
-.arachnid-emoji-footer-preview[data-arachnid-emoji-preview-hidden] {
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  background: transparent;
-  box-shadow: none;
+.arachnid-emoji-dock[hidden],
+.arachnid-emoji-footer-preview[hidden] {
+  display: none !important;
 }
 .arachnid-emoji-footer-preview > [data-arachnid-emoji-native-preview],
 .arachnid-emoji-footer-preview > .arachnid-emoji-preview {
@@ -1259,17 +1266,19 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
           h("span"),
         )
       : null;
-    const standardDock = h("div", { class: "arachnid-emoji-dock" });
+    const standardDock = h("div", { class: "arachnid-emoji-dock", hidden: true });
     const previewArea = h("div", {
       class: "arachnid-emoji-footer-preview",
-      "data-arachnid-emoji-preview-hidden": true,
+      hidden: true,
       "aria-hidden": "true",
     });
+    const dockSlot = h("div", { class: "arachnid-emoji-dock-slot" }, standardDock);
+    const previewSlot = h("div", { class: "arachnid-emoji-preview-slot" }, previewArea);
     const footer = h(
       "div",
       { class: "arachnid-emoji-footer", "data-arachnid-emoji-footer": true },
-      standardDock,
-      previewArea,
+      dockSlot,
+      previewSlot,
     );
     if (preview) {
       preview.setAttribute("data-arachnid-emoji-hidden", "");
@@ -1326,14 +1335,14 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       if (!ownPreview || !preview) return;
       ownPreview.toggleAttribute("data-arachnid-emoji-hidden", !own);
       preview.toggleAttribute("data-arachnid-emoji-hidden", own);
-      previewArea.removeAttribute("data-arachnid-emoji-preview-hidden");
+      previewArea.hidden = false;
       previewArea.setAttribute("aria-hidden", "false");
     }
 
     function hidePreview() {
       ownPreview?.setAttribute("data-arachnid-emoji-hidden", "");
       preview?.setAttribute("data-arachnid-emoji-hidden", "");
-      previewArea.setAttribute("data-arachnid-emoji-preview-hidden", "");
+      previewArea.hidden = true;
       previewArea.setAttribute("aria-hidden", "true");
     }
 
@@ -1727,9 +1736,8 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     standardButton.firstElementChild.setAttribute(nativeSectionIconAttribute, "standard");
     standardDock.append(standardButton);
 
-    function setStandardButtonHidden(hidden) {
-      standardButton.hidden = hidden;
-      standardDock.toggleAttribute("data-arachnid-emoji-dock-hidden", hidden);
+    function setStandardDockHidden(hidden) {
+      standardDock.hidden = hidden;
     }
     const categoryBlock = h(
       "div",
@@ -1745,7 +1753,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     // Observing the tall block itself hides it as soon as a few pixels (or just
     // its divider) enter; theme-dependent picker height can then leave no button
     // visible to navigate with.
-    setStandardButtonHidden(true);
+    setStandardDockHidden(true);
     const visibleCategories = new Set();
     const categoryWatch = new IntersectionObserver(
       (entries) => {
@@ -1753,7 +1761,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
           if (entry.intersectionRatio >= 1) visibleCategories.add(entry.target);
           else visibleCategories.delete(entry.target);
         }
-        setStandardButtonHidden(visibleCategories.size > 0);
+        setStandardDockHidden(visibleCategories.size > 0);
       },
       { root: rail, threshold: 1 },
     );
