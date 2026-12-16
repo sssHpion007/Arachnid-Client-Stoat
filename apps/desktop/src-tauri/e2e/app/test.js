@@ -1582,7 +1582,7 @@
       const dockSurfaceHidden = await waitFor(() => {
         const surfaceBox = dockSurface?.getBoundingClientRect();
         const slotBox = dockSlot?.getBoundingClientRect();
-        const footerHeight = footer?.getBoundingClientRect().height;
+        const footerBox = footer?.getBoundingClientRect();
         return Boolean(
           dockSlot?.hidden &&
           getComputedStyle(dockSlot).display === "none" &&
@@ -1592,11 +1592,76 @@
           surfaceBox?.height === 0 &&
           slotBox?.width === 0 &&
           slotBox?.height === 0 &&
-          Math.abs(footerHeight - expectedPreviewHeight) <= 1 &&
+          footer?.hidden &&
+          getComputedStyle(footer).display === "none" &&
+          footerBox?.width === 0 &&
+          footerBox?.height === 0 &&
           surfaceIsClear(dockSlot) &&
           surfaceIsClear(footer),
         );
       }, 1000, 25);
+
+      // The bug reported from the real picker: when the dock is hidden, Grid
+      // used to auto-place the preview into the now-vacant 40 px first column.
+      // Hover an actual custom standard-emoji cell while dock is hidden and
+      // prove the full name panel expands across the footer instead.
+      const dockHiddenPreviewCell = await waitFor(
+        () => picker.grid.querySelector(".arachnid-emoji-standard .arachnid-emoji-cell:not([hidden])"),
+        3000,
+        25,
+      );
+      const dockHiddenPreviewExpectedName = dockHiddenPreviewCell?.title;
+      dockHiddenPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const dockHiddenPreviewShown = await waitFor(() => {
+        const activePreview = footerPreview?.querySelector(".arachnid-emoji-preview");
+        const activeName = activePreview?.querySelector(":scope > span");
+        const slotBox = previewSlot?.getBoundingClientRect();
+        const surfaceBox = footerPreview?.getBoundingClientRect();
+        const footerBox = footer?.getBoundingClientRect();
+        const dockSlotBox = dockSlot?.getBoundingClientRect();
+        const nameBox = activeName?.getBoundingClientRect();
+        return Boolean(
+          dockSlot?.hidden &&
+          dockSurface?.hidden &&
+          !footer?.hidden &&
+          !previewSlot?.hidden &&
+          !footerPreview?.hidden &&
+          activeName?.textContent.trim() === dockHiddenPreviewExpectedName &&
+          activePreview?.querySelector("img")?.alt === dockHiddenPreviewCell?.querySelector("img")?.alt &&
+          slotBox?.width > 200 &&
+          Math.abs(slotBox.width - footerBox?.width) <= 1 &&
+          Math.abs(surfaceBox?.width - footerBox?.width) <= 1 &&
+          nameBox?.width > 20 &&
+          dockSlotBox?.width === 0 &&
+          dockSlotBox?.height === 0,
+        )
+          ? {
+              name: activeName.textContent.trim(),
+              nameWidth: nameBox.width,
+              slotWidth: slotBox.width,
+              surfaceWidth: surfaceBox.width,
+              footerWidth: footerBox.width,
+            }
+          : null;
+      }, 1500, 25);
+      dockHiddenPreviewCell?.dispatchEvent(
+        new MouseEvent("mouseout", { bubbles: true, relatedTarget: picker.base }),
+      );
+      const dockHiddenFooterCollapsed = await waitFor(
+        () => footer?.hidden && footer.getBoundingClientRect().height === 0 && previewSlot?.hidden && footerPreview?.hidden,
+        1000,
+        25,
+      );
+      await check(
+        "окно эмодзи: без кнопки preview занимает всю ширину с названием, после ухода пустой футер схлопывается",
+        dockSurfaceHidden && Boolean(dockHiddenPreviewShown) && dockHiddenFooterCollapsed,
+        {
+          dockSurfaceHidden,
+          dockHiddenPreviewShown,
+          dockHiddenFooterCollapsed,
+          expectedName: dockHiddenPreviewExpectedName,
+        },
+      );
       const categoriesTop = categoryBlock && Math.round(categoryBlock.getBoundingClientRect().top - railBox.top);
       picker.rail.scrollTop = 0;
       const returned = await waitFor(() => standardButton && !dockSlot.hidden && !dockSurface.hidden, 3000, 25);

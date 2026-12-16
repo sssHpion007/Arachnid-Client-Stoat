@@ -406,6 +406,15 @@
   background: transparent;
   box-shadow: none;
 }
+.arachnid-emoji-footer[hidden] {
+  display: none !important;
+}
+/* When the dock is absent the preview gets the whole row. Without explicit
+   placement, CSS Grid auto-places it into the now-empty 40 px dock track and
+   clips its name to an emoji-only sliver. */
+.arachnid-emoji-footer[data-arachnid-emoji-dock-hidden] {
+  grid-template-columns: minmax(0, 1fr);
+}
 .arachnid-emoji-dock-slot,
 .arachnid-emoji-preview-slot {
   display: flex;
@@ -419,11 +428,16 @@
   box-shadow: none;
 }
 .arachnid-emoji-dock-slot {
+  grid-column: 1;
   width: 40px;
   pointer-events: none;
 }
 .arachnid-emoji-preview-slot {
+  grid-column: 2;
   pointer-events: none;
+}
+.arachnid-emoji-footer[data-arachnid-emoji-dock-hidden] > .arachnid-emoji-preview-slot {
+  grid-column: 1;
 }
 .arachnid-emoji-dock {
   display: flex;
@@ -1278,7 +1292,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     const previewSlot = h("div", { class: "arachnid-emoji-preview-slot", hidden: true }, previewArea);
     const footer = h(
       "div",
-      { class: "arachnid-emoji-footer", "data-arachnid-emoji-footer": true },
+      { class: "arachnid-emoji-footer", "data-arachnid-emoji-footer": true, hidden: true },
       dockSlot,
       previewSlot,
     );
@@ -1331,10 +1345,20 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       }
     }
 
+    // The footer exists only while one of its cells has real content: a
+    // visible jump button or a named preview. When the dock is absent, the
+    // preview takes the full row instead of being auto-placed into the empty
+    // 40 px dock track (which clipped it to an emoji-only sliver).
+    function syncFooterLayout() {
+      const dockVisible = !dockSlot.hidden;
+      const previewVisible = !previewSlot.hidden;
+      footer.toggleAttribute("data-arachnid-emoji-dock-hidden", !dockVisible);
+      footer.hidden = !dockVisible && !previewVisible;
+    }
+
     // Stoat's delegated hover handler updates `preview` after the event has
-    // bubbled through this grid. Keep the whole preview cell out of the paint
-    // tree until that update supplies a real name; the footer itself keeps its
-    // fixed height so showing or hiding either cell never moves the picker.
+    // bubbled through this grid. Keep both the native and custom preview out of
+    // the paint tree until the active item has supplied a real name.
     let activePreview = null;
     function syncPreviewSurface() {
       const ownHasName = activePreview === "own" && Boolean(
@@ -1347,6 +1371,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       previewSlot.hidden = !visible;
       previewArea.hidden = !visible;
       previewArea.setAttribute("aria-hidden", String(!visible));
+      syncFooterLayout();
     }
 
     const nativePreviewWatch = preview
@@ -1765,6 +1790,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     function setStandardDockHidden(hidden) {
       dockSlot.hidden = hidden;
       standardDock.hidden = hidden;
+      syncFooterLayout();
     }
     const categoryBlock = h(
       "div",
