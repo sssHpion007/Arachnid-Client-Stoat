@@ -464,7 +464,9 @@
   background: var(--md-sys-color-surface-container, Canvas);
   box-shadow: inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText);
 }
+.arachnid-emoji-dock-slot[hidden],
 .arachnid-emoji-dock[hidden],
+.arachnid-emoji-preview-slot[hidden],
 .arachnid-emoji-footer-preview[hidden] {
   display: none !important;
 }
@@ -1272,8 +1274,8 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       hidden: true,
       "aria-hidden": "true",
     });
-    const dockSlot = h("div", { class: "arachnid-emoji-dock-slot" }, standardDock);
-    const previewSlot = h("div", { class: "arachnid-emoji-preview-slot" }, previewArea);
+    const dockSlot = h("div", { class: "arachnid-emoji-dock-slot", hidden: true }, standardDock);
+    const previewSlot = h("div", { class: "arachnid-emoji-preview-slot", hidden: true }, previewArea);
     const footer = h(
       "div",
       { class: "arachnid-emoji-footer", "data-arachnid-emoji-footer": true },
@@ -1307,6 +1309,12 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       nativePreviewNameRowAttribute,
       nativePreviewFromAttribute,
     ];
+    function nativePreviewName() {
+      return Array.from(preview?.querySelectorAll("span") ?? []).find(
+        (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
+      ) ?? null;
+    }
+
     function markNativePreview() {
       if (!preview) return;
       const content = preview.firstElementChild;
@@ -1317,14 +1325,36 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       content?.nextElementSibling?.setAttribute(nativePreviewAvatarAttribute, "");
       details?.firstElementChild?.setAttribute(nativePreviewNameBlockAttribute, "");
       details?.children[1]?.setAttribute(nativePreviewFromAttribute, "");
-      const name = Array.from(preview.querySelectorAll("span")).find(
-        (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
-      );
+      const name = nativePreviewName();
       if (name?.parentElement && name.parentElement !== preview) {
         name.parentElement.setAttribute(nativePreviewNameRowAttribute, "");
       }
     }
-    const nativePreviewWatch = preview ? new MutationObserver(markNativePreview) : null;
+
+    // Stoat's delegated hover handler updates `preview` after the event has
+    // bubbled through this grid. Keep the whole preview cell out of the paint
+    // tree until that update supplies a real name; the footer itself keeps its
+    // fixed height so showing or hiding either cell never moves the picker.
+    let activePreview = null;
+    function syncPreviewSurface() {
+      const ownHasName = activePreview === "own" && Boolean(
+        /^:[^:\s]+:$/.test(ownPreview?.lastElementChild?.textContent.trim() ?? ""),
+      );
+      const nativeHasName = activePreview === "native" && Boolean(nativePreviewName());
+      const visible = ownHasName || nativeHasName;
+      ownPreview?.toggleAttribute("data-arachnid-emoji-hidden", !ownHasName);
+      preview?.toggleAttribute("data-arachnid-emoji-hidden", !nativeHasName);
+      previewSlot.hidden = !visible;
+      previewArea.hidden = !visible;
+      previewArea.setAttribute("aria-hidden", String(!visible));
+    }
+
+    const nativePreviewWatch = preview
+      ? new MutationObserver(() => {
+          markNativePreview();
+          if (activePreview === "native") syncPreviewSurface();
+        })
+      : null;
     if (preview) {
       preview.setAttribute(nativePreviewAttribute, "");
       markNativePreview();
@@ -1333,17 +1363,13 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
 
     function showOwnPreview(own) {
       if (!ownPreview || !preview) return;
-      ownPreview.toggleAttribute("data-arachnid-emoji-hidden", !own);
-      preview.toggleAttribute("data-arachnid-emoji-hidden", own);
-      previewArea.hidden = false;
-      previewArea.setAttribute("aria-hidden", "false");
+      activePreview = own ? "own" : "native";
+      syncPreviewSurface();
     }
 
     function hidePreview() {
-      ownPreview?.setAttribute("data-arachnid-emoji-hidden", "");
-      preview?.setAttribute("data-arachnid-emoji-hidden", "");
-      previewArea.hidden = true;
-      previewArea.setAttribute("aria-hidden", "true");
+      activePreview = null;
+      syncPreviewSurface();
     }
 
     function showPreview(src, alt, name) {
@@ -1737,6 +1763,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     standardDock.append(standardButton);
 
     function setStandardDockHidden(hidden) {
+      dockSlot.hidden = hidden;
       standardDock.hidden = hidden;
     }
     const categoryBlock = h(
