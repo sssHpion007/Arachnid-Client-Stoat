@@ -1714,8 +1714,25 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       hidePreview();
     }
 
+    function onEmojiPointerMove(event) {
+      if (activePreview === null) return;
+      // Mouseout/Pointerout is normally enough, but Stoat keeps its module-level
+      // hoveredItem after onMouseEnter. Recheck the actual hit target as a
+      // fallback so the native name cannot stay visible over non-emoji content.
+      const target = document.elementFromPoint(event.clientX, event.clientY);
+      if (!(target instanceof Element) || !grid.contains(target) || !emojiAt(target)) hidePreview();
+    }
+
     grid.addEventListener("mouseover", onEmojiMouseOver);
     grid.addEventListener("mouseout", onEmojiMouseOut);
+    grid.addEventListener("pointerleave", hidePreview);
+    // Stoat sets its global hoveredItem on emoji mouseenter but never clears it
+    // on leave. Keep our preview tied to the pointer, not to the dock's separate
+    // IntersectionObserver state. Root capture covers exits to sibling picker
+    // controls; the hit test is a fallback if an out event is missed/retargeted.
+    root.addEventListener("pointerout", onEmojiMouseOut, true);
+    root.addEventListener("pointermove", onEmojiPointerMove, true);
+    root.addEventListener("pointerleave", hidePreview);
 
     // На эмодзи — своё меню. Обработчик стоит на всём окне в фазе
     // перехвата: меню for-web на картинках ячеек (если оно есть) не
@@ -1928,6 +1945,10 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       nativePreviewWatch?.disconnect();
       grid.removeEventListener("mouseover", onEmojiMouseOver);
       grid.removeEventListener("mouseout", onEmojiMouseOut);
+      grid.removeEventListener("pointerleave", hidePreview);
+      root.removeEventListener("pointerout", onEmojiMouseOut, true);
+      root.removeEventListener("pointermove", onEmojiPointerMove, true);
+      root.removeEventListener("pointerleave", hidePreview);
       preview?.removeAttribute(nativePreviewAttribute);
       const nativePreviewMarkedSelector = nativePreviewMarkedAttributes.map((attribute) => `[${attribute}]`).join(",");
       for (const marked of preview?.querySelectorAll(nativePreviewMarkedSelector) ?? []) {

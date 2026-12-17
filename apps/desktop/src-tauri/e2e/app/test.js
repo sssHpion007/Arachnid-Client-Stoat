@@ -1548,15 +1548,62 @@
           ? name
           : null;
       }, 3000, 25);
-      emptyPreviewCell?.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: picker.base }));
-      const previewHiddenAfterLeave = await waitFor(() => previewSlot?.hidden && footerPreview?.hidden, 1000, 25);
+      // The dock is intentionally still visible. The name preview must clear
+      // independently when the pointer leaves the emoji for a non-emoji child
+      // of the picker, including when an out event is retargeted or missed.
+      const nameHiddenWithDockVisible = () =>
+        previewSlot?.hidden &&
+        footerPreview?.hidden &&
+        picker.preview.hasAttribute("data-arachnid-emoji-hidden") &&
+        !dockSlot.hidden &&
+        !dockSurface.hidden &&
+        !footer.hidden &&
+        Math.abs(footer.getBoundingClientRect().height - expectedPreviewHeight) <= 1;
+      emptyPreviewCell?.dispatchEvent(
+        new PointerEvent("pointerout", { bubbles: true, relatedTarget: picker.input }),
+      );
+      const previewHiddenAfterLeave = await waitFor(nameHiddenWithDockVisible, 1000, 25);
+      emptyPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const previewRestoredForPointerMoveTest = await waitFor(
+        () => !previewSlot.hidden && !footerPreview.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        1000,
+        25,
+      );
+      const inputBox = picker.input.getBoundingClientRect();
+      picker.input.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          clientX: inputBox.left + inputBox.width / 2,
+          clientY: inputBox.top + inputBox.height / 2,
+        }),
+      );
+      const previewHiddenAfterPointerMove = await waitFor(nameHiddenWithDockVisible, 1000, 25);
+      emptyPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const previewRestoredForPickerLeaveTest = await waitFor(
+        () => !previewSlot.hidden && !footerPreview.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        1000,
+        25,
+      );
+      picker.base.dispatchEvent(new PointerEvent("pointerleave"));
+      const previewHiddenOnPickerLeave = await waitFor(nameHiddenWithDockVisible, 1000, 25);
       await check(
-        "окно эмодзи: пустой preview не рисует контейнер, появляется только после данных и скрывается при уходе",
-        emptyNativePreviewHidden && Boolean(nativePreviewShownWithData) && previewHiddenAfterLeave,
+        "окно эмодзи: название скрывается отдельно от кнопки, когда указатель не над эмодзи",
+        emptyNativePreviewHidden &&
+          Boolean(nativePreviewShownWithData) &&
+          previewHiddenAfterLeave &&
+          previewRestoredForPointerMoveTest &&
+          previewHiddenAfterPointerMove &&
+          previewRestoredForPickerLeaveTest &&
+          previewHiddenOnPickerLeave,
         {
           emptyNativePreviewHidden,
           nativePreviewShownWithData: Boolean(nativePreviewShownWithData),
           previewHiddenAfterLeave,
+          previewRestoredForPointerMoveTest,
+          previewHiddenAfterPointerMove,
+          previewRestoredForPickerLeaveTest,
+          previewHiddenOnPickerLeave,
+          dockRemainsVisible: !dockSlot.hidden && !dockSurface.hidden,
           footerHeight: footer?.getBoundingClientRect().height,
           expectedPreviewHeight,
         },
@@ -1645,7 +1692,7 @@
           : null;
       }, 1500, 25);
       dockHiddenPreviewCell?.dispatchEvent(
-        new MouseEvent("mouseout", { bubbles: true, relatedTarget: picker.base }),
+        new PointerEvent("pointerout", { bubbles: true, relatedTarget: picker.base }),
       );
       const dockHiddenFooterCollapsed = await waitFor(
         () => footer?.hidden && footer.getBoundingClientRect().height === 0 && previewSlot?.hidden && footerPreview?.hidden,
