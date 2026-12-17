@@ -409,19 +409,18 @@
 /*
    These controls deliberately live in different layout columns: the jump
    button overlays only the server/category rail; the preview is a normal
-   flex item at the end of the emoji column. They have separate surfaces and
-   a visible gap instead of reading as one footer.
+   flex item at the end of the emoji column. Their separate surfaces meet
+   at one shared-looking edge without combining the controls.
 */
 .arachnid-emoji-preview-slot {
   display: flex;
   flex: 0 0 ${EMOJI_PREVIEW_HEIGHT};
   align-items: stretch;
   box-sizing: border-box;
-  width: calc(100% - var(--gap-sm, 8px));
+  width: 100%;
   min-width: 0;
   min-height: 0;
   height: ${EMOJI_PREVIEW_HEIGHT};
-  margin-inline-start: var(--gap-sm, 8px);
   pointer-events: none;
 }
 .arachnid-emoji-dock,
@@ -436,12 +435,17 @@
   border: 0;
   border-radius: 0;
   background: var(--md-sys-color-surface-container, Canvas);
-  box-shadow:
-    0 0 0 1px var(--md-sys-color-outline-variant, CanvasText),
-    0 1px 3px var(--md-sys-color-shadow, CanvasText);
 }
 .arachnid-emoji-dock {
   width: 100%;
+  box-shadow: 0 0 0 1px var(--md-sys-color-outline-variant, CanvasText);
+}
+/* The dock's outside outline overlays the preview's inside outline at the
+   join, so touching surfaces have a single-pixel divider, not two edges. */
+.arachnid-emoji-preview-surface {
+  box-shadow:
+    inset 0 0 0 1px var(--md-sys-color-outline-variant, CanvasText),
+    0 1px 3px var(--md-sys-color-shadow, CanvasText);
 }
 /* The quick-jump button and name preview paint their own independent surfaces. */
 .arachnid-emoji-dock > .arachnid-emoji-rail-button {

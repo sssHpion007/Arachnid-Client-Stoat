@@ -1470,9 +1470,8 @@
       const previewSurfaceStyle = previewSurface && getComputedStyle(previewSurface);
       const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gapXsValue = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-xs"));
-      const gapSmValue = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-sm"));
       const expectedPreviewGap = Number.isFinite(gapXsValue) ? gapXsValue : 4;
-      const expectedLayerGap = Number.isFinite(gapSmValue) ? gapSmValue : 8;
+      const expectedLayerGap = 0;
       const expectedPreviewHeight = 24 + rootFontSize * 0.9 + 1 + expectedPreviewGap * 2;
       const expectedPreviewNudge = expectedPreviewGap / 2;
       const standardIcon = standardButton?.firstElementChild;
@@ -2097,7 +2096,7 @@
         !previewSurface.hidden &&
         previewSurfaceOnHover.display !== "none" &&
         previewSurfaceOnHover.backgroundColor !== transparentBackground &&
-        previewSurfaceOnHover.boxShadow !== "none" &&
+        previewSurfaceOnHover.boxShadow.includes("inset") &&
         previewSurfaceOnHover.borderRadius === "0px" &&
         getComputedStyle(dockSurface).borderRadius === "0px" &&
         getComputedStyle(standardButton).borderRadius === "0px" &&
@@ -2105,7 +2104,9 @@
         previewSurfaceOnHoverBox?.height > 0 &&
         Math.abs(previewSurfaceOnHoverBox.width - previewSlotOnHoverBox?.width) <= 1 &&
         Math.abs(previewSurfaceOnHoverBox.height - previewSlotOnHoverBox?.height) <= 1 &&
-        Math.abs(visibleSurfaceGap - expectedLayerGap) <= 1 &&
+        Math.abs(visibleSurfaceGap - expectedLayerGap) <= 0.1 &&
+        Math.abs(previewSurfaceOnHoverBox.top - dockSurfaceOnHoverBox.top) <= 1 &&
+        Math.abs(previewSurfaceOnHoverBox.bottom - dockSurfaceOnHoverBox.bottom) <= 1 &&
         surfaceIsClear(previewSlot),
       );
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
