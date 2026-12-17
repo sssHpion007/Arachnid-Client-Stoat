@@ -409,12 +409,9 @@
 .arachnid-emoji-footer[hidden] {
   display: none !important;
 }
-/* When the dock is absent the preview gets the whole row. Without explicit
-   placement, CSS Grid auto-places it into the now-empty 40 px dock track and
-   clips its name to an emoji-only sliver. */
-.arachnid-emoji-footer[data-arachnid-emoji-dock-hidden] {
-  grid-template-columns: minmax(0, 1fr);
-}
+/* Keep the footer's two columns stable when the quick-jump button is hidden:
+   the name preview stays in the right-hand cell instead of sliding into the
+   button's former 40 px slot. */
 .arachnid-emoji-dock-slot,
 .arachnid-emoji-preview-slot {
   display: flex;
@@ -435,9 +432,6 @@
 .arachnid-emoji-preview-slot {
   grid-column: 2;
   pointer-events: none;
-}
-.arachnid-emoji-footer[data-arachnid-emoji-dock-hidden] > .arachnid-emoji-preview-slot {
-  grid-column: 1;
 }
 .arachnid-emoji-dock {
   display: flex;
@@ -1346,13 +1340,12 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     }
 
     // The footer exists only while one of its cells has real content: a
-    // visible jump button or a named preview. When the dock is absent, the
-    // preview takes the full row instead of being auto-placed into the empty
-    // 40 px dock track (which clipped it to an emoji-only sliver).
+    // visible jump button or a named preview. Each cell is hidden separately;
+    // the fixed 40 px left track stays reserved when the dock is absent so the
+    // preview remains in the right-hand cell instead of jumping left.
     function syncFooterLayout() {
       const dockVisible = !dockSlot.hidden;
       const previewVisible = !previewSlot.hidden;
-      footer.toggleAttribute("data-arachnid-emoji-dock-hidden", !dockVisible);
       footer.hidden = !dockVisible && !previewVisible;
     }
 
@@ -1360,6 +1353,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     // bubbled through this grid. Keep both the native and custom preview out of
     // the paint tree until the active item has supplied a real name.
     let activePreview = null;
+    let activeEmojiKey = null;
     function syncPreviewSurface() {
       const ownHasName = activePreview === "own" && Boolean(
         /^:[^:\s]+:$/.test(ownPreview?.lastElementChild?.textContent.trim() ?? ""),
@@ -1394,6 +1388,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
 
     function hidePreview() {
       activePreview = null;
+      activeEmojiKey = null;
       syncPreviewSurface();
     }
 
@@ -1699,13 +1694,26 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       return { key, name: previewName(image) ?? knownName(key), src: image.src };
     }
 
+    let pointerPosition = null;
+    let pointerRecheckFrame = 0;
+    const keyOfEmoji = (entry) =>
+      entry?.key ?? (entry?.text !== undefined ? `u:${entry.text}` : entry?.src ?? null);
+
     function onEmojiMouseOver(event) {
+      if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+        pointerPosition = { x: event.clientX, y: event.clientY };
+      }
       const custom = cellOf(event);
       if (custom) {
+        activeEmojiKey = `u:${custom.emoji}`;
         showPreview(custom.button.firstChild.getAttribute("src"), custom.emoji, custom.name);
         return;
       }
-      if (emojiAt(event.target)) showOwnPreview(false);
+      const entry = emojiAt(event.target);
+      if (entry) {
+        activeEmojiKey = keyOfEmoji(entry);
+        showOwnPreview(false);
+      }
     }
 
     function onEmojiMouseOut(event) {
@@ -1714,24 +1722,56 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       hidePreview();
     }
 
+    function onEmojiPointerOut(event) {
+      if (!(event.target instanceof Element) || !root.contains(event.target)) return;
+      const next = event.relatedTarget;
+      if (next instanceof Element && grid.contains(next) && emojiAt(next)) return;
+      hidePreview();
+    }
+
     function onEmojiPointerMove(event) {
+      if (Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+        pointerPosition = { x: event.clientX, y: event.clientY };
+      }
       if (activePreview === null) return;
-      // Mouseout/Pointerout is normally enough, but Stoat keeps its module-level
-      // hoveredItem after onMouseEnter. Recheck the actual hit target as a
-      // fallback so the native name cannot stay visible over non-emoji content.
+      // Stoat keeps its module-level hoveredItem after onMouseEnter. Check the
+      // real hit target globally so the name clears even when WebView2 misses
+      // an out/leave event as the pointer moves to another picker control.
       const target = document.elementFromPoint(event.clientX, event.clientY);
-      if (!(target instanceof Element) || !grid.contains(target) || !emojiAt(target)) hidePreview();
+      const entry = target instanceof Element && grid.contains(target) ? emojiAt(target) : null;
+      const key = keyOfEmoji(entry);
+      if (!key || (activeEmojiKey && key !== activeEmojiKey)) hidePreview();
+    }
+
+    function onPickerScroll() {
+      if (activePreview === null || !pointerPosition || pointerRecheckFrame) return;
+      pointerRecheckFrame = requestAnimationFrame(() => {
+        pointerRecheckFrame = 0;
+        if (activePreview === null) return;
+        const target = document.elementFromPoint(pointerPosition.x, pointerPosition.y);
+        const entry = target instanceof Element && grid.contains(target) ? emojiAt(target) : null;
+        const key = keyOfEmoji(entry);
+        // Scrolling beneath a stationary pointer does not reliably dispatch
+        // pointerout in WebView2. Do not leave a stale name over a different
+        // emoji, empty space, or another control.
+        if (!key || (activeEmojiKey && key !== activeEmojiKey)) hidePreview();
+      });
     }
 
     grid.addEventListener("mouseover", onEmojiMouseOver);
     grid.addEventListener("mouseout", onEmojiMouseOut);
     grid.addEventListener("pointerleave", hidePreview);
-    // Stoat sets its global hoveredItem on emoji mouseenter but never clears it
-    // on leave. Keep our preview tied to the pointer, not to the dock's separate
-    // IntersectionObserver state. Root capture covers exits to sibling picker
-    // controls; the hit test is a fallback if an out event is missed/retargeted.
-    root.addEventListener("pointerout", onEmojiMouseOut, true);
-    root.addEventListener("pointermove", onEmojiPointerMove, true);
+    grid.addEventListener("scroll", onPickerScroll, { passive: true });
+    // Use document capture rather than only the picker root: a pointer can move
+    // from the grid to its sibling controls (or out of the popover) without the
+    // root seeing a usable mouseout target. The dock and preview keep independent
+    // visibility; these events only control the right-hand name cell.
+    document.addEventListener("pointerout", onEmojiPointerOut, true);
+    document.addEventListener("pointermove", onEmojiPointerMove, true);
+    document.addEventListener("mouseout", onEmojiPointerOut, true);
+    document.addEventListener("mousemove", onEmojiPointerMove, true);
+    document.addEventListener("scroll", onPickerScroll, true);
+    window.addEventListener("resize", onPickerScroll);
     root.addEventListener("pointerleave", hidePreview);
 
     // На эмодзи — своё меню. Обработчик стоит на всём окне в фазе
@@ -1946,9 +1986,16 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       grid.removeEventListener("mouseover", onEmojiMouseOver);
       grid.removeEventListener("mouseout", onEmojiMouseOut);
       grid.removeEventListener("pointerleave", hidePreview);
-      root.removeEventListener("pointerout", onEmojiMouseOut, true);
-      root.removeEventListener("pointermove", onEmojiPointerMove, true);
+      grid.removeEventListener("scroll", onPickerScroll);
+      document.removeEventListener("pointerout", onEmojiPointerOut, true);
+      document.removeEventListener("pointermove", onEmojiPointerMove, true);
+      document.removeEventListener("mouseout", onEmojiPointerOut, true);
+      document.removeEventListener("mousemove", onEmojiPointerMove, true);
+      document.removeEventListener("scroll", onPickerScroll, true);
+      window.removeEventListener("resize", onPickerScroll);
       root.removeEventListener("pointerleave", hidePreview);
+      if (pointerRecheckFrame) cancelAnimationFrame(pointerRecheckFrame);
+      hidePreview();
       preview?.removeAttribute(nativePreviewAttribute);
       const nativePreviewMarkedSelector = nativePreviewMarkedAttributes.map((attribute) => `[${attribute}]`).join(",");
       for (const marked of preview?.querySelectorAll(nativePreviewMarkedSelector) ?? []) {

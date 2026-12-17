@@ -1559,6 +1559,41 @@
         !dockSurface.hidden &&
         !footer.hidden &&
         Math.abs(footer.getBoundingClientRect().height - expectedPreviewHeight) <= 1;
+      const hoveredCellBox = emptyPreviewCell?.getBoundingClientRect();
+      const previousGridScroll = picker.grid.scrollTop;
+      emptyPreviewCell?.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          clientX: (hoveredCellBox?.left ?? 0) + (hoveredCellBox?.width ?? 0) / 2,
+          clientY: (hoveredCellBox?.top ?? 0) + (hoveredCellBox?.height ?? 0) / 2,
+        }),
+      );
+      picker.grid.scrollTop = previousGridScroll + 40;
+      const previewCurrentAtPointerAfterScroll = await waitFor(() => {
+        const target = document.elementFromPoint(
+          (hoveredCellBox?.left ?? 0) + (hoveredCellBox?.width ?? 0) / 2,
+          (hoveredCellBox?.top ?? 0) + (hoveredCellBox?.height ?? 0) / 2,
+        );
+        const image = target instanceof Element ? target.closest("img.emoji") : null;
+        const hidden = nameHiddenWithDockVisible();
+        const previewImage = picker.preview.querySelector("img");
+        const current = Boolean(
+          image &&
+          picker.grid.contains(image) &&
+          !previewSlot.hidden &&
+          !footerPreview.hidden &&
+          previewImage?.alt === image.alt,
+        );
+        return hidden || current ? { hidden, current } : null;
+      }, 1000, 25);
+      picker.grid.scrollTop = previousGridScroll;
+      await frame();
+      emptyPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const previewRestoredAfterScroll = await waitFor(
+        () => !previewSlot.hidden && !footerPreview.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        1000,
+        25,
+      );
       emptyPreviewCell?.dispatchEvent(
         new PointerEvent("pointerout", { bubbles: true, relatedTarget: picker.input }),
       );
@@ -1591,6 +1626,8 @@
         emptyNativePreviewHidden &&
           Boolean(nativePreviewShownWithData) &&
           previewHiddenAfterLeave &&
+          Boolean(previewCurrentAtPointerAfterScroll) &&
+          previewRestoredAfterScroll &&
           previewRestoredForPointerMoveTest &&
           previewHiddenAfterPointerMove &&
           previewRestoredForPickerLeaveTest &&
@@ -1599,6 +1636,8 @@
           emptyNativePreviewHidden,
           nativePreviewShownWithData: Boolean(nativePreviewShownWithData),
           previewHiddenAfterLeave,
+          previewCurrentAtPointerAfterScroll,
+          previewRestoredAfterScroll,
           previewRestoredForPointerMoveTest,
           previewHiddenAfterPointerMove,
           previewRestoredForPickerLeaveTest,
@@ -1648,10 +1687,9 @@
         );
       }, 1000, 25);
 
-      // The bug reported from the real picker: when the dock is hidden, Grid
-      // used to auto-place the preview into the now-vacant 40 px first column.
-      // Hover an actual custom standard-emoji cell while dock is hidden and
-      // prove the full name panel expands across the footer instead.
+      // Keep the preview anchored in the right-hand column when the quick-jump
+      // button is absent. Its old 40 px left slot stays empty rather than being
+      // reused by the name panel, which would make the panel jump left.
       const dockHiddenPreviewCell = await waitFor(
         () => picker.grid.querySelector(".arachnid-emoji-standard .arachnid-emoji-cell:not([hidden])"),
         3000,
@@ -1667,6 +1705,8 @@
         const footerBox = footer?.getBoundingClientRect();
         const dockSlotBox = dockSlot?.getBoundingClientRect();
         const nameBox = activeName?.getBoundingClientRect();
+        const slotLeftOffset = slotBox && footerBox ? slotBox.left - footerBox.left : null;
+        const expectedRightWidth = footerBox ? footerBox.width - 40 : null;
         return Boolean(
           dockSlot?.hidden &&
           dockSurface?.hidden &&
@@ -1675,9 +1715,12 @@
           !footerPreview?.hidden &&
           activeName?.textContent.trim() === dockHiddenPreviewExpectedName &&
           activePreview?.querySelector("img")?.alt === dockHiddenPreviewCell?.querySelector("img")?.alt &&
+          footerBox?.width > 200 &&
           slotBox?.width > 200 &&
-          Math.abs(slotBox.width - footerBox?.width) <= 1 &&
-          Math.abs(surfaceBox?.width - footerBox?.width) <= 1 &&
+          Math.abs(slotLeftOffset - 40) <= 1 &&
+          Math.abs(slotBox.width - expectedRightWidth) <= 1 &&
+          Math.abs(surfaceBox?.left - slotBox.left) <= 1 &&
+          Math.abs(surfaceBox?.width - expectedRightWidth) <= 1 &&
           nameBox?.width > 20 &&
           dockSlotBox?.width === 0 &&
           dockSlotBox?.height === 0,
@@ -1685,8 +1728,10 @@
           ? {
               name: activeName.textContent.trim(),
               nameWidth: nameBox.width,
+              slotLeftOffset,
               slotWidth: slotBox.width,
               surfaceWidth: surfaceBox.width,
+              expectedRightWidth,
               footerWidth: footerBox.width,
             }
           : null;
@@ -1700,7 +1745,7 @@
         25,
       );
       await check(
-        "окно эмодзи: без кнопки preview занимает всю ширину с названием, после ухода пустой футер схлопывается",
+        "окно эмодзи: без кнопки preview остаётся справа от пустого слота кнопки и отдельно скрывается при уходе",
         dockSurfaceHidden && Boolean(dockHiddenPreviewShown) && dockHiddenFooterCollapsed,
         {
           dockSurfaceHidden,
