@@ -3207,6 +3207,8 @@
       const settingCardThemeTokens = {
         "--md-sys-color-secondary-container": "rgb(64, 71, 85)",
         "--md-sys-color-on-secondary-container": "rgb(236, 238, 244)",
+        "--md-sys-color-outline-variant": "rgb(80 80 80 / 0.5)",
+        "--md-sys-color-outline": "rgb(80 80 80 / 0.5)",
       };
       for (const [name, value] of Object.entries(settingCardThemeTokens)) {
         document.body.style.setProperty(name, value);
@@ -3518,6 +3520,7 @@ ${sidebarGroup("", [
         25,
       );
       const activeCategoryIcon = themedActiveCategory?.firstElementChild;
+      await Promise.allSettled(activeCategoryIcon?.getAnimations().map((animation) => animation.finished) ?? []);
       const activeCategoryStyle = activeCategoryIcon && {
         active: themedActiveCategory?.hasAttribute("data-active"),
         background: getComputedStyle(activeCategoryIcon).backgroundColor,
@@ -7351,7 +7354,11 @@ ${sidebarGroup("", [
       await check(
         "выключенное избранное уходит из открытого окна GIF, «Открывать на избранном» недоступно",
         switchedOff && qolInput("gifs_open_favorites").disabled && picker.input.dataset.arachnidGifs === undefined,
-        { switchedOff, disabled: qolInput("gifs_open_favorites")?.disabled },
+        {
+          switchedOff,
+          disabled: qolInput("gifs_open_favorites")?.disabled,
+          inputMarker: picker.input.getAttribute("data-arachnid-gifs"),
+        },
       );
       qolInput("favorite_gifs")?.click();
       qolInput("gifs_open_favorites")?.click();

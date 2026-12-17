@@ -359,6 +359,8 @@
   // выключает настройка `interface`.
   const STYLE = `
 .arachnid-emoji-rail {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;

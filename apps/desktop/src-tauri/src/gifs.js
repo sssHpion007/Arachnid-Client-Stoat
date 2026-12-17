@@ -2226,11 +2226,17 @@
 
   /** Может ли в добавленном блоке быть новое окно GIF */
   function mayHoldPicker(target, node) {
+    if (!(target instanceof Element)) return false;
+    const tabPanel =
+      target.matches('[role="tabpanel"]') &&
+      target.previousElementSibling?.matches('[role="tablist"]');
+    const legacyPanel = target.matches(".CompositionButton ~ *");
     return (
       target === floating ||
       target.parentElement === floating ||
       node.previousElementSibling?.matches('.CompositionButton, [role="tablist"]') === true ||
-      (target instanceof Element && isPickerContent(target))
+      tabPanel ||
+      legacyPanel
     );
   }
 
@@ -2282,6 +2288,14 @@
     }
     for (const picker of pickers.values()) picker.dispose();
     pickers.clear();
+    // A picker can have been detached and re-mounted across TabGroup switches
+    // while its observer is queued. Clear any stale search markers as well as
+    // the instances still present in `pickers` before returning to for-web.
+    for (const field of floating.querySelectorAll(
+      'mdui-text-field[data-arachnid-gifs], input[data-arachnid-gifs]',
+    )) {
+      field.removeAttribute("data-arachnid-gifs");
+    }
     candidate = null;
     closeMenu();
   }
