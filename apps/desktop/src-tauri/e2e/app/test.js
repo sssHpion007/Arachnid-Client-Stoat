@@ -7341,20 +7341,32 @@ ${sidebarGroup("", [
       appBody.remove();
       URL.revokeObjectURL(silence);
 
-      // настройки действуют сразу: избранное в открытом окне GIF
+      // Настройки действуют сразу: выключаем избранное у активного,
+      // уже улучшенного окна GIF. Сначала ждём перемонтирования TabGroup:
+      // смена вкладки и событие настроек приходят асинхронно относительно
+      // клика по контролу настроек.
+      picker.gifTab.click();
+      const enhancedBeforeSwitchOff = await waitFor(
+        () => picker.panel.contains(picker.stack) && picker.input.dataset.arachnidGifs !== undefined,
+        3000,
+        50,
+      );
       qolInput("favorite_gifs")?.click();
       const switchedOff = await waitFor(
         () =>
+          enhancedBeforeSwitchOff &&
           !picker.grid.querySelector(".arachnid-gifs-category") &&
           !picker.container.querySelector(".arachnid-gifs-view") &&
-          getComputedStyle(picker.stack).display !== "none",
+          getComputedStyle(picker.stack).display !== "none" &&
+          picker.input.dataset.arachnidGifs === undefined,
         3000,
         50,
       );
       await check(
         "выключенное избранное уходит из открытого окна GIF, «Открывать на избранном» недоступно",
-        switchedOff && qolInput("gifs_open_favorites").disabled && picker.input.dataset.arachnidGifs === undefined,
+        switchedOff && qolInput("gifs_open_favorites").disabled,
         {
+          enhancedBeforeSwitchOff,
           switchedOff,
           disabled: qolInput("gifs_open_favorites")?.disabled,
           inputMarker: picker.input.getAttribute("data-arachnid-gifs"),
