@@ -1529,7 +1529,6 @@
         height: buttonBox && Math.round(buttonBox.height * 10) / 10,
         containerHeight: dockContainerBox && Math.round(dockContainerBox.height * 10) / 10,
         dockSlotHeight: dockSlotBox && Math.round(dockSlotBox.height * 10) / 10,
-        previewHeight: dockSlotBox && Math.round(dockSlotBox.height * 10) / 10,
         hiddenPreviewBox: previewSurfaceBox && { width: previewSurfaceBox.width, height: previewSurfaceBox.height },
         dockReservedHeight: Math.round(dockSpaceHeight() * 10) / 10,
         iconCenterDelta: buttonBox && standardIconBox
@@ -1577,6 +1576,26 @@
           ? name
           : null;
       }, 3000, 25);
+      const equalDockPreviewHeights = await waitFor(() => {
+        if (
+          !nativePreviewShownWithData ||
+          dockSlot.hidden ||
+          dockSurface.hidden ||
+          previewSlot.hidden ||
+          previewSurface.hidden
+        ) return null;
+        const heights = {
+          dockSlot: dockSlot.getBoundingClientRect().height,
+          dockSurface: dockSurface.getBoundingClientRect().height,
+          button: standardButton.getBoundingClientRect().height,
+          previewSlot: previewSlot.getBoundingClientRect().height,
+          previewSurface: previewSurface.getBoundingClientRect().height,
+          preview: picker.preview.getBoundingClientRect().height,
+        };
+        const values = Object.values(heights);
+        const delta = Math.max(...values) - Math.min(...values);
+        return values.every(Number.isFinite) && delta <= 1 ? { ...heights, delta } : null;
+      }, 1000, 25);
       // The dock is intentionally still visible. The name preview must clear
       // independently when the pointer leaves the emoji for a non-emoji child
       // of the picker, including when an out event is retargeted or missed.
@@ -1653,6 +1672,7 @@
         "окно эмодзи: название скрывается отдельно от кнопки, когда указатель не над эмодзи",
         emptyNativePreviewHidden &&
           Boolean(nativePreviewShownWithData) &&
+          Boolean(equalDockPreviewHeights) &&
           previewHiddenAfterLeave &&
           Boolean(previewCurrentAtPointerAfterScroll) &&
           previewRestoredAfterScroll &&
@@ -1663,6 +1683,7 @@
         {
           emptyNativePreviewHidden,
           nativePreviewShownWithData: Boolean(nativePreviewShownWithData),
+          equalDockPreviewHeights,
           previewHiddenAfterLeave,
           previewCurrentAtPointerAfterScroll,
           previewRestoredAfterScroll,
@@ -1819,10 +1840,9 @@
           edgeDockAvailable &&
           docked.bottom === 0 &&
           Math.abs(docked.dockLeftOffset) <= 1 &&
-          Math.abs(docked.height - docked.previewHeight) <= 1 &&
-          Math.abs(docked.containerHeight - docked.previewHeight) <= 1 &&
-          Math.abs(docked.dockSlotHeight - docked.previewHeight) <= 1 &&
-          Math.abs(docked.dockReservedHeight - docked.previewHeight) <= 1 &&
+          Math.abs(docked.height - docked.containerHeight) <= 1 &&
+          Math.abs(docked.height - docked.dockSlotHeight) <= 1 &&
+          Math.abs(docked.dockReservedHeight - expectedPreviewHeight) <= 1 &&
           Math.abs(docked.height - expectedPreviewHeight) <= 1 &&
           Math.abs(docked.iconCenterDelta - expectedPreviewNudge) <= 1 &&
           docked.width === 40 &&
