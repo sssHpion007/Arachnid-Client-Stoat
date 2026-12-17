@@ -434,7 +434,7 @@
   min-height: 0;
   pointer-events: none;
   border: 0;
-  border-radius: var(--borderRadius-md, 8px);
+  border-radius: 0;
   background: var(--md-sys-color-surface-container, Canvas);
   box-shadow:
     0 0 0 1px var(--md-sys-color-outline-variant, CanvasText),

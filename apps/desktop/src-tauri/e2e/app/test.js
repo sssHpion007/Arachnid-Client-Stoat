@@ -2098,8 +2098,9 @@
         previewSurfaceOnHover.display !== "none" &&
         previewSurfaceOnHover.backgroundColor !== transparentBackground &&
         previewSurfaceOnHover.boxShadow !== "none" &&
-        previewSurfaceOnHover.borderRadius !== "0px" &&
-        getComputedStyle(dockSurface).borderRadius !== "0px" &&
+        previewSurfaceOnHover.borderRadius === "0px" &&
+        getComputedStyle(dockSurface).borderRadius === "0px" &&
+        getComputedStyle(standardButton).borderRadius === "0px" &&
         previewSurfaceOnHoverBox?.width > 0 &&
         previewSurfaceOnHoverBox?.height > 0 &&
         Math.abs(previewSurfaceOnHoverBox.width - previewSlotOnHoverBox?.width) <= 1 &&
