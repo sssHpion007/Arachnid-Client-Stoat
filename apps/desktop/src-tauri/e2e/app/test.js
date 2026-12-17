@@ -2083,6 +2083,17 @@
         ? Math.abs(ownPreviewRect.height - ownPreviewDockRect.height)
         : null;
       const previewSurfaceOnHover = previewSurface && getComputedStyle(previewSurface);
+      // Compare resolved shadows, not just element bounds: an outside shadow
+      // can make equal-height surfaces look different, and extra shadow sides
+      // would draw unwanted borders at the preview's bottom or right.
+      const shadowProbe = document.createElement("div");
+      previewSurface.append(shadowProbe);
+      const outline = "var(--md-sys-color-outline-variant, CanvasText)";
+      shadowProbe.style.boxShadow = `inset 0 1px 0 ${outline}, inset 1px 0 0 ${outline}`;
+      const expectedPreviewShadow = getComputedStyle(shadowProbe).boxShadow;
+      shadowProbe.style.boxShadow = `inset 0 1px 0 ${outline}, inset 1px 0 0 ${outline}, inset 0 -1px 0 ${outline}, 1px 0 0 ${outline}`;
+      const expectedDockShadow = getComputedStyle(shadowProbe).boxShadow;
+      shadowProbe.remove();
       const previewSurfaceOnHoverBox = previewSurface?.getBoundingClientRect();
       const previewSlotOnHoverBox = previewSlot?.getBoundingClientRect();
       const dockSurfaceOnHoverBox = dockSurface?.getBoundingClientRect();
@@ -2096,7 +2107,8 @@
         !previewSurface.hidden &&
         previewSurfaceOnHover.display !== "none" &&
         previewSurfaceOnHover.backgroundColor !== transparentBackground &&
-        previewSurfaceOnHover.boxShadow.includes("inset") &&
+        previewSurfaceOnHover.boxShadow === expectedPreviewShadow &&
+        getComputedStyle(dockSurface).boxShadow === expectedDockShadow &&
         previewSurfaceOnHover.borderRadius === "0px" &&
         getComputedStyle(dockSurface).borderRadius === "0px" &&
         getComputedStyle(standardButton).borderRadius === "0px" &&
@@ -2105,8 +2117,8 @@
         Math.abs(previewSurfaceOnHoverBox.width - previewSlotOnHoverBox?.width) <= 1 &&
         Math.abs(previewSurfaceOnHoverBox.height - previewSlotOnHoverBox?.height) <= 1 &&
         Math.abs(visibleSurfaceGap - expectedLayerGap) <= 0.1 &&
-        Math.abs(previewSurfaceOnHoverBox.top - dockSurfaceOnHoverBox.top) <= 1 &&
-        Math.abs(previewSurfaceOnHoverBox.bottom - dockSurfaceOnHoverBox.bottom) <= 1 &&
+        Math.abs(previewSurfaceOnHoverBox.top - dockSurfaceOnHoverBox.top) <= 0.1 &&
+        Math.abs(previewSurfaceOnHoverBox.bottom - dockSurfaceOnHoverBox.bottom) <= 0.1 &&
         surfaceIsClear(previewSlot),
       );
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];

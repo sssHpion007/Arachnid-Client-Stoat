@@ -436,16 +436,21 @@
   border-radius: 0;
   background: var(--md-sys-color-surface-container, Canvas);
 }
+/* Draw the horizontal edges inside the surface: an outside outline makes
+   the dock visibly taller than an equally sized preview. The dock's right
+   edge falls on the preview's left edge, yielding a single shared divider. */
 .arachnid-emoji-dock {
   width: 100%;
-  box-shadow: 0 0 0 1px var(--md-sys-color-outline-variant, CanvasText);
+  box-shadow:
+    inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText),
+    inset 1px 0 0 var(--md-sys-color-outline-variant, CanvasText),
+    inset 0 -1px 0 var(--md-sys-color-outline-variant, CanvasText),
+    1px 0 0 var(--md-sys-color-outline-variant, CanvasText);
 }
-/* The dock's outside outline overlays the preview's inside outline at the
-   join, so touching surfaces have a single-pixel divider, not two edges. */
 .arachnid-emoji-preview-surface {
   box-shadow:
-    inset 0 0 0 1px var(--md-sys-color-outline-variant, CanvasText),
-    0 1px 3px var(--md-sys-color-shadow, CanvasText);
+    inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText),
+    inset 1px 0 0 var(--md-sys-color-outline-variant, CanvasText);
 }
 /* The quick-jump button and name preview paint their own independent surfaces. */
 .arachnid-emoji-dock > .arachnid-emoji-rail-button {
