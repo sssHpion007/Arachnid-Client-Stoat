@@ -525,7 +525,7 @@ pub fn create_main_window(
             NewWindowResponse::Deny
         })
         // включённые плагины — после загрузки страницы клиента
-        .on_page_load(|window, payload| extensions::on_page_load(window, payload));
+        .on_page_load(extensions::on_page_load);
 
     #[cfg(windows)]
     if !config.hardware_acceleration {

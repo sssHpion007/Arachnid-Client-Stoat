@@ -438,16 +438,20 @@
     const columns = 9;
     const standardCount = 1785;
     const standardRows = Math.ceil(standardCount / columns);
-    const input = h("input");
+    const input = h("input", "height:40px;flex-shrink:0");
     input.placeholder = "Search for emojis...";
     // Колонка серверов и категорий занимает 12 ячеек по 40 px; разделы
     // стандартных эмодзи находятся ниже и сначала не видны.
     const railList = h("div", "position:relative;flex-shrink:0;height:480px");
     railList.className = "virtual-container-e2e";
-    const rail = h("div", "display:flex;flex-direction:column;width:40px;overflow-y:scroll;scrollbar-width:none", railList);
+    const rail = h(
+      "div",
+      "display:flex;flex-direction:column;flex-shrink:0;width:40px;gap:var(--gap-sm,4px);overflow-y:scroll;scrollbar-width:none",
+      railList,
+    );
     const gridList = h("div", `position:relative;flex-shrink:0;height:${(standardRows + 1) * 40}px`);
     gridList.className = "virtual-container-e2e";
-    const grid = h("div", "height:300px;overflow-y:scroll;scrollbar-width:none", gridList);
+    const grid = h("div", "flex-grow:1;min-height:0;overflow-y:scroll;scrollbar-width:none", gridList);
     if (!document.getElementById("e2e-emoji-preview-base-style")) {
       const previewStyle = document.createElement("style");
       previewStyle.id = "e2e-emoji-preview-base-style";
@@ -556,11 +560,11 @@
     previewAvatar.append(avatarObject);
     const preview = h("div", null, previewContent);
     preview.className = "e2e-preview-bar";
-    const column = h("div", "display:flex;flex-direction:column;width:360px", grid, preview);
+    const column = h("div", "display:flex;flex-direction:column;flex:1;min-width:0;min-height:0", grid, preview);
     const pickerRow = h("div", "display:flex;flex-grow:1;min-height:0", rail, column);
     const pickerStack = h(
       "div",
-      "display:flex;flex:1 1 auto;flex-direction:column;gap:var(--gap-md,8px);min-height:0",
+      "display:flex;flex-direction:column;gap:var(--gap-md,8px);min-height:0",
       input,
       pickerRow,
     );
@@ -755,6 +759,7 @@
       railList,
       row: pickerRow,
       stack: pickerStack,
+      column,
       grid,
       gridList,
       preview,
@@ -1413,7 +1418,9 @@
 
       // окно выбора эмодзи
       const picker = emojiPicker();
-      const originalRowMarginBlockEnd = picker.row.style.getPropertyValue("margin-block-end");
+      const originalRowPosition = picker.row.style.getPropertyValue("position");
+      const originalRailMarginBlockEnd = picker.rail.style.getPropertyValue("margin-block-end");
+      const originalRailMarginBlockEndComputed = Number.parseFloat(getComputedStyle(picker.rail).marginBlockEnd) || 0;
       document.getElementById("floating").append(picker.base);
       const railButtons = () => picker.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button:not([hidden])');
       const enhanced = await waitFor(() => railButtons().length === 8, 5000, 50);
@@ -1424,11 +1431,13 @@
       const dockSurface = dockSlot?.querySelector(".arachnid-emoji-dock");
       const previewSurface = previewSlot?.querySelector(".arachnid-emoji-preview-surface");
       const standardButton = dockSurface?.querySelector(".arachnid-emoji-rail-button");
-      const pickerStackBox = () => picker.stack.getBoundingClientRect();
-      const bottomLayerHeight = () => Math.max(
-        dockSlot && !dockSlot.hidden ? dockSlot.getBoundingClientRect().height : 0,
-        previewSlot && !previewSlot.hidden ? previewSlot.getBoundingClientRect().height : 0,
+      const dockSpaceHeight = () => Math.max(
+        0,
+        (Number.parseFloat(getComputedStyle(picker.rail).marginBlockEnd) || 0) - originalRailMarginBlockEndComputed,
       );
+      const previewSlotHeight = () => previewSlot && !previewSlot.hidden
+        ? previewSlot.getBoundingClientRect().height
+        : 0;
       const categoryBlock = picker.rail.querySelector('[data-arachnid-emoji-rail="categories"]');
       const buttonShown = await waitFor(
         () => standardButton && dockSurface && dockSlot && !dockSlot.hidden && !dockSurface.hidden,
@@ -1437,7 +1446,8 @@
       );
       await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
       const railBox = picker.rail.getBoundingClientRect();
-      const layoutBox = pickerStackBox();
+      const rowBox = picker.row.getBoundingClientRect();
+      const columnBox = picker.column.getBoundingClientRect();
       const buttonBox = standardButton?.getBoundingClientRect();
       const dockContainerBox = dockSurface?.getBoundingClientRect();
       const dockSlotBox = dockSlot?.getBoundingClientRect();
@@ -1460,7 +1470,9 @@
       const previewSurfaceStyle = previewSurface && getComputedStyle(previewSurface);
       const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gapXsValue = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-xs"));
+      const gapSmValue = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-sm"));
       const expectedPreviewGap = Number.isFinite(gapXsValue) ? gapXsValue : 4;
+      const expectedLayerGap = Number.isFinite(gapSmValue) ? gapSmValue : 8;
       const expectedPreviewHeight = 24 + rootFontSize * 0.9 + 1 + expectedPreviewGap * 2;
       const expectedPreviewNudge = expectedPreviewGap / 2;
       const standardIcon = standardButton?.firstElementChild;
@@ -1473,10 +1485,12 @@
         separateLayers: Boolean(
           dockSlot &&
           previewSlot &&
-          dockSlot.parentElement === picker.stack &&
-          previewSlot.parentElement === picker.stack &&
-          dockSlot.nextElementSibling === previewSlot &&
-          getComputedStyle(picker.stack).position !== "static" &&
+          dockSlot.parentElement === picker.row &&
+          previewSlot.parentElement === picker.column &&
+          dockSlot.parentElement !== previewSlot.parentElement &&
+          getComputedStyle(picker.row).position !== "static" &&
+          getComputedStyle(dockSlot).position === "absolute" &&
+          getComputedStyle(previewSlot).position === "static" &&
           !picker.base.querySelector(".arachnid-emoji-footer") &&
           standardButton?.parentElement === dockSurface &&
           dockSurface?.parentElement === dockSlot &&
@@ -1491,7 +1505,7 @@
           previewSurfaceBox?.height === 0 &&
           previewSlotBox?.width === 0 &&
           previewSlotBox?.height === 0 &&
-          Math.abs(bottomLayerHeight() - expectedPreviewHeight) <= 1,
+          Math.abs(dockSpaceHeight() - expectedPreviewHeight) <= 1,
         ),
         dockSurfaceVisible: Boolean(
           dockSlot &&
@@ -1508,13 +1522,16 @@
         separateLayersClear: surfaceIsClear(dockSlot) && surfaceIsClear(previewSlot),
         hitTest: Boolean(dockHit && standardButton?.contains(dockHit)),
         bottom: dockSlotBox && buttonBox ? Math.round(dockSlotBox.bottom - buttonBox.bottom) : null,
-        dockLeftOffset: dockSlotBox && layoutBox ? dockSlotBox.left - layoutBox.left : null,
+        dockLeftOffset: dockSlotBox && rowBox ? dockSlotBox.left - rowBox.left : null,
+        previewLeftOffset: previewSlotBox && columnBox ? previewSlotBox.left - columnBox.left : null,
+        previewWidth: previewSlotBox && Math.round(previewSlotBox.width * 10) / 10,
+        columnWidth: Math.round(columnBox.width * 10) / 10,
         height: buttonBox && Math.round(buttonBox.height * 10) / 10,
         containerHeight: dockContainerBox && Math.round(dockContainerBox.height * 10) / 10,
         dockSlotHeight: dockSlotBox && Math.round(dockSlotBox.height * 10) / 10,
         previewHeight: dockSlotBox && Math.round(dockSlotBox.height * 10) / 10,
         hiddenPreviewBox: previewSurfaceBox && { width: previewSurfaceBox.width, height: previewSurfaceBox.height },
-        reservedRowHeight: Math.round(bottomLayerHeight() * 10) / 10,
+        dockReservedHeight: Math.round(dockSpaceHeight() * 10) / 10,
         iconCenterDelta: buttonBox && standardIconBox
           ? standardIconBox.top + standardIconBox.height / 2 - (buttonBox.top + buttonBox.height / 2)
           : null,
@@ -1540,7 +1557,7 @@
           slot?.height === 0 &&
           surface?.width === 0 &&
           surface?.height === 0 &&
-          Math.abs(bottomLayerHeight() - expectedPreviewHeight) <= 1,
+          Math.abs(dockSpaceHeight() - expectedPreviewHeight) <= 1,
         );
       }, 1000, 25);
       picker.setNativePreviewUpdatesEnabled(true);
@@ -1569,7 +1586,7 @@
         picker.preview.hasAttribute("data-arachnid-emoji-hidden") &&
         !dockSlot.hidden &&
         !dockSurface.hidden &&
-        Math.abs(bottomLayerHeight() - expectedPreviewHeight) <= 1;
+        Math.abs(dockSpaceHeight() - expectedPreviewHeight) <= 1;
       const hoveredCellBox = emptyPreviewCell?.getBoundingClientRect();
       const previousGridScroll = picker.grid.scrollTop;
       emptyPreviewCell?.dispatchEvent(
@@ -1654,7 +1671,7 @@
           previewRestoredForPickerLeaveTest,
           previewHiddenOnPickerLeave,
           dockRemainsVisible: !dockSlot.hidden && !dockSurface.hidden,
-          reservedRowHeight: bottomLayerHeight(),
+          dockReservedHeight: dockSpaceHeight(),
           expectedPreviewHeight,
         },
       );
@@ -1692,14 +1709,15 @@
           slotBox?.height === 0 &&
           previewSlotBox?.width === 0 &&
           previewSlotBox?.height === 0 &&
-          picker.row.style.getPropertyValue("margin-block-end") === originalRowMarginBlockEnd &&
+          dockSpaceHeight() <= 1 &&
+          picker.rail.style.getPropertyValue("margin-block-end") === originalRailMarginBlockEnd &&
           surfaceIsClear(dockSlot) &&
           surfaceIsClear(previewSlot),
         );
       }, 1000, 25);
 
-      // The preview and quick-jump button are separate layers. The preview
-      // keeps a fixed 40 px left inset even while the button layer is absent.
+      // The preview is a flow child of the emoji column, independent of the
+      // dock attached to the server rail. Its column position never shifts.
       const dockHiddenPreviewCell = await waitFor(
         () => picker.grid.querySelector(".arachnid-emoji-standard .arachnid-emoji-cell:not([hidden])"),
         3000,
@@ -1712,12 +1730,12 @@
         const activeName = activePreview?.querySelector(":scope > span");
         const slotBox = previewSlot?.getBoundingClientRect();
         const surfaceBox = previewSurface?.getBoundingClientRect();
-        const stackBox = pickerStackBox();
+        const columnBox = picker.column.getBoundingClientRect();
+        const gridBox = picker.grid.getBoundingClientRect();
         const dockSlotBox = dockSlot?.getBoundingClientRect();
         const nameBox = activeName?.getBoundingClientRect();
-        const slotLeftOffset = slotBox ? slotBox.left - stackBox.left : null;
-        const expectedRightWidth = stackBox.width - 40;
-        const reservedRowMargin = Number.parseFloat(getComputedStyle(picker.row).marginBlockEnd);
+        const slotLeftOffset = slotBox ? slotBox.left - columnBox.left : null;
+        const expectedRightWidth = columnBox.width - expectedLayerGap;
         return Boolean(
           dockSlot?.hidden &&
           dockSurface?.hidden &&
@@ -1725,13 +1743,15 @@
           !previewSurface?.hidden &&
           activeName?.textContent.trim() === dockHiddenPreviewExpectedName &&
           activePreview?.querySelector("img")?.alt === dockHiddenPreviewCell?.querySelector("img")?.alt &&
-          stackBox.width > 200 &&
+          columnBox.width > 200 &&
           slotBox?.width > 200 &&
-          Math.abs(slotLeftOffset - 40) <= 1 &&
+          Math.abs(slotLeftOffset - expectedLayerGap) <= 1 &&
           Math.abs(slotBox.width - expectedRightWidth) <= 1 &&
+          Math.abs(slotBox.bottom - columnBox.bottom) <= 1 &&
+          Math.abs(gridBox.bottom - slotBox.top) <= 1 &&
           Math.abs(surfaceBox?.left - slotBox.left) <= 1 &&
           Math.abs(surfaceBox?.width - expectedRightWidth) <= 1 &&
-          Math.abs(reservedRowMargin - expectedPreviewHeight) <= 1 &&
+          dockSpaceHeight() <= 1 &&
           nameBox?.width > 20 &&
           dockSlotBox?.width === 0 &&
           dockSlotBox?.height === 0,
@@ -1743,8 +1763,10 @@
               slotWidth: slotBox.width,
               surfaceWidth: surfaceBox.width,
               expectedRightWidth,
-              stackWidth: stackBox.width,
-              reservedRowMargin,
+              columnWidth: columnBox.width,
+              gridBottom: gridBox.bottom,
+              previewTop: slotBox.top,
+              dockSpaceHeight: dockSpaceHeight(),
             }
           : null;
       }, 1500, 25);
@@ -1753,13 +1775,17 @@
       );
       const hiddenPreviewReleasesSpace = await waitFor(() => {
         const previewBox = previewSlot?.getBoundingClientRect();
+        const columnBox = picker.column.getBoundingClientRect();
+        const gridBox = picker.grid.getBoundingClientRect();
         return dockSlot?.hidden &&
           previewSlot?.hidden &&
           previewSurface?.hidden &&
           previewBox?.width === 0 &&
           previewBox?.height === 0 &&
-          bottomLayerHeight() === 0 &&
-          picker.row.style.getPropertyValue("margin-block-end") === originalRowMarginBlockEnd;
+          previewSlotHeight() === 0 &&
+          dockSpaceHeight() === 0 &&
+          picker.rail.style.getPropertyValue("margin-block-end") === originalRailMarginBlockEnd &&
+          Math.abs(gridBox.bottom - columnBox.bottom) <= 1;
       }, 1000, 25);
       await check(
         "окно эмодзи: кнопка и preview независимы; preview остаётся в правой колонке и освобождает место при скрытии",
@@ -1796,7 +1822,7 @@
           Math.abs(docked.height - docked.previewHeight) <= 1 &&
           Math.abs(docked.containerHeight - docked.previewHeight) <= 1 &&
           Math.abs(docked.dockSlotHeight - docked.previewHeight) <= 1 &&
-          Math.abs(docked.reservedRowHeight - docked.previewHeight) <= 1 &&
+          Math.abs(docked.dockReservedHeight - docked.previewHeight) <= 1 &&
           Math.abs(docked.height - expectedPreviewHeight) <= 1 &&
           Math.abs(docked.iconCenterDelta - expectedPreviewNudge) <= 1 &&
           docked.width === 40 &&
@@ -2040,17 +2066,25 @@
       const previewSurfaceOnHover = previewSurface && getComputedStyle(previewSurface);
       const previewSurfaceOnHoverBox = previewSurface?.getBoundingClientRect();
       const previewSlotOnHoverBox = previewSlot?.getBoundingClientRect();
+      const dockSurfaceOnHoverBox = dockSurface?.getBoundingClientRect();
+      const visibleSurfaceGap = previewSurfaceOnHoverBox && dockSurfaceOnHoverBox
+        ? previewSurfaceOnHoverBox.left - dockSurfaceOnHoverBox.right
+        : null;
       const visibleOnHover = Boolean(
         previewSurfaceOnHover &&
+        !dockSlot.hidden &&
         !previewSlot.hidden &&
         !previewSurface.hidden &&
         previewSurfaceOnHover.display !== "none" &&
         previewSurfaceOnHover.backgroundColor !== transparentBackground &&
         previewSurfaceOnHover.boxShadow !== "none" &&
+        previewSurfaceOnHover.borderRadius !== "0px" &&
+        getComputedStyle(dockSurface).borderRadius !== "0px" &&
         previewSurfaceOnHoverBox?.width > 0 &&
         previewSurfaceOnHoverBox?.height > 0 &&
         Math.abs(previewSurfaceOnHoverBox.width - previewSlotOnHoverBox?.width) <= 1 &&
         Math.abs(previewSurfaceOnHoverBox.height - previewSlotOnHoverBox?.height) <= 1 &&
+        Math.abs(visibleSurfaceGap - expectedLayerGap) <= 1 &&
         surfaceIsClear(previewSlot),
       );
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
@@ -2097,8 +2131,9 @@
         Math.abs(favouritePreviewMetrics.nameBarCenterDelta - expectedPreviewNudge),
       );
       await check(
-        "окно эмодзи: компактная высота preview и dock; подпись собрана с именем, значки выровнены",
-        Boolean(plainPreviewName && favouritePreviewName && sourcePreviewName && favouriteSourcePreviewName && previewIconBox) &&
+        "окно эмодзи: preview и кнопка — отдельные поверхности с зазором; геометрия и подписи выровнены",
+        visibleOnHover &&
+          Boolean(plainPreviewName && favouritePreviewName && sourcePreviewName && favouriteSourcePreviewName && previewIconBox) &&
           nameYSpread <= 1 &&
           nameXShift <= 1 &&
           barTopSpread <= 1 &&
@@ -2134,6 +2169,9 @@
           Math.abs(ownPreviewImageCenterDelta) <= 1 &&
           Math.abs(ownPreviewNameCenterDelta) <= 1,
         {
+          visibleOnHover,
+          visibleSurfaceGap,
+          expectedLayerGap,
           plain: plainPreviewMetrics,
           favourite: favouritePreviewMetrics,
           source: sourcePreviewMetrics,
@@ -2179,7 +2217,7 @@
             surfaceBox?.height === 0 &&
             slotBox?.width === 0 &&
             slotBox?.height === 0 &&
-            Math.abs(bottomLayerHeight() - expectedPreviewHeight) <= 1 &&
+            Math.abs(dockSpaceHeight() - expectedPreviewHeight) <= 1 &&
             surfaceIsClear(previewSlot) &&
             ownPreview?.hasAttribute("data-arachnid-emoji-hidden") &&
             picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
@@ -2414,6 +2452,19 @@
       // Закрыть и открыть снова: официальная Favourites по-прежнему содержит
       // добавленное эмодзи; удаление из меню убирает и категорию, и её запись.
       picker.base.remove();
+      const pickerCleanup = await waitFor(
+        () =>
+          !picker.row.querySelector(".arachnid-emoji-dock-slot") &&
+          !picker.column.querySelector(".arachnid-emoji-preview-slot") &&
+          picker.row.style.getPropertyValue("position") === originalRowPosition &&
+          picker.rail.style.getPropertyValue("margin-block-end") === originalRailMarginBlockEnd &&
+          picker.preview.parentElement === picker.column &&
+          !picker.preview.hasAttribute("data-arachnid-emoji-native-preview") &&
+          !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        1000,
+        25,
+      );
+      await check("окно эмодзи: закрытие убирает независимые слои и восстанавливает исходную раскладку", pickerCleanup);
       await frame();
       const again = emojiPicker();
       document.getElementById("floating").append(again.base);

@@ -390,48 +390,58 @@
   color: var(--md-sys-color-on-surface);
   background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
 }
-.arachnid-emoji-dock-slot,
-.arachnid-emoji-preview-slot {
+.arachnid-emoji-dock-slot {
   position: absolute;
-  bottom: 0;
+  inset-inline-start: 0;
+  inset-block-end: 0;
   z-index: 1;
   display: flex;
   align-items: stretch;
   box-sizing: border-box;
+  width: 40px;
+  min-width: 0;
+  height: ${EMOJI_PREVIEW_HEIGHT};
+  min-height: 0;
+  pointer-events: none;
+}
+/*
+   These controls deliberately live in different layout columns: the jump
+   button overlays only the server/category rail; the preview is a normal
+   flex item at the end of the emoji column. They have separate surfaces and
+   a visible gap instead of reading as one footer.
+*/
+.arachnid-emoji-preview-slot {
+  display: flex;
+  flex: 0 0 ${EMOJI_PREVIEW_HEIGHT};
+  align-items: stretch;
+  box-sizing: border-box;
+  width: calc(100% - var(--gap-sm, 8px));
   min-width: 0;
   min-height: 0;
   height: ${EMOJI_PREVIEW_HEIGHT};
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-/* The button and name preview are independent layers, not cells of a shared
-   footer. Reserve the left 40 px even when the button's own layer is hidden. */
-.arachnid-emoji-dock-slot {
-  left: 0;
-  width: 40px;
+  margin-inline-start: var(--gap-sm, 8px);
   pointer-events: none;
 }
-.arachnid-emoji-preview-slot {
-  left: 40px;
-  right: 0;
-  pointer-events: none;
-}
-.arachnid-emoji-dock {
+.arachnid-emoji-dock,
+.arachnid-emoji-preview-surface {
   display: flex;
   align-items: stretch;
   box-sizing: border-box;
-  width: 100%;
   min-width: 0;
   height: 100%;
   min-height: 0;
   pointer-events: none;
+  border: 0;
+  border-radius: var(--borderRadius-md, 8px);
   background: var(--md-sys-color-surface-container, Canvas);
   box-shadow:
-    inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText),
-    inset -1px 0 0 var(--md-sys-color-outline-variant, CanvasText);
+    0 0 0 1px var(--md-sys-color-outline-variant, CanvasText),
+    0 1px 3px var(--md-sys-color-shadow, CanvasText);
 }
-/* The quick-jump button and name preview paint their own independent layers. */
+.arachnid-emoji-dock {
+  width: 100%;
+}
+/* The quick-jump button and name preview paint their own independent surfaces. */
 .arachnid-emoji-dock > .arachnid-emoji-rail-button {
   flex: 1 1 auto;
   box-sizing: border-box !important;
@@ -441,20 +451,14 @@
   max-height: none !important;
   pointer-events: auto;
   border: 0 !important;
+  border-radius: inherit !important;
   background: transparent !important;
 }
 .arachnid-emoji-preview-surface {
-  display: flex;
   flex: 1 1 auto;
-  align-items: stretch;
-  box-sizing: border-box;
   width: 100%;
-  min-width: 0;
-  height: 100%;
   overflow: hidden;
   pointer-events: auto;
-  background: var(--md-sys-color-surface-container, Canvas);
-  box-shadow: inset 0 1px 0 var(--md-sys-color-outline-variant, CanvasText);
 }
 .arachnid-emoji-dock-slot[hidden],
 .arachnid-emoji-dock[hidden],
@@ -1123,7 +1127,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
 
   /** Дополнить окно; возвращает, что сделать, когда оно закроется */
   function enhance(picker) {
-    const { root, input, row, rail, railList, grid, gridList, preview } = picker;
+    const { root, input, row, rail, railList, grid, gridList, column, preview } = picker;
     const nativeRailAttribute = "data-arachnid-emoji-native-rail";
     railList.setAttribute(nativeRailAttribute, "");
     input.dataset.arachnidEmoji = "";
@@ -1268,22 +1272,26 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     });
     const dockSlot = h("div", { class: "arachnid-emoji-dock-slot", hidden: true }, standardDock);
     const previewSlot = h("div", { class: "arachnid-emoji-preview-slot", hidden: true }, previewArea);
-    const layoutParent = row.parentElement;
-    const originalPosition = {
-      value: layoutParent.style.getPropertyValue("position"),
-      priority: layoutParent.style.getPropertyPriority("position"),
+    const originalRowPosition = {
+      value: row.style.getPropertyValue("position"),
+      priority: row.style.getPropertyPriority("position"),
     };
-    const positionedLayoutParent = getComputedStyle(layoutParent).position === "static";
-    if (positionedLayoutParent) layoutParent.style.setProperty("position", "relative");
-    const originalRowMarginBlockEnd = {
-      value: row.style.getPropertyValue("margin-block-end"),
-      priority: row.style.getPropertyPriority("margin-block-end"),
+    const positionedRow = getComputedStyle(row).position === "static";
+    if (positionedRow) row.style.setProperty("position", "relative");
+    const originalRailMarginBlockEnd = {
+      value: rail.style.getPropertyValue("margin-block-end"),
+      priority: rail.style.getPropertyPriority("margin-block-end"),
     };
+    const baseRailMarginBlockEnd = getComputedStyle(rail).marginBlockEnd;
     if (preview) {
       preview.setAttribute("data-arachnid-emoji-hidden", "");
       previewArea.append(preview, ownPreview);
     }
-    row.after(dockSlot, previewSlot);
+    // The jump control belongs to the rail; the hover panel stays in the
+    // emoji column's flex flow. They never share a footer or control each
+    // other's available space.
+    row.append(dockSlot);
+    column.append(previewSlot);
 
     const nativePreviewAttribute = "data-arachnid-emoji-native-preview";
     const nativePreviewContentAttribute = "data-arachnid-emoji-preview-content";
@@ -1324,25 +1332,28 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       }
     }
 
-    // The button and preview are independent absolute layers. Reserve one
-    // preview-height row in the flex stack while either layer is visible, but
-    // never let one layer control the other's visibility or horizontal slot.
-    let pickerBottomSpaceReserved = false;
+    // Only the rail dock consumes space in the left scroll column. The preview
+    // is a normal child of the emoji column and consumes space there itself.
+    let dockSpaceReserved = false;
 
-    function restoreRowMarginBlockEnd() {
-      if (originalRowMarginBlockEnd.value) {
-        row.style.setProperty("margin-block-end", originalRowMarginBlockEnd.value, originalRowMarginBlockEnd.priority);
+    function restoreRailMarginBlockEnd() {
+      if (originalRailMarginBlockEnd.value) {
+        rail.style.setProperty("margin-block-end", originalRailMarginBlockEnd.value, originalRailMarginBlockEnd.priority);
       } else {
-        row.style.removeProperty("margin-block-end");
+        rail.style.removeProperty("margin-block-end");
       }
     }
 
-    function syncPickerBottomSpace() {
-      const reserve = !dockSlot.hidden || !previewSlot.hidden;
-      if (reserve === pickerBottomSpaceReserved) return;
-      pickerBottomSpaceReserved = reserve;
-      if (reserve) row.style.setProperty("margin-block-end", EMOJI_PREVIEW_HEIGHT);
-      else restoreRowMarginBlockEnd();
+    function syncDockSpace() {
+      const reserve = !dockSlot.hidden;
+      if (reserve === dockSpaceReserved) return;
+      dockSpaceReserved = reserve;
+      if (reserve) {
+        const margin = baseRailMarginBlockEnd === "auto"
+          ? EMOJI_PREVIEW_HEIGHT
+          : `calc(${baseRailMarginBlockEnd} + ${EMOJI_PREVIEW_HEIGHT})`;
+        rail.style.setProperty("margin-block-end", margin);
+      } else restoreRailMarginBlockEnd();
     }
 
     // Stoat's delegated hover handler updates `preview` after the event has
@@ -1361,7 +1372,6 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       previewSlot.hidden = !visible;
       previewArea.hidden = !visible;
       previewArea.setAttribute("aria-hidden", String(!visible));
-      syncPickerBottomSpace();
     }
 
     const nativePreviewWatch = preview
@@ -1843,7 +1853,7 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
     function setStandardDockHidden(hidden) {
       dockSlot.hidden = hidden;
       standardDock.hidden = hidden;
-      syncPickerBottomSpace();
+      syncDockSpace();
     }
     const categoryBlock = h(
       "div",
@@ -1994,12 +2004,12 @@ ${SIZED_CONTENT}:has(> img:not([${IMAGE_SHOWN}])) {
       dockSlot.hidden = true;
       standardDock.hidden = true;
       hidePreview();
-      restoreRowMarginBlockEnd();
-      if (positionedLayoutParent) {
-        if (originalPosition.value) {
-          layoutParent.style.setProperty("position", originalPosition.value, originalPosition.priority);
+      restoreRailMarginBlockEnd();
+      if (positionedRow) {
+        if (originalRowPosition.value) {
+          row.style.setProperty("position", originalRowPosition.value, originalRowPosition.priority);
         } else {
-          layoutParent.style.removeProperty("position");
+          row.style.removeProperty("position");
         }
       }
       preview?.removeAttribute(nativePreviewAttribute);
