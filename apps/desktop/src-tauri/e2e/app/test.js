@@ -753,6 +753,8 @@
       input,
       rail,
       railList,
+      row: pickerRow,
+      stack: pickerStack,
       grid,
       gridList,
       preview,
@@ -1411,17 +1413,22 @@
 
       // окно выбора эмодзи
       const picker = emojiPicker();
+      const originalRowMarginBlockEnd = picker.row.style.getPropertyValue("margin-block-end");
       document.getElementById("floating").append(picker.base);
       const railButtons = () => picker.rail.querySelectorAll('[data-arachnid-emoji-rail="categories"] .arachnid-emoji-rail-button:not([hidden])');
       const enhanced = await waitFor(() => railButtons().length === 8, 5000, 50);
       await check("окно эмодзи: разделы стандартных эмодзи добавлены в рейку", enhanced, railButtons().length);
 
-      const footer = picker.base.querySelector(".arachnid-emoji-footer");
-      const dockSlot = footer?.querySelector(".arachnid-emoji-dock-slot");
-      const previewSlot = footer?.querySelector(".arachnid-emoji-preview-slot");
+      const dockSlot = picker.base.querySelector(".arachnid-emoji-dock-slot");
+      const previewSlot = picker.base.querySelector(".arachnid-emoji-preview-slot");
       const dockSurface = dockSlot?.querySelector(".arachnid-emoji-dock");
-      const footerPreview = previewSlot?.querySelector(".arachnid-emoji-footer-preview");
+      const previewSurface = previewSlot?.querySelector(".arachnid-emoji-preview-surface");
       const standardButton = dockSurface?.querySelector(".arachnid-emoji-rail-button");
+      const pickerStackBox = () => picker.stack.getBoundingClientRect();
+      const bottomLayerHeight = () => Math.max(
+        dockSlot && !dockSlot.hidden ? dockSlot.getBoundingClientRect().height : 0,
+        previewSlot && !previewSlot.hidden ? previewSlot.getBoundingClientRect().height : 0,
+      );
       const categoryBlock = picker.rail.querySelector('[data-arachnid-emoji-rail="categories"]');
       const buttonShown = await waitFor(
         () => standardButton && dockSurface && dockSlot && !dockSlot.hidden && !dockSurface.hidden,
@@ -1430,12 +1437,12 @@
       );
       await Promise.all(standardButton?.getAnimations().map((animation) => animation.finished) ?? []);
       const railBox = picker.rail.getBoundingClientRect();
-      const footerBox = footer?.getBoundingClientRect();
+      const layoutBox = pickerStackBox();
       const buttonBox = standardButton?.getBoundingClientRect();
       const dockContainerBox = dockSurface?.getBoundingClientRect();
       const dockSlotBox = dockSlot?.getBoundingClientRect();
       const previewSlotBox = previewSlot?.getBoundingClientRect();
-      const previewSurfaceBox = footerPreview?.getBoundingClientRect();
+      const previewSurfaceBox = previewSurface?.getBoundingClientRect();
       const transparentBackground = "rgba(0, 0, 0, 0)";
       const surfaceIsClear = (element) => {
         if (!element) return false;
@@ -1450,7 +1457,7 @@
           style.borderLeftStyle === "none";
       };
       const dockSurfaceStyle = dockSurface && getComputedStyle(dockSurface);
-      const previewSurfaceStyle = footerPreview && getComputedStyle(footerPreview);
+      const previewSurfaceStyle = previewSurface && getComputedStyle(previewSurface);
       const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const gapXsValue = Number.parseFloat(getComputedStyle(picker.preview).getPropertyValue("--gap-xs"));
       const expectedPreviewGap = Number.isFinite(gapXsValue) ? gapXsValue : 4;
@@ -1463,24 +1470,28 @@
         : null;
       const docked = {
         visible: Boolean(buttonShown && standardButton && dockSlot && !dockSlot.hidden && !dockSurface.hidden),
-        unified: Boolean(
-          footer &&
-          dockSlot?.parentElement === footer &&
-          previewSlot?.parentElement === footer &&
+        separateLayers: Boolean(
+          dockSlot &&
+          previewSlot &&
+          dockSlot.parentElement === picker.stack &&
+          previewSlot.parentElement === picker.stack &&
+          dockSlot.nextElementSibling === previewSlot &&
+          getComputedStyle(picker.stack).position !== "static" &&
+          !picker.base.querySelector(".arachnid-emoji-footer") &&
           standardButton?.parentElement === dockSurface &&
           dockSurface?.parentElement === dockSlot &&
-          footerPreview?.parentElement === previewSlot &&
-          footerPreview.contains(picker.preview),
+          previewSurface?.parentElement === previewSlot &&
+          previewSurface.contains(picker.preview),
         ),
         previewInitiallyHidden: Boolean(
           previewSlot?.hidden &&
-          footerPreview?.hidden &&
+          previewSurface?.hidden &&
           previewSurfaceStyle?.display === "none" &&
           previewSurfaceBox?.width === 0 &&
           previewSurfaceBox?.height === 0 &&
           previewSlotBox?.width === 0 &&
           previewSlotBox?.height === 0 &&
-          footerBox?.height > 0,
+          Math.abs(bottomLayerHeight() - expectedPreviewHeight) <= 1,
         ),
         dockSurfaceVisible: Boolean(
           dockSlot &&
@@ -1494,15 +1505,16 @@
         ),
         dockSlotClear: surfaceIsClear(dockSlot),
         previewSlotClear: surfaceIsClear(previewSlot),
-        footerSurfaceClear: surfaceIsClear(footer),
+        separateLayersClear: surfaceIsClear(dockSlot) && surfaceIsClear(previewSlot),
         hitTest: Boolean(dockHit && standardButton?.contains(dockHit)),
-        bottom: footerBox && buttonBox ? Math.round(footerBox.bottom - buttonBox.bottom) : null,
+        bottom: dockSlotBox && buttonBox ? Math.round(dockSlotBox.bottom - buttonBox.bottom) : null,
+        dockLeftOffset: dockSlotBox && layoutBox ? dockSlotBox.left - layoutBox.left : null,
         height: buttonBox && Math.round(buttonBox.height * 10) / 10,
         containerHeight: dockContainerBox && Math.round(dockContainerBox.height * 10) / 10,
         dockSlotHeight: dockSlotBox && Math.round(dockSlotBox.height * 10) / 10,
-        previewHeight: footerBox && Math.round(footerBox.height * 10) / 10,
+        previewHeight: dockSlotBox && Math.round(dockSlotBox.height * 10) / 10,
         hiddenPreviewBox: previewSurfaceBox && { width: previewSurfaceBox.width, height: previewSurfaceBox.height },
-        footerHeight: footerBox && Math.round(footerBox.height * 10) / 10,
+        reservedRowHeight: Math.round(bottomLayerHeight() * 10) / 10,
         iconCenterDelta: buttonBox && standardIconBox
           ? standardIconBox.top + standardIconBox.height / 2 - (buttonBox.top + buttonBox.height / 2)
           : null,
@@ -1520,15 +1532,15 @@
       emptyPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       const emptyNativePreviewHidden = await waitFor(() => {
         const slot = previewSlot?.getBoundingClientRect();
-        const surface = footerPreview?.getBoundingClientRect();
+        const surface = previewSurface?.getBoundingClientRect();
         return Boolean(
           previewSlot?.hidden &&
-          footerPreview?.hidden &&
+          previewSurface?.hidden &&
           slot?.width === 0 &&
           slot?.height === 0 &&
           surface?.width === 0 &&
           surface?.height === 0 &&
-          Math.abs((footer?.getBoundingClientRect().height ?? 0) - expectedPreviewHeight) <= 1,
+          Math.abs(bottomLayerHeight() - expectedPreviewHeight) <= 1,
         );
       }, 1000, 25);
       picker.setNativePreviewUpdatesEnabled(true);
@@ -1538,11 +1550,11 @@
           (element) => element.childElementCount === 0 && /^:[^:\s]+:$/.test(element.textContent.trim()),
         );
         const slot = previewSlot?.getBoundingClientRect();
-        const surface = footerPreview?.getBoundingClientRect();
+        const surface = previewSurface?.getBoundingClientRect();
         return name?.textContent.trim() === ":smile:" &&
           !previewSlot.hidden &&
-          !footerPreview.hidden &&
-          getComputedStyle(footerPreview).display !== "none" &&
+          !previewSurface.hidden &&
+          getComputedStyle(previewSurface).display !== "none" &&
           slot?.height > 0 &&
           Math.abs(surface?.height - slot.height) <= 1
           ? name
@@ -1553,12 +1565,11 @@
       // of the picker, including when an out event is retargeted or missed.
       const nameHiddenWithDockVisible = () =>
         previewSlot?.hidden &&
-        footerPreview?.hidden &&
+        previewSurface?.hidden &&
         picker.preview.hasAttribute("data-arachnid-emoji-hidden") &&
         !dockSlot.hidden &&
         !dockSurface.hidden &&
-        !footer.hidden &&
-        Math.abs(footer.getBoundingClientRect().height - expectedPreviewHeight) <= 1;
+        Math.abs(bottomLayerHeight() - expectedPreviewHeight) <= 1;
       const hoveredCellBox = emptyPreviewCell?.getBoundingClientRect();
       const previousGridScroll = picker.grid.scrollTop;
       emptyPreviewCell?.dispatchEvent(
@@ -1581,7 +1592,7 @@
           image &&
           picker.grid.contains(image) &&
           !previewSlot.hidden &&
-          !footerPreview.hidden &&
+          !previewSurface.hidden &&
           previewImage?.alt === image.alt,
         );
         return hidden || current ? { hidden, current } : null;
@@ -1590,7 +1601,7 @@
       await frame();
       emptyPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       const previewRestoredAfterScroll = await waitFor(
-        () => !previewSlot.hidden && !footerPreview.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        () => !previewSlot.hidden && !previewSurface.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
         1000,
         25,
       );
@@ -1600,7 +1611,7 @@
       const previewHiddenAfterLeave = await waitFor(nameHiddenWithDockVisible, 1000, 25);
       emptyPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       const previewRestoredForPointerMoveTest = await waitFor(
-        () => !previewSlot.hidden && !footerPreview.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        () => !previewSlot.hidden && !previewSurface.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
         1000,
         25,
       );
@@ -1615,7 +1626,7 @@
       const previewHiddenAfterPointerMove = await waitFor(nameHiddenWithDockVisible, 1000, 25);
       emptyPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       const previewRestoredForPickerLeaveTest = await waitFor(
-        () => !previewSlot.hidden && !footerPreview.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        () => !previewSlot.hidden && !previewSurface.hidden && !picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
         1000,
         25,
       );
@@ -1643,7 +1654,7 @@
           previewRestoredForPickerLeaveTest,
           previewHiddenOnPickerLeave,
           dockRemainsVisible: !dockSlot.hidden && !dockSurface.hidden,
-          footerHeight: footer?.getBoundingClientRect().height,
+          reservedRowHeight: bottomLayerHeight(),
           expectedPreviewHeight,
         },
       );
@@ -1668,28 +1679,27 @@
       const dockSurfaceHidden = await waitFor(() => {
         const surfaceBox = dockSurface?.getBoundingClientRect();
         const slotBox = dockSlot?.getBoundingClientRect();
-        const footerBox = footer?.getBoundingClientRect();
+        const previewSlotBox = previewSlot?.getBoundingClientRect();
         return Boolean(
           dockSlot?.hidden &&
           getComputedStyle(dockSlot).display === "none" &&
           dockSurface?.hidden &&
           getComputedStyle(dockSurface).display === "none" &&
+          previewSlot?.hidden &&
           surfaceBox?.width === 0 &&
           surfaceBox?.height === 0 &&
           slotBox?.width === 0 &&
           slotBox?.height === 0 &&
-          footer?.hidden &&
-          getComputedStyle(footer).display === "none" &&
-          footerBox?.width === 0 &&
-          footerBox?.height === 0 &&
+          previewSlotBox?.width === 0 &&
+          previewSlotBox?.height === 0 &&
+          picker.row.style.getPropertyValue("margin-block-end") === originalRowMarginBlockEnd &&
           surfaceIsClear(dockSlot) &&
-          surfaceIsClear(footer),
+          surfaceIsClear(previewSlot),
         );
       }, 1000, 25);
 
-      // Keep the preview anchored in the right-hand column when the quick-jump
-      // button is absent. Its old 40 px left slot stays empty rather than being
-      // reused by the name panel, which would make the panel jump left.
+      // The preview and quick-jump button are separate layers. The preview
+      // keeps a fixed 40 px left inset even while the button layer is absent.
       const dockHiddenPreviewCell = await waitFor(
         () => picker.grid.querySelector(".arachnid-emoji-standard .arachnid-emoji-cell:not([hidden])"),
         3000,
@@ -1698,29 +1708,30 @@
       const dockHiddenPreviewExpectedName = dockHiddenPreviewCell?.title;
       dockHiddenPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
       const dockHiddenPreviewShown = await waitFor(() => {
-        const activePreview = footerPreview?.querySelector(".arachnid-emoji-preview");
+        const activePreview = previewSurface?.querySelector(".arachnid-emoji-preview");
         const activeName = activePreview?.querySelector(":scope > span");
         const slotBox = previewSlot?.getBoundingClientRect();
-        const surfaceBox = footerPreview?.getBoundingClientRect();
-        const footerBox = footer?.getBoundingClientRect();
+        const surfaceBox = previewSurface?.getBoundingClientRect();
+        const stackBox = pickerStackBox();
         const dockSlotBox = dockSlot?.getBoundingClientRect();
         const nameBox = activeName?.getBoundingClientRect();
-        const slotLeftOffset = slotBox && footerBox ? slotBox.left - footerBox.left : null;
-        const expectedRightWidth = footerBox ? footerBox.width - 40 : null;
+        const slotLeftOffset = slotBox ? slotBox.left - stackBox.left : null;
+        const expectedRightWidth = stackBox.width - 40;
+        const reservedRowMargin = Number.parseFloat(getComputedStyle(picker.row).marginBlockEnd);
         return Boolean(
           dockSlot?.hidden &&
           dockSurface?.hidden &&
-          !footer?.hidden &&
           !previewSlot?.hidden &&
-          !footerPreview?.hidden &&
+          !previewSurface?.hidden &&
           activeName?.textContent.trim() === dockHiddenPreviewExpectedName &&
           activePreview?.querySelector("img")?.alt === dockHiddenPreviewCell?.querySelector("img")?.alt &&
-          footerBox?.width > 200 &&
+          stackBox.width > 200 &&
           slotBox?.width > 200 &&
           Math.abs(slotLeftOffset - 40) <= 1 &&
           Math.abs(slotBox.width - expectedRightWidth) <= 1 &&
           Math.abs(surfaceBox?.left - slotBox.left) <= 1 &&
           Math.abs(surfaceBox?.width - expectedRightWidth) <= 1 &&
+          Math.abs(reservedRowMargin - expectedPreviewHeight) <= 1 &&
           nameBox?.width > 20 &&
           dockSlotBox?.width === 0 &&
           dockSlotBox?.height === 0,
@@ -1732,25 +1743,32 @@
               slotWidth: slotBox.width,
               surfaceWidth: surfaceBox.width,
               expectedRightWidth,
-              footerWidth: footerBox.width,
+              stackWidth: stackBox.width,
+              reservedRowMargin,
             }
           : null;
       }, 1500, 25);
       dockHiddenPreviewCell?.dispatchEvent(
         new PointerEvent("pointerout", { bubbles: true, relatedTarget: picker.base }),
       );
-      const dockHiddenFooterCollapsed = await waitFor(
-        () => footer?.hidden && footer.getBoundingClientRect().height === 0 && previewSlot?.hidden && footerPreview?.hidden,
-        1000,
-        25,
-      );
+      const hiddenPreviewReleasesSpace = await waitFor(() => {
+        const previewBox = previewSlot?.getBoundingClientRect();
+        return dockSlot?.hidden &&
+          previewSlot?.hidden &&
+          previewSurface?.hidden &&
+          previewBox?.width === 0 &&
+          previewBox?.height === 0 &&
+          bottomLayerHeight() === 0 &&
+          picker.row.style.getPropertyValue("margin-block-end") === originalRowMarginBlockEnd;
+      }, 1000, 25);
       await check(
-        "окно эмодзи: без кнопки preview остаётся справа от пустого слота кнопки и отдельно скрывается при уходе",
-        dockSurfaceHidden && Boolean(dockHiddenPreviewShown) && dockHiddenFooterCollapsed,
+        "окно эмодзи: кнопка и preview независимы; preview остаётся в правой колонке и освобождает место при скрытии",
+        dockSurfaceHidden && Boolean(dockHiddenPreviewShown) && hiddenPreviewReleasesSpace,
         {
+          separateLayers: docked.separateLayers,
           dockSurfaceHidden,
           dockHiddenPreviewShown,
-          dockHiddenFooterCollapsed,
+          hiddenPreviewReleasesSpace,
           expectedName: dockHiddenPreviewExpectedName,
         },
       );
@@ -1765,19 +1783,20 @@
       await check(
         "окно эмодзи: кнопка стандартных внизу, переводит к разделам и возвращается при прокрутке вверх",
         docked.visible &&
-          docked.unified &&
+          docked.separateLayers &&
           docked.previewInitiallyHidden &&
           docked.dockSurfaceVisible &&
           docked.dockSlotClear &&
           docked.previewSlotClear &&
-          docked.footerSurfaceClear &&
+          docked.separateLayersClear &&
           docked.hitTest &&
           edgeDockAvailable &&
           docked.bottom === 0 &&
+          Math.abs(docked.dockLeftOffset) <= 1 &&
           Math.abs(docked.height - docked.previewHeight) <= 1 &&
           Math.abs(docked.containerHeight - docked.previewHeight) <= 1 &&
           Math.abs(docked.dockSlotHeight - docked.previewHeight) <= 1 &&
-          Math.abs(docked.footerHeight - docked.previewHeight) <= 1 &&
+          Math.abs(docked.reservedRowHeight - docked.previewHeight) <= 1 &&
           Math.abs(docked.height - expectedPreviewHeight) <= 1 &&
           Math.abs(docked.iconCenterDelta - expectedPreviewNudge) <= 1 &&
           docked.width === 40 &&
@@ -1929,7 +1948,7 @@
             Boolean(avatar) === server &&
             !picker.preview.hasAttribute("data-arachnid-emoji-hidden") &&
             !previewSlot.hidden &&
-            !footerPreview.hidden
+            !previewSurface.hidden
             ? name
             : null;
         }, 3000, 25);
@@ -2018,13 +2037,13 @@
       const ownPreviewDockHeightDelta = ownPreviewRect && ownPreviewDockRect
         ? Math.abs(ownPreviewRect.height - ownPreviewDockRect.height)
         : null;
-      const previewSurfaceOnHover = footerPreview && getComputedStyle(footerPreview);
-      const previewSurfaceOnHoverBox = footerPreview?.getBoundingClientRect();
+      const previewSurfaceOnHover = previewSurface && getComputedStyle(previewSurface);
+      const previewSurfaceOnHoverBox = previewSurface?.getBoundingClientRect();
       const previewSlotOnHoverBox = previewSlot?.getBoundingClientRect();
       const visibleOnHover = Boolean(
         previewSurfaceOnHover &&
         !previewSlot.hidden &&
-        !footerPreview.hidden &&
+        !previewSurface.hidden &&
         previewSurfaceOnHover.display !== "none" &&
         previewSurfaceOnHover.backgroundColor !== transparentBackground &&
         previewSurfaceOnHover.boxShadow !== "none" &&
@@ -2032,8 +2051,7 @@
         previewSurfaceOnHoverBox?.height > 0 &&
         Math.abs(previewSurfaceOnHoverBox.width - previewSlotOnHoverBox?.width) <= 1 &&
         Math.abs(previewSurfaceOnHoverBox.height - previewSlotOnHoverBox?.height) <= 1 &&
-        surfaceIsClear(previewSlot) &&
-        surfaceIsClear(footer),
+        surfaceIsClear(previewSlot),
       );
       const previewStates = [plainPreviewMetrics, favouritePreviewMetrics, sourcePreviewMetrics, favouriteSourcePreviewMetrics];
       const nameYSpread = Math.max(
@@ -2148,21 +2166,21 @@
       standardPreviewCell?.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: picker.base }));
       const hiddenOnLeave = await waitFor(
         () => {
-          const surfaceStyle = footerPreview && getComputedStyle(footerPreview);
-          const surfaceBox = footerPreview?.getBoundingClientRect();
+          const surfaceStyle = previewSurface && getComputedStyle(previewSurface);
+          const surfaceBox = previewSurface?.getBoundingClientRect();
           const slotBox = previewSlot?.getBoundingClientRect();
-          const footerHeight = footer?.getBoundingClientRect().height;
           return Boolean(
             previewSlot?.hidden &&
-            footerPreview?.hidden &&
+            previewSurface?.hidden &&
+            !dockSlot.hidden &&
+            !dockSurface.hidden &&
             surfaceStyle?.display === "none" &&
             surfaceBox?.width === 0 &&
             surfaceBox?.height === 0 &&
             slotBox?.width === 0 &&
             slotBox?.height === 0 &&
-            Math.abs(footerHeight - expectedPreviewHeight) <= 1 &&
+            Math.abs(bottomLayerHeight() - expectedPreviewHeight) <= 1 &&
             surfaceIsClear(previewSlot) &&
-            surfaceIsClear(footer) &&
             ownPreview?.hasAttribute("data-arachnid-emoji-hidden") &&
             picker.preview.hasAttribute("data-arachnid-emoji-hidden"),
           );
