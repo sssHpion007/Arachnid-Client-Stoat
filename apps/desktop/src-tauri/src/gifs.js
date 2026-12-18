@@ -159,6 +159,20 @@ html[data-arachnid-gif-star-position="hidden"] [data-arachnid-gif-star] { displa
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
 }
+.arachnid-gifs-tile > .arachnid-gifs-tile-star {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  margin: var(--gap-lg, 16px);
+  padding: var(--gap-sm, 4px);
+  border: 0;
+  border-radius: var(--borderRadius-sm, 4px);
+  background: var(--md-sys-color-surface-container-high, Canvas);
+  color: var(--md-sys-color-on-surface, CanvasText);
+  cursor: pointer;
+}
+.arachnid-gifs-tile:is(:hover, :focus-within) > .arachnid-gifs-tile-star { display: flex; }
+.arachnid-gifs-tile-star > span { font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0; }
 .arachnid-gifs-grid > .arachnid-gifs-tile {
   position: absolute;
   left: 0;
@@ -1307,6 +1321,25 @@ html[data-arachnid-gif-star-position="hidden"] [data-arachnid-gif-star] { displa
       "data-id": favorite.id,
     });
     fillTile(tile, favorite);
+    const star = h("button", {
+      type: "button",
+      class: "arachnid-gifs-tile-star",
+      title: text.remove,
+      "aria-label": text.remove,
+      "data-arachnid-gif-star": true,
+    }, icon("star"));
+    // A star click must not start dragging or send the GIF from the tile.
+    for (const type of ["pointerdown", "mousedown", "pointerup"]) {
+      star.addEventListener(type, (event) => event.stopPropagation());
+    }
+    star.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+    });
+    star.addEventListener("click", (event) => {
+      event.stopPropagation();
+      removeFavorite(tile.favorite).then(() => toast(text.removed), failure);
+    });
+    tile.append(star);
     tile.addEventListener("pointerenter", () => startLive(tile));
     tile.addEventListener("pointerleave", () => stopLive(tile));
     return tile;

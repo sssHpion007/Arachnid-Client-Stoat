@@ -2818,6 +2818,7 @@
         Boolean(initialSync) && Boolean(tileOf(accountUrl)),
         { loaded: Boolean(initialSync), nativeCategory: nativeCategory.textContent, tile: tileOf(accountUrl)?.favorite?.url },
       );
+      const favoriteStarProbe = tileOf(accountUrl)?.cloneNode(true);
       const nativeEmojiFavorite = window.__arachnidEmojiFavorites?.has("joy") ?? null;
       await check(
         "эмодзи-плагин читает Favourites из того же аккаунтного sync-раздела Stoat",
@@ -3203,14 +3204,24 @@
       const favoritesMenu = document.querySelector(".arachnid-gifs-menu");
       const items = favoritesMenu ? favoritesMenu.querySelectorAll(".arachnid-gifs-menu-item") : [];
       await check("меню избранного: шесть действий", items.length === 6, items.length);
-      items[items.length - 1]?.click();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      const removeStar = tileByUrl(`${gif}?pes`)?.querySelector(".arachnid-gifs-tile-star");
+      const starTile = removeStar?.closest(".arachnid-gifs-tile");
+      const [starX, starY] = center(starTile);
+      if (removeStar) {
+        pointer(removeStar, "pointerdown", starX, starY);
+        pointer(document.body, "pointermove", starX + 20, starY + 20);
+        pointer(removeStar, "pointerup", starX + 20, starY + 20);
+      }
+      const starDidNotDrag = starTile && !starTile.hasAttribute("data-dragging");
+      removeStar?.click();
       const removed = await waitFor(async () => {
         const state = await syncState();
         return !state.data.gifs.some((item) => item.url === `${gif}?pes`) ? state : null;
       }, 8000, 50);
       await check(
-        "GIF удалена из account-sync, остальные ссылки и избранные эмодзи сохранены",
-        Boolean(removed) &&
+        "звезда удаляет GIF из account-sync без перетаскивания, сохраняя остальные данные",
+        Boolean(removeStar && starDidNotDrag && removed) &&
           removed.data.gifs.length === 3 &&
           removed.data.gifs.some((item) => item.url === page) &&
           removed.data.gifs.some((item) => item.url === accountUrl) &&
@@ -6923,6 +6934,11 @@ ${sidebarGroup("", [
       unrelatedStar.querySelector("video").remove();
       document.body.append(chatStarHolder, unrelatedStar);
       document.getElementById("floating").append(pickerStarHolder);
+      if (favoriteStarProbe) {
+        favoriteStarProbe.style.cssText = "position:relative;width:140px;height:100px;translate:none";
+        document.getElementById("floating").append(favoriteStarProbe);
+      }
+      const favoriteTileStar = favoriteStarProbe?.querySelector(".arachnid-gifs-tile-star");
       const chatStar = chatStarHolder.querySelector('[role="button"]');
       const pickerStar = pickerStarHolder.querySelector('[role="button"]');
       const markedStars = await waitFor(() => chatStar.hasAttribute("data-arachnid-gif-star") &&
@@ -6957,16 +6973,27 @@ ${sidebarGroup("", [
           media.style.height = "70px";
           resized = Boolean(await waitFor(() => fits(chatStarHolder, chatStar), 3000, 25));
         }
-        positionResults.push({ position, applied: Boolean(applied), resized, chat: fits(chatStarHolder, chatStar), picker: fits(pickerStarHolder, pickerStar) });
+        favoriteStarProbe?.focus({ preventScroll: true });
+        const favoriteStyle = favoriteTileStar && getComputedStyle(favoriteTileStar);
+        const favoriteBox = favoriteStarProbe?.getBoundingClientRect();
+        const favoriteIcon = favoriteTileStar?.getBoundingClientRect();
+        const margin = favoriteStyle ? parseFloat(favoriteStyle.marginTop) || 0 : 0;
+        const favorite = Boolean(favoriteStyle && (position === "hidden"
+          ? favoriteStyle.display === "none"
+          : favoriteStyle.display !== "none" && favoriteBox && favoriteIcon &&
+            Math.abs(position.startsWith("top") ? favoriteIcon.top - favoriteBox.top - margin : favoriteBox.bottom - favoriteIcon.bottom - margin) <= 1 &&
+            Math.abs(position.endsWith("left") ? favoriteIcon.left - favoriteBox.left - margin : favoriteBox.right - favoriteIcon.right - margin) <= 1));
+        positionResults.push({ position, applied: Boolean(applied), resized, chat: fits(chatStarHolder, chatStar), picker: fits(pickerStarHolder, pickerStar), favorite });
       }
       await check(
         "настройка положения звезды GIF работает в чате и picker, не затрагивая другие звёзды",
-        Boolean(markedStars && starSelect && positionResults.every((result) => result.applied && result.resized && result.chat && result.picker) &&
+        Boolean(markedStars && starSelect && positionResults.every((result) => result.applied && result.resized && result.chat && result.picker && result.favorite) &&
           !unrelatedStar.querySelector('[role="button"]').hasAttribute("data-arachnid-gif-star")),
         { markedStars, positionResults },
       );
       chatStarHolder.remove();
       pickerStarHolder.remove();
+      favoriteStarProbe?.remove();
       unrelatedStar.remove();
       const qolDescribedRows = [...qolDialog.querySelectorAll(".arachnid-column:has(> .arachnid-setting-hint)")];
       const qolCardMetrics = qolDescribedRows.map((row) => {
