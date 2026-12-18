@@ -22,6 +22,7 @@
   const HOME_ACTIVE = "data-arachnid-home-active";
   const HOME_DM_HEADING = "data-arachnid-home-dm-heading";
   const HOME_DM_LIST = "data-arachnid-home-dm-list";
+  const HOME_TOOLBAR = "data-arachnid-home-toolbar";
   const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
   const SERVER_BANNER = "data-arachnid-server-banner";
   const SERVER_LIST = "data-arachnid-server-list";
@@ -60,6 +61,9 @@
   let navigationResizeObserver = null;
   let navigationRoot = null;
   let navigationPanel = null;
+  let homeToolbar = null;
+  let homeSources = [];
+  let homeSignatures = [];
   let floatingObserver = null;
   let floatingRoot = null;
   let newMessagesResizeObserver = null;
@@ -879,6 +883,13 @@
     syncNavigation();
   }
 
+  function clearHomeToolbar() {
+    homeToolbar?.remove();
+    homeToolbar = null;
+    homeSources = [];
+    homeSignatures = [];
+  }
+
   function syncHomeNavigation(mainBar) {
     const panel = mainBar?.querySelector(".channel_bar.home");
     const list = panel?.firstElementChild?.firstElementChild;
@@ -890,11 +901,57 @@
       friends?.matches('a[href="/friends"]') &&
       spacer1?.tagName === "DIV" && spacer2?.tagName === "DIV" &&
       notes?.matches("a, div") && heading && dmHeading;
-    const nav = valid ? [home, friends, notes] : [];
+    const body = mainBar?.nextElementSibling;
+    const canShow = valid && body?.classList.contains("app_body");
+    const nav = canShow ? [home, friends, notes] : [];
     const path = normalizedRoute();
     const active = nav.find((item) => item.tagName === "A" && channelPath(item) === path);
+    if (!canShow) {
+      clearHomeToolbar();
+    } else {
+      if (!homeToolbar || homeToolbar.parentElement !== body) {
+        clearHomeToolbar();
+        homeToolbar = document.createElement("nav");
+        homeToolbar.setAttribute(HOME_TOOLBAR, "");
+        homeToolbar.setAttribute("aria-label", "Home navigation");
+        for (let index = 0; index < 3; index++) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.addEventListener("click", () => homeSources[index]?.click());
+          homeToolbar.append(button);
+        }
+        body.prepend(homeToolbar);
+      }
+      homeSources = nav;
+      for (let index = 0; index < nav.length; index++) {
+        const source = nav[index];
+        const button = homeToolbar.children[index];
+        // Clone visual content only. The original control owns every action,
+        // including saved-notes creation and Solid's client-side navigation.
+        const signature = source.innerHTML;
+        if (homeSignatures[index] !== signature) {
+          const content = [...source.childNodes]
+            .filter((child) => child.nodeType !== Node.COMMENT_NODE && child.localName !== "md-ripple")
+            .map((child) => child.cloneNode(true));
+          for (const item of content) {
+            if (item.nodeType !== Node.ELEMENT_NODE) continue;
+            item.removeAttribute("id");
+            item.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+          }
+          button.replaceChildren(...content);
+          homeSignatures[index] = signature;
+        }
+        if (source === active) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+      const selected = nav.indexOf(active);
+      if (selected < 0) homeToolbar.removeAttribute("data-active");
+      else if (homeToolbar.getAttribute("data-active") !== String(selected)) {
+        homeToolbar.setAttribute("data-active", String(selected));
+      }
+    }
     const marked = [
-      [HOME_LIST, valid ? [list] : []],
+      [HOME_LIST, canShow ? [list] : []],
       [HOME_NAV, nav],
       [HOME_ACTIVE, active ? [active] : []],
       [HOME_DM_HEADING, valid ? [dmHeading] : []],
@@ -928,6 +985,7 @@
         navigationObserver.observe(mainBar, {
           childList: true,
           subtree: true,
+          characterData: true,
           attributes: true,
           attributeFilter: ["class", "href", "src", "srcset", "style", "aria-label", "alt"],
         });
@@ -1219,6 +1277,7 @@
     navigationResizeObserver = null;
     navigationRoot = null;
     navigationPanel = null;
+    clearHomeToolbar();
     clearPendingWindowServerTitle();
     clearWindowServerTitle();
     clearNewMessagesWidth();

@@ -5261,9 +5261,17 @@ ${sidebarGroup("", [
       // Reproduce for-web's HomeSidebar without moving its original controls or
       // changing the virtual list's scroll target, including the no-notes case.
       const homeRouteBeforeProbe = `${location.pathname}${location.search}${location.hash}`;
+      const homeLayoutProbe = document.createElement("div");
+      homeLayoutProbe.style.cssText = "position:fixed;left:-10000px;top:0;display:flex;width:1000px;height:360px;--gap-md:8px;--layout-width-channel-sidebar:240px;--md-sys-color-outline-variant:rgb(80 80 80);--md-sys-color-surface-container-lowest:rgb(20 20 20);--md-sys-color-surface:rgb(30 30 30);--md-sys-color-on-surface:rgb(240 240 240);--md-sys-color-primary:rgb(100 220 190);--md-sys-color-on-primary:rgb(0 0 0);";
       const homeMainProbe = document.createElement("div");
       homeMainProbe.className = "main_bar";
-      homeMainProbe.style.cssText = "position:fixed;left:-10000px;top:0;display:flex;width:320px;height:360px;--gap-md:8px;--layout-width-channel-sidebar:240px;--md-sys-color-outline-variant:rgb(80 80 80);--md-sys-color-surface-container-lowest:rgb(20 20 20);--md-sys-color-surface:rgb(30 30 30);--md-sys-color-on-surface:rgb(240 240 240);--md-sys-color-primary:rgb(100 220 190);--md-sys-color-on-primary:rgb(0 0 0);";
+      homeMainProbe.style.cssText = "display:flex;flex:none;";
+      const homeAppProbe = document.createElement("div");
+      homeAppProbe.className = "app_body";
+      homeAppProbe.style.cssText = "display:flex;flex:1;min-width:0;";
+      const homeContentProbe = document.createElement("div");
+      homeContentProbe.style.cssText = "width:100%;min-height:0;";
+      homeAppProbe.append(homeContentProbe);
       const homeRailProbe = document.createElement("div");
       homeRailProbe.style.width = "56px";
       const homePanelProbe = document.createElement("div");
@@ -5298,56 +5306,66 @@ ${sidebarGroup("", [
       homeScrollProbe.append(homeListProbe);
       homePanelProbe.append(homeScrollProbe);
       homeMainProbe.append(homeRailProbe, homePanelProbe);
+      homeLayoutProbe.append(homeMainProbe, homeAppProbe);
       try {
         history.replaceState(null, "", "/app");
-        document.body.prepend(homeMainProbe);
+        document.body.prepend(homeLayoutProbe);
         const homeMarked = await waitFor(() => homeListProbe.hasAttribute("data-arachnid-home-list"), 2000, 25);
         await frame();
-        const homeBox = homeLinkProbe.getBoundingClientRect();
-        const friendsBox = friendsLinkProbe.getBoundingClientRect();
-        const notesBox = notesLinkProbe.getBoundingClientRect();
-        const dmBox = dmHeadingProbe.getBoundingClientRect();
+        const toolbarProbe = homeAppProbe.querySelector("[data-arachnid-home-toolbar]");
+        const toolbarBox = toolbarProbe.getBoundingClientRect();
+        const sidebarBox = homePanelProbe.getBoundingClientRect();
+        const contentBox = homeContentProbe.getBoundingClientRect();
+        const buttonBoxes = [...toolbarProbe.children].map((item) => item.getBoundingClientRect());
+        let homeClicks = 0;
+        homeLinkProbe.addEventListener("click", (event) => { event.preventDefault(); homeClicks++; });
+        toolbarProbe.children[0].click();
         const homeMetrics = {
           marked: Boolean(homeMarked),
-          navCount: homeListProbe.querySelectorAll(":scope > [data-arachnid-home-nav]").length,
-          initialActive: homeLinkProbe.hasAttribute("data-arachnid-home-active"),
-          gaps: [friendsBox.top - homeBox.bottom, notesBox.top - friendsBox.bottom, dmBox.top - notesBox.bottom],
-          heights: [homeBox.height, friendsBox.height, notesBox.height],
-          navRadius: getComputedStyle(homeListProbe, "::before").borderTopLeftRadius,
-          dmRadius: getComputedStyle(dmHeadingProbe).borderTopLeftRadius,
-          badgePresent: badgeProbe.parentElement === friendsLinkProbe,
+          originalControlsHidden: [homeLinkProbe, friendsLinkProbe, notesLinkProbe].every((item) => getComputedStyle(item).display === "none"),
+          toolbarOnRight: toolbarBox.left >= sidebarBox.right,
+          toolbarAboveContent: toolbarBox.bottom <= contentBox.top,
+          horizontalButtons: buttonBoxes.every((box) => Math.abs(box.top - buttonBoxes[0].top) < 0.1 && Math.abs(box.height - buttonBoxes[0].height) < 0.1) && buttonBoxes[0].right <= buttonBoxes[1].left && buttonBoxes[1].right <= buttonBoxes[2].left,
+          initialActive: toolbarProbe.children[0].getAttribute("aria-current") === "page",
+          clickForwarded: homeClicks === 1,
+          badgePresent: toolbarProbe.children[1].textContent.includes("2 requests"),
           dmStillInScrollTarget: homeScrollProbe.contains(dmLinkProbe),
           scrollable: homeScrollProbe.scrollHeight > homeScrollProbe.clientHeight,
         };
         history.replaceState(null, "", "/friends");
         window.dispatchEvent(new PopStateEvent("popstate"));
-        homeMetrics.friendsActive = friendsLinkProbe.hasAttribute("data-arachnid-home-active");
+        homeMetrics.friendsActive = toolbarProbe.children[1].getAttribute("aria-current") === "page";
         history.replaceState(null, "", "/channel/e2e-notes");
         window.dispatchEvent(new PopStateEvent("popstate"));
-        homeMetrics.notesActive = notesLinkProbe.hasAttribute("data-arachnid-home-active");
+        homeMetrics.notesActive = toolbarProbe.children[2].getAttribute("aria-current") === "page";
         history.replaceState(null, "", "/channel/e2e-dm");
         window.dispatchEvent(new PopStateEvent("popstate"));
-        homeMetrics.dmHasNoNavSelection = !homeListProbe.querySelector("[data-arachnid-home-active]");
+        homeMetrics.dmHasNoNavSelection = !toolbarProbe.querySelector('[aria-current="page"]');
         let fallbackClicks = 0;
         const notesFallbackProbe = document.createElement("div");
         notesFallbackProbe.textContent = "Saved Notes";
         notesFallbackProbe.addEventListener("click", () => fallbackClicks++);
         notesLinkProbe.replaceWith(notesFallbackProbe);
         await waitFor(() => notesFallbackProbe.hasAttribute("data-arachnid-home-nav"), 2000, 25);
-        notesFallbackProbe.click();
+        toolbarProbe.children[2].click();
         homeMetrics.fallbackMarked = notesFallbackProbe.hasAttribute("data-arachnid-home-nav");
         homeMetrics.fallbackClicks = fallbackClicks;
-        await check("беседы: отдельная навигация, выбор и виртуальный список сообщений",
-          homeMetrics.marked && homeMetrics.navCount === 3 && homeMetrics.initialActive &&
-          homeMetrics.heights.every((height) => Math.abs(height - 46) < 0.1) &&
-          Math.abs(homeMetrics.gaps[0]) < 0.1 && Math.abs(homeMetrics.gaps[1]) < 0.1 &&
-          Math.abs(homeMetrics.gaps[2] - 13) < 0.1 && homeMetrics.navRadius === homeMetrics.dmRadius &&
-          homeMetrics.badgePresent && homeMetrics.dmStillInScrollTarget && homeMetrics.scrollable &&
-          homeMetrics.friendsActive && homeMetrics.notesActive && homeMetrics.dmHasNoNavSelection &&
-          homeMetrics.fallbackMarked && homeMetrics.fallbackClicks === 1,
+        badgeProbe.textContent = "3 requests";
+        await waitFor(() => toolbarProbe.children[1].textContent.includes("3 requests"), 2000, 25);
+        homeMetrics.badgeUpdates = toolbarProbe.children[1].textContent.includes("3 requests");
+        homePanelProbe.remove();
+        await waitFor(() => !homeAppProbe.querySelector("[data-arachnid-home-toolbar]"), 2000, 25);
+        homeMetrics.toolbarRemovedOnLeavingHome = !homeAppProbe.querySelector("[data-arachnid-home-toolbar]");
+        await check("беседы: горизонтальная навигация над контентом и отдельный список сообщений",
+          homeMetrics.marked && homeMetrics.originalControlsHidden && homeMetrics.toolbarOnRight &&
+          homeMetrics.toolbarAboveContent && homeMetrics.horizontalButtons && homeMetrics.initialActive &&
+          homeMetrics.clickForwarded && homeMetrics.badgePresent && homeMetrics.dmStillInScrollTarget &&
+          homeMetrics.scrollable && homeMetrics.friendsActive && homeMetrics.notesActive &&
+          homeMetrics.dmHasNoNavSelection && homeMetrics.fallbackMarked && homeMetrics.fallbackClicks === 1 &&
+          homeMetrics.badgeUpdates && homeMetrics.toolbarRemovedOnLeavingHome,
           homeMetrics, { measured: true });
       } finally {
-        homeMainProbe.remove();
+        homeLayoutProbe.remove();
         history.replaceState(null, "", homeRouteBeforeProbe);
         window.dispatchEvent(new PopStateEvent("popstate"));
       }
