@@ -5348,8 +5348,11 @@ ${sidebarGroup("", [
         history.replaceState(null, "", "/app");
         window.dispatchEvent(new PopStateEvent("popstate"));
         await frame();
-        homeMetrics.homeAnimationTarget = toolbarProbe.getAttribute("data-position") === "0" &&
-          getComputedStyle(toolbarProbe, "::before").transitionDuration !== "0s";
+        homeMetrics.homeAnimationPosition = toolbarProbe.getAttribute("data-position");
+        homeMetrics.homeAnimationDuration = getComputedStyle(toolbarProbe, "::before").transitionDuration;
+        homeMetrics.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        homeMetrics.homeAnimationTarget = homeMetrics.homeAnimationPosition === "0" &&
+          (homeMetrics.reducedMotion || homeMetrics.homeAnimationDuration !== "0s");
         const toggleProbe = document.querySelector("body > [data-arachnid-home-toggle]");
         toggleProbe.click();
         await frame();
