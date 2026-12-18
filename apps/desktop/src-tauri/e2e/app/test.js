@@ -5312,7 +5312,7 @@ ${sidebarGroup("", [
         document.body.prepend(homeLayoutProbe);
         const homeMarked = await waitFor(() => homeListProbe.hasAttribute("data-arachnid-home-list"), 2000, 25);
         await frame();
-        const toolbarProbe = homeAppProbe.querySelector("[data-arachnid-home-toolbar]");
+        const toolbarProbe = document.querySelector("body > [data-arachnid-home-toolbar]");
         const toolbarBox = toolbarProbe.getBoundingClientRect();
         const sidebarBox = homePanelProbe.getBoundingClientRect();
         const contentBox = homeContentProbe.getBoundingClientRect();
@@ -5353,16 +5353,29 @@ ${sidebarGroup("", [
         badgeProbe.textContent = "3 requests";
         await waitFor(() => toolbarProbe.children[1].textContent.includes("3 requests"), 2000, 25);
         homeMetrics.badgeUpdates = toolbarProbe.children[1].textContent.includes("3 requests");
+        // Simulate repeated SPA route reconciliation: the app-owned range must
+        // contain exactly one page, while our toolbar remains outside it.
+        homeMetrics.toolbarOutsideManagedRoot = toolbarProbe.parentElement === document.body && !homeAppProbe.contains(toolbarProbe);
+        for (const page of ["home", "friends", "notes", "friends", "home"]) {
+          const nextPage = document.createElement("div");
+          nextPage.dataset.e2eHomePage = page;
+          nextPage.style.cssText = "width:100%;min-height:0;";
+          homeAppProbe.replaceChildren(nextPage);
+          await frame();
+        }
+        homeMetrics.singlePageAfterSwitches = homeAppProbe.children.length === 1 && homeAppProbe.firstElementChild?.dataset.e2eHomePage === "home";
+        homeMetrics.toolbarSurvivedSwitches = toolbarProbe.isConnected;
         homePanelProbe.remove();
-        await waitFor(() => !homeAppProbe.querySelector("[data-arachnid-home-toolbar]"), 2000, 25);
-        homeMetrics.toolbarRemovedOnLeavingHome = !homeAppProbe.querySelector("[data-arachnid-home-toolbar]");
+        await waitFor(() => !document.querySelector("body > [data-arachnid-home-toolbar]"), 2000, 25);
+        homeMetrics.toolbarRemovedOnLeavingHome = !document.querySelector("body > [data-arachnid-home-toolbar]");
         await check("беседы: горизонтальная навигация над контентом и отдельный список сообщений",
           homeMetrics.marked && homeMetrics.originalControlsHidden && homeMetrics.toolbarOnRight &&
           homeMetrics.toolbarAboveContent && homeMetrics.horizontalButtons && homeMetrics.initialActive &&
           homeMetrics.clickForwarded && homeMetrics.badgePresent && homeMetrics.dmStillInScrollTarget &&
           homeMetrics.scrollable && homeMetrics.friendsActive && homeMetrics.notesActive &&
           homeMetrics.dmHasNoNavSelection && homeMetrics.fallbackMarked && homeMetrics.fallbackClicks === 1 &&
-          homeMetrics.badgeUpdates && homeMetrics.toolbarRemovedOnLeavingHome,
+          homeMetrics.badgeUpdates && homeMetrics.toolbarOutsideManagedRoot && homeMetrics.singlePageAfterSwitches &&
+          homeMetrics.toolbarSurvivedSwitches && homeMetrics.toolbarRemovedOnLeavingHome,
           homeMetrics, { measured: true });
       } finally {
         homeLayoutProbe.remove();

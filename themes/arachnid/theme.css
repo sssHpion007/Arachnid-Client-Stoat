@@ -1189,32 +1189,28 @@
     display: none !important;
   }
 
-  .app_body:has(> [data-arachnid-home-toolbar]) {
-    flex-direction: column;
+  /* Reserve the top row without adding nodes to Stoat's managed page range. */
+  .app_body[data-arachnid-home-body] {
+    box-sizing: border-box;
+    padding-block-start: calc(56px + var(--arachnid-container-gap));
     padding-left: 0 !important;
     background: transparent !important;
   }
-  .app_body:has(> [data-arachnid-home-toolbar]) > :not([data-arachnid-home-toolbar]) {
-    flex: 1 1 auto;
-    min-height: 0;
-    min-width: 0;
-  }
-  .app_body > [data-arachnid-home-toolbar] {
-    position: relative;
+  body > [data-arachnid-home-toolbar] {
+    position: fixed;
+    z-index: 10;
     isolation: isolate;
     box-sizing: border-box;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    flex: 0 0 56px;
-    width: min(720px, calc(100% - 2 * var(--arachnid-container-gap)));
     height: 56px;
-    margin: var(--arachnid-container-gap) var(--arachnid-container-gap) 0;
     padding: 5px;
     border: 1px solid var(--arachnid-container-outline);
     border-radius: var(--arachnid-container-radius);
     background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
   }
-  .app_body > [data-arachnid-home-toolbar]::before {
+  body > [data-arachnid-home-toolbar][hidden] { display: none; }
+  body > [data-arachnid-home-toolbar]::before {
     content: "";
     position: absolute;
     z-index: 0;
@@ -1227,10 +1223,10 @@
     pointer-events: none;
     transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease;
   }
-  .app_body > [data-arachnid-home-toolbar][data-active]::before { opacity: 1; }
-  .app_body > [data-arachnid-home-toolbar][data-active="1"]::before { transform: translateX(100%); }
-  .app_body > [data-arachnid-home-toolbar][data-active="2"]::before { transform: translateX(200%); }
-  .app_body > [data-arachnid-home-toolbar] > button {
+  body > [data-arachnid-home-toolbar][data-active]::before { opacity: 1; }
+  body > [data-arachnid-home-toolbar][data-active="1"]::before { transform: translateX(100%); }
+  body > [data-arachnid-home-toolbar][data-active="2"]::before { transform: translateX(200%); }
+  body > [data-arachnid-home-toolbar] > button {
     position: relative;
     z-index: 1;
     display: flex;
@@ -1251,23 +1247,23 @@
     cursor: pointer;
     transition: color 180ms ease;
   }
-  .app_body > [data-arachnid-home-toolbar] > button > div { min-width: 0; }
-  .app_body > [data-arachnid-home-toolbar] > button[aria-current="page"] {
+  body > [data-arachnid-home-toolbar] > button > div { min-width: 0; }
+  body > [data-arachnid-home-toolbar] > button[aria-current="page"] {
     color: var(--md-sys-color-on-primary);
   }
-  .app_body > [data-arachnid-home-toolbar] > button:hover:not([aria-current="page"]) {
+  body > [data-arachnid-home-toolbar] > button:hover:not([aria-current="page"]) {
     color: var(--md-sys-color-on-surface);
   }
-  .app_body > [data-arachnid-home-toolbar] > button:focus-visible {
+  body > [data-arachnid-home-toolbar] > button:focus-visible {
     outline: 2px solid var(--md-sys-color-primary);
     outline-offset: -2px;
   }
   @media (prefers-reduced-motion: reduce) {
-    .app_body > [data-arachnid-home-toolbar]::before { transition: none; }
+    body > [data-arachnid-home-toolbar]::before { transition: none; }
   }
 }
 @media (max-width: 600px) {
-  .app_body > [data-arachnid-home-toolbar] { display: none; }
+  body > [data-arachnid-home-toolbar] { display: none; }
 }
 
 /* Give the channel list and server splash matching card containers. Keep the

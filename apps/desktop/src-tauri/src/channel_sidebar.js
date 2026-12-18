@@ -23,6 +23,7 @@
   const HOME_DM_HEADING = "data-arachnid-home-dm-heading";
   const HOME_DM_LIST = "data-arachnid-home-dm-list";
   const HOME_TOOLBAR = "data-arachnid-home-toolbar";
+  const HOME_BODY = "data-arachnid-home-body";
   const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
   const SERVER_BANNER = "data-arachnid-server-banner";
   const SERVER_LIST = "data-arachnid-server-list";
@@ -62,6 +63,8 @@
   let navigationRoot = null;
   let navigationPanel = null;
   let homeToolbar = null;
+  let homeBody = null;
+  let homeResizeObserver = null;
   let homeSources = [];
   let homeSignatures = [];
   let floatingObserver = null;
@@ -884,10 +887,38 @@
   }
 
   function clearHomeToolbar() {
+    homeResizeObserver?.disconnect();
+    homeResizeObserver = null;
+    homeBody?.removeAttribute(HOME_BODY);
+    homeBody = null;
     homeToolbar?.remove();
     homeToolbar = null;
     homeSources = [];
     homeSignatures = [];
+  }
+
+  function positionHomeToolbar(event) {
+    if (!homeToolbar || !homeBody?.isConnected) return;
+    if (event instanceof Event && event.target instanceof Element && !event.target.contains(homeBody)) return;
+    const style = getComputedStyle(homeBody);
+    const rect = homeBody.getBoundingClientRect();
+    const parsedGap = Number.parseFloat(style.getPropertyValue("--arachnid-container-gap"));
+    const gap = Number.isFinite(parsedGap) ? parsedGap : 8;
+    const set = (property, value) => {
+      if (homeToolbar.style.getPropertyValue(property) !== value) {
+        homeToolbar.style.setProperty(property, value);
+      }
+    };
+    set("left", `${rect.left + gap}px`);
+    set("top", `${rect.top + gap}px`);
+    set("width", `${Math.max(0, Math.min(720, rect.width - 2 * gap))}px`);
+    for (const property of [
+      "--arachnid-container-outline", "--arachnid-container-radius",
+      "--md-sys-color-outline-variant", "--md-sys-color-on-surface",
+      "--md-sys-color-on-surface-variant", "--md-sys-color-surface",
+      "--md-sys-color-primary", "--md-sys-color-on-primary",
+    ]) set(property, style.getPropertyValue(property).trim());
+    homeToolbar.hidden = rect.width <= 0 || rect.height <= 0;
   }
 
   function syncHomeNavigation(mainBar) {
@@ -909,8 +940,10 @@
     if (!canShow) {
       clearHomeToolbar();
     } else {
-      if (!homeToolbar || homeToolbar.parentElement !== body) {
+      if (!homeToolbar?.isConnected || homeBody !== body) {
         clearHomeToolbar();
+        homeBody = body;
+        homeBody.setAttribute(HOME_BODY, "");
         homeToolbar = document.createElement("nav");
         homeToolbar.setAttribute(HOME_TOOLBAR, "");
         homeToolbar.setAttribute("aria-label", "Home navigation");
@@ -920,8 +953,15 @@
           button.addEventListener("click", () => homeSources[index]?.click());
           homeToolbar.append(button);
         }
-        body.prepend(homeToolbar);
+        // Keep this outside Solid's app root: inserting a foreign sibling into
+        // its dynamic content range breaks page reconciliation on navigation.
+        document.body.append(homeToolbar);
+        if (typeof ResizeObserver !== "undefined") {
+          homeResizeObserver = new ResizeObserver(positionHomeToolbar);
+          homeResizeObserver.observe(homeBody);
+        }
       }
+      positionHomeToolbar();
       homeSources = nav;
       for (let index = 0; index < nav.length; index++) {
         const source = nav[index];
@@ -1226,6 +1266,7 @@
     document.addEventListener("click", onClick, true);
     window.addEventListener("resize", syncNavigationAfterWindowChange);
     window.addEventListener("popstate", syncNavigationAfterWindowChange);
+    window.addEventListener("scroll", positionHomeToolbar, true);
     watchFloatingRoot();
     documentObserver = new MutationObserver((records) => {
       if (!floatingRoot?.isConnected) watchFloatingRoot();
@@ -1261,6 +1302,7 @@
     document.removeEventListener("click", onClick, true);
     window.removeEventListener("resize", syncNavigationAfterWindowChange);
     window.removeEventListener("popstate", syncNavigationAfterWindowChange);
+    window.removeEventListener("scroll", positionHomeToolbar, true);
     documentObserver?.disconnect();
     documentObserver = null;
     floatingObserver?.disconnect();
