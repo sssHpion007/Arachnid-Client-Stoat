@@ -1514,7 +1514,8 @@
           !dockSurface.hidden &&
           dockSurfaceStyle.display !== "none" &&
           dockSurfaceStyle.backgroundColor !== transparentBackground &&
-          dockSurfaceStyle.boxShadow !== "none",
+          dockSurfaceStyle.boxShadow === "none" &&
+          dockSurfaceStyle.borderStyle === "none",
         ),
         dockSlotClear: surfaceIsClear(dockSlot),
         previewSlotClear: surfaceIsClear(previewSlot),
@@ -1824,7 +1825,8 @@
       const dockSurfaceRestored = await waitFor(() => {
         if (dockSlot.hidden || dockSurface.hidden) return false;
         const style = getComputedStyle(dockSurface);
-        return style.display !== "none" && style.backgroundColor !== transparentBackground && style.boxShadow !== "none";
+        return style.display !== "none" && style.backgroundColor !== transparentBackground &&
+          style.boxShadow === "none" && style.borderStyle === "none";
       }, 1000, 25);
       await check(
         "окно эмодзи: кнопка стандартных внизу, переводит к разделам и возвращается при прокрутке вверх",
@@ -2083,17 +2085,6 @@
         ? Math.abs(ownPreviewRect.height - ownPreviewDockRect.height)
         : null;
       const previewSurfaceOnHover = previewSurface && getComputedStyle(previewSurface);
-      // Compare resolved shadows, not just element bounds: an outside shadow
-      // can make equal-height surfaces look different, and extra shadow sides
-      // would draw unwanted borders at the preview's bottom or right.
-      const shadowProbe = document.createElement("div");
-      previewSurface.append(shadowProbe);
-      const outline = "var(--md-sys-color-outline-variant, CanvasText)";
-      shadowProbe.style.boxShadow = `inset 0 1px 0 ${outline}, inset 1px 0 0 ${outline}`;
-      const expectedPreviewShadow = getComputedStyle(shadowProbe).boxShadow;
-      shadowProbe.style.boxShadow = `inset 0 1px 0 ${outline}, inset 1px 0 0 ${outline}, inset 0 -1px 0 ${outline}, 1px 0 0 ${outline}`;
-      const expectedDockShadow = getComputedStyle(shadowProbe).boxShadow;
-      shadowProbe.remove();
       const previewSurfaceOnHoverBox = previewSurface?.getBoundingClientRect();
       const previewSlotOnHoverBox = previewSlot?.getBoundingClientRect();
       const dockSurfaceOnHoverBox = dockSurface?.getBoundingClientRect();
@@ -2107,8 +2098,10 @@
         !previewSurface.hidden &&
         previewSurfaceOnHover.display !== "none" &&
         previewSurfaceOnHover.backgroundColor !== transparentBackground &&
-        previewSurfaceOnHover.boxShadow === expectedPreviewShadow &&
-        getComputedStyle(dockSurface).boxShadow === expectedDockShadow &&
+        previewSurfaceOnHover.boxShadow === "none" &&
+        previewSurfaceOnHover.borderStyle === "none" &&
+        getComputedStyle(dockSurface).boxShadow === "none" &&
+        getComputedStyle(dockSurface).borderStyle === "none" &&
         previewSurfaceOnHover.borderRadius === "0px" &&
         getComputedStyle(dockSurface).borderRadius === "0px" &&
         getComputedStyle(standardButton).borderRadius === "0px" &&
