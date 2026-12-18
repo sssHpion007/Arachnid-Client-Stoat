@@ -57,6 +57,17 @@
           "label": "Kedvenc GIF-ek",
           "hint": "Mentsd el a kedvenc GIF-jeidet, és érd el őket gyorsan."
         },
+        "gif_star_position": {
+          "label": "GIF-kedvenccsillag helye",
+          "options": {
+            "default": "Alapértelmezett (Stoat)",
+            "top-left": "Balra fent",
+            "top-right": "Jobbra fent",
+            "bottom-left": "Balra lent",
+            "bottom-right": "Jobbra lent",
+            "hidden": "Elrejtés"
+          }
+        },
         "gifs_open_favorites": {
           "label": "A GIF-választó a kedvencekkel nyíljon meg",
           "hint": "A Vissza nyíl a Gifboxot nyitja meg."
@@ -186,6 +197,7 @@
     "remove": "Eltávolítás a kedvencek közül",
     "send": "Küldés",
     "moveTop": "Áthelyezés legfelülre",
+    "moveBottom": "Mozgatás legalulra",
     "describe": "Leírás szerkesztése",
     "copyLink": "Hivatkozás másolása",
     "emptyTitle": "Még nincsenek kedvenc GIF-ek",

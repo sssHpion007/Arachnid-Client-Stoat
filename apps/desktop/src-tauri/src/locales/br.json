@@ -57,6 +57,17 @@
           "label": "GIFoù muiañ-karet",
           "hint": "Enrollit ho GIFoù muiañ-karet ha kavit anezho buan."
         },
+        "gif_star_position": {
+          "label": "Pozh ar steredenn GIF",
+          "options": {
+            "default": "Dre ziouer (Stoat)",
+            "top-left": "Laez kleiz",
+            "top-right": "Laez dehou",
+            "bottom-left": "Traoñ kleiz",
+            "bottom-right": "Traoñ dehou",
+            "hidden": "Kuzhat"
+          }
+        },
         "gifs_open_favorites": {
           "label": "Digeriñ an dibaber GIF war ar re muiañ-karet",
           "hint": "Ar bir Distreiñ a zigor Gifbox."
@@ -186,6 +197,7 @@
     "remove": "Lemel eus ar re muiañ-karet",
     "send": "Kas",
     "moveTop": "Lakaat e penn uhelañ",
+    "moveBottom": "Kas d’an traoñ",
     "describe": "Kemmañ an deskrivadur",
     "copyLink": "Eilañ an ere",
     "emptyTitle": "GIF muiañ-karet ebet c’hoazh",

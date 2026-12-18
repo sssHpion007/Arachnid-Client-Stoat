@@ -57,6 +57,17 @@
           "label": "صور GIF المفضلة",
           "hint": "احفظ صور GIF المفضلة لديك ووصل إليها بسرعة."
         },
+        "gif_star_position": {
+          "label": "موضع نجمة GIF",
+          "options": {
+            "default": "الافتراضي (Stoat)",
+            "top-left": "أعلى اليسار",
+            "top-right": "أعلى اليمين",
+            "bottom-left": "أسفل اليسار",
+            "bottom-right": "أسفل اليمين",
+            "hidden": "إخفاء"
+          }
+        },
         "gifs_open_favorites": {
           "label": "فتح منتقي GIF على المفضلة",
           "hint": "سهم الرجوع يفتح Gifbox."
@@ -186,6 +197,7 @@
     "remove": "إزالة من المفضلة",
     "send": "إرسال",
     "moveTop": "نقل إلى الأعلى",
+    "moveBottom": "نقل إلى الأسفل",
     "describe": "تعديل الوصف",
     "copyLink": "نسخ الرابط",
     "emptyTitle": "لا توجد صور GIF مفضلة بعد",

@@ -57,6 +57,17 @@
           "label": "Favorisierte GIFs",
           "hint": "Speichere deine Lieblings-GIFs und finde sie schnell wieder."
         },
+        "gif_star_position": {
+          "label": "Position des GIF-Favoritensterns",
+          "options": {
+            "default": "Standard (Stoat)",
+            "top-left": "Oben links",
+            "top-right": "Oben rechts",
+            "bottom-left": "Unten links",
+            "bottom-right": "Unten rechts",
+            "hidden": "Ausblenden"
+          }
+        },
         "gifs_open_favorites": {
           "label": "GIF-Auswahl mit Favoriten öffnen",
           "hint": "Der Zurück-Pfeil öffnet Gifbox."
@@ -186,6 +197,7 @@
     "remove": "Aus Favoriten entfernen",
     "send": "Senden",
     "moveTop": "Ganz nach oben",
+    "moveBottom": "Ganz nach unten verschieben",
     "describe": "Beschreibung bearbeiten",
     "copyLink": "Link kopieren",
     "emptyTitle": "Noch keine favorisierten GIFs",

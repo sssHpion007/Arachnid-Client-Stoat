@@ -57,6 +57,17 @@
           "label": "Favorit-GIF:ar",
           "hint": "Spara dina favorit-GIF:ar och hitta dem snabbt."
         },
+        "gif_star_position": {
+          "label": "Placering av GIF-favoritstjärnan",
+          "options": {
+            "default": "Standard (Stoat)",
+            "top-left": "Överst till vänster",
+            "top-right": "Överst till höger",
+            "bottom-left": "Nederst till vänster",
+            "bottom-right": "Nederst till höger",
+            "hidden": "Dölj"
+          }
+        },
         "gifs_open_favorites": {
           "label": "Öppna GIF-väljaren på favoriter",
           "hint": "Bakåtpilen öppnar Gifbox."
@@ -186,6 +197,7 @@
     "remove": "Ta bort från favoriter",
     "send": "Skicka",
     "moveTop": "Flytta högst upp",
+    "moveBottom": "Flytta längst ned",
     "describe": "Redigera beskrivning",
     "copyLink": "Kopiera länk",
     "emptyTitle": "Inga favorit-GIF:ar än",

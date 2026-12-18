@@ -57,6 +57,17 @@
           "label": "Izlases GIF",
           "hint": "Saglabā iecienītākos GIF un ātri tos atrodi."
         },
+        "gif_star_position": {
+          "label": "GIF izlases zvaigznes novietojums",
+          "options": {
+            "default": "Noklusējums (Stoat)",
+            "top-left": "Augšā pa kreisi",
+            "top-right": "Augšā pa labi",
+            "bottom-left": "Apakšā pa kreisi",
+            "bottom-right": "Apakšā pa labi",
+            "hidden": "Paslēpt"
+          }
+        },
         "gifs_open_favorites": {
           "label": "Atvērt GIF atlasītāju ar izlasi",
           "hint": "Bultiņa Atpakaļ atver Gifbox."
@@ -186,6 +197,7 @@
     "remove": "Noņemt no izlases",
     "send": "Sūtīt",
     "moveTop": "Pārvietot pašā augšā",
+    "moveBottom": "Pārvietot uz beigām",
     "describe": "Rediģēt aprakstu",
     "copyLink": "Kopēt saiti",
     "emptyTitle": "Izlasē vēl nav GIF",

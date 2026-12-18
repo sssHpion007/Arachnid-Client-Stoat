@@ -57,6 +57,17 @@
           "label": "GIFهای محبوب",
           "hint": "GIFهای محبوبتان را ذخیره کنید و سریع به آن‌ها برسید."
         },
+        "gif_star_position": {
+          "label": "جای ستاره GIF",
+          "options": {
+            "default": "پیش‌فرض (Stoat)",
+            "top-left": "بالا چپ",
+            "top-right": "بالا راست",
+            "bottom-left": "پایین چپ",
+            "bottom-right": "پایین راست",
+            "hidden": "پنهان کردن"
+          }
+        },
         "gifs_open_favorites": {
           "label": "باز شدن انتخابگر GIF روی محبوب‌ها",
           "hint": "پیکان بازگشت Gifbox را باز می‌کند."
@@ -186,6 +197,7 @@
     "remove": "حذف از محبوب‌ها",
     "send": "ارسال",
     "moveTop": "انتقال به بالاترین جا",
+    "moveBottom": "انتقال به انتها",
     "describe": "ویرایش توضیح",
     "copyLink": "کپی پیوند",
     "emptyTitle": "هنوز GIF محبوبی ندارید",

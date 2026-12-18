@@ -2990,7 +2990,11 @@ mod tests {
         assert_eq!(qol.values["favorite_gifs"], "1");
         assert_eq!(qol.values["gif_star_position"], "default");
         assert_eq!(qol.values["gifs_open_favorites"], "0");
-        assert!(extensions.set_plugin_value("builtin:qol", "gif_star_position", Some("bottom-right")));
+        assert!(extensions.set_plugin_value(
+            "builtin:qol",
+            "gif_star_position",
+            Some("bottom-right")
+        ));
         assert!(!extensions.set_plugin_value("builtin:qol", "gif_star_position", Some("invalid")));
         assert_eq!(
             extensions.plugin_values("builtin:qol").unwrap()["gif_star_position"],
