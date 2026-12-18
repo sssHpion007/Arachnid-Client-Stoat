@@ -5289,7 +5289,13 @@ ${sidebarGroup("", [
       homeHeadingProbe.textContent = "Conversations";
       const homeLinkProbe = document.createElement("a");
       homeLinkProbe.href = "/app";
-      homeLinkProbe.textContent = "Home";
+      const homeIconVisualProbe = document.createElement("span");
+      homeIconVisualProbe.textContent = "⌂";
+      homeIconVisualProbe.style.cssText = "display:inline-block;width:20px;";
+      const homeLabelVisualProbe = document.createElement("div");
+      homeLabelVisualProbe.style.flexGrow = "1";
+      homeLabelVisualProbe.textContent = "Home";
+      homeLinkProbe.append(homeIconVisualProbe, homeLabelVisualProbe);
       const friendsLinkProbe = document.createElement("a");
       friendsLinkProbe.href = "/friends";
       friendsLinkProbe.textContent = "Friends";
@@ -5322,6 +5328,8 @@ ${sidebarGroup("", [
         const sidebarBox = homePanelProbe.getBoundingClientRect();
         const contentBox = homeContentProbe.getBoundingClientRect();
         const buttonBoxes = [...toolbarProbe.children].map((item) => item.getBoundingClientRect());
+        const homeVisualIcon = toolbarProbe.children[0].querySelector("span").getBoundingClientRect();
+        const homeVisualLabel = toolbarProbe.children[0].querySelector("div").getBoundingClientRect();
         let homeClicks = 0;
         homeLinkProbe.addEventListener("click", (event) => { event.preventDefault(); homeClicks++; });
         toolbarProbe.children[0].click();
@@ -5331,6 +5339,7 @@ ${sidebarGroup("", [
           toolbarOnRight: toolbarBox.left >= sidebarBox.right,
           toolbarAboveContent: toolbarBox.bottom <= contentBox.top,
           centered: Math.abs((toolbarBox.left + toolbarBox.right) / 2 - (homeAppProbe.getBoundingClientRect().left + homeAppProbe.getBoundingClientRect().right) / 2) < 1,
+          buttonContentCentered: Math.abs((homeVisualIcon.left + homeVisualLabel.right) / 2 - (buttonBoxes[0].left + buttonBoxes[0].right) / 2) < 1,
           sharedSurface: getComputedStyle(homeAppProbe).borderTopWidth === "1px" && getComputedStyle(homeAppProbe).borderTopLeftRadius === "18px",
           homeHeaderHidden: getComputedStyle(homePageHeaderProbe).display === "none",
           horizontalButtons: buttonBoxes.every((box) => Math.abs(box.top - buttonBoxes[0].top) < 0.1 && Math.abs(box.height - buttonBoxes[0].height) < 0.1) && buttonBoxes[0].right <= buttonBoxes[1].left && buttonBoxes[1].right <= buttonBoxes[2].left,
@@ -5345,6 +5354,14 @@ ${sidebarGroup("", [
         homeMetrics.friendsActive = toolbarProbe.children[1].getAttribute("aria-current") === "page";
         homeMetrics.friendsHeaderHidden = getComputedStyle(homePageHeaderProbe).display === "none";
         await frame();
+        // Stoat can update the DOM before its route catches up. Its old route
+        // must not pull the indicator back after the user presses Home.
+        toolbarProbe.children[0].click();
+        badgeProbe.textContent = "2 requests ";
+        await frame();
+        homeMetrics.pendingHomeStable = location.pathname === "/friends" &&
+          toolbarProbe.getAttribute("data-position") === "0" && homeAppProbe.getAttribute("data-arachnid-home-view") === "home";
+        badgeProbe.textContent = "2 requests";
         history.replaceState(null, "", "/app");
         window.dispatchEvent(new PopStateEvent("popstate"));
         await frame();
@@ -5360,6 +5377,13 @@ ${sidebarGroup("", [
         toggleProbe.click();
         await frame();
         homeMetrics.sidebarReopened = getComputedStyle(homePanelProbe).display !== "none" && toggleProbe.getAttribute("aria-expanded") === "true";
+        homePanelProbe.remove();
+        await frame();
+        homeMetrics.toolbarRetainedDuringSidebarRemount = toolbarProbe.isConnected && homeAppProbe.hasAttribute("data-arachnid-home-body");
+        homeMainProbe.append(homePanelProbe);
+        await waitFor(() => homeListProbe.hasAttribute("data-arachnid-home-list"), 2000, 25);
+        await frame();
+        homeMetrics.toolbarReusedAfterSidebarRemount = document.querySelector("body > [data-arachnid-home-toolbar]") === toolbarProbe;
         history.replaceState(null, "", "/channel/e2e-notes");
         window.dispatchEvent(new PopStateEvent("popstate"));
         homeMetrics.notesActive = toolbarProbe.children[2].getAttribute("aria-current") === "page";
@@ -5383,6 +5407,7 @@ ${sidebarGroup("", [
         window.dispatchEvent(new PopStateEvent("popstate"));
         homeMetrics.dmHasNoNavSelection = !toolbarProbe.querySelector('[aria-current="page"]');
         homeMetrics.dmHeaderRestored = getComputedStyle(notesHeaderProbe).fontSize !== "0px" && getComputedStyle(notesIconProbe).display !== "none";
+        homeMetrics.nativeDmChevronHidden = getComputedStyle(notesIconProbe.firstElementChild).display === "none";
         let fallbackClicks = 0;
         const notesFallbackProbe = document.createElement("div");
         notesFallbackProbe.textContent = "Saved Notes";
@@ -5412,12 +5437,12 @@ ${sidebarGroup("", [
         homeMetrics.toolbarRemovedOnLeavingHome = !document.querySelector("body > [data-arachnid-home-toolbar]");
         await check("беседы: горизонтальная навигация над контентом и отдельный список сообщений",
           homeMetrics.marked && homeMetrics.originalControlsHidden && homeMetrics.toolbarOnRight &&
-          homeMetrics.toolbarAboveContent && homeMetrics.centered && homeMetrics.sharedSurface && homeMetrics.homeHeaderHidden &&
-          homeMetrics.horizontalButtons && homeMetrics.initialActive && homeMetrics.homeAnimationTarget &&
-          homeMetrics.sidebarCollapsed && homeMetrics.sidebarReopened &&
+          homeMetrics.toolbarAboveContent && homeMetrics.centered && homeMetrics.buttonContentCentered && homeMetrics.sharedSurface && homeMetrics.homeHeaderHidden &&
+          homeMetrics.horizontalButtons && homeMetrics.initialActive && homeMetrics.pendingHomeStable && homeMetrics.homeAnimationTarget &&
+          homeMetrics.sidebarCollapsed && homeMetrics.sidebarReopened && homeMetrics.toolbarRetainedDuringSidebarRemount && homeMetrics.toolbarReusedAfterSidebarRemount &&
           homeMetrics.clickForwarded && homeMetrics.badgePresent && homeMetrics.dmStillInScrollTarget &&
           homeMetrics.scrollable && homeMetrics.friendsActive && homeMetrics.friendsHeaderHidden && homeMetrics.notesActive &&
-          homeMetrics.notesTitleHiddenActionsKept && homeMetrics.dmHeaderRestored &&
+          homeMetrics.notesTitleHiddenActionsKept && homeMetrics.dmHeaderRestored && homeMetrics.nativeDmChevronHidden &&
           homeMetrics.dmHasNoNavSelection && homeMetrics.fallbackMarked && homeMetrics.fallbackClicks === 1 &&
           homeMetrics.badgeUpdates && homeMetrics.toolbarOutsideManagedRoot && homeMetrics.singlePageAfterSwitches &&
           homeMetrics.toolbarSurvivedSwitches && homeMetrics.toolbarRemovedOnLeavingHome,

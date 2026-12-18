@@ -72,6 +72,10 @@
   let homeResizeObserver = null;
   let homeSources = [];
   let homeSignatures = [];
+  let pendingHomeNavigation = null;
+  let deferredHomeClick = null;
+  let pendingHomeTimer = 0;
+  let homeRemovalTimer = 0;
   let floatingObserver = null;
   let floatingRoot = null;
   let newMessagesResizeObserver = null;
@@ -892,6 +896,12 @@
   }
 
   function clearHomeToolbar() {
+    clearTimeout(homeRemovalTimer);
+    clearTimeout(pendingHomeTimer);
+    homeRemovalTimer = 0;
+    pendingHomeTimer = 0;
+    pendingHomeNavigation = null;
+    deferredHomeClick = null;
     homeResizeObserver?.disconnect();
     homeResizeObserver = null;
     homeBody?.removeAttribute(HOME_BODY);
@@ -967,7 +977,27 @@
     const canShow = valid && body?.classList.contains("app_body");
     const nav = canShow ? [home, friends, notes] : [];
     const path = normalizedRoute();
-    const active = nav.find((item) => item.tagName === "A" && channelPath(item) === path);
+    if (!canShow && homeToolbar?.isConnected && homeBody === body &&
+        homeMainBar === mainBar && !/^\/server(?:\/|$)/.test(path)) {
+      // Sidebar reconciliation can briefly remove its controls during a route
+      // change. Keep the same toolbar (and its animation) until it settles.
+      if (!homeRemovalTimer) homeRemovalTimer = window.setTimeout(() => {
+        homeRemovalTimer = 0;
+        clearHomeToolbar();
+      }, 1000);
+      return;
+    }
+    clearTimeout(homeRemovalTimer);
+    homeRemovalTimer = 0;
+    if (pendingHomeNavigation &&
+        (pendingHomeNavigation.toPath ? path === pendingHomeNavigation.toPath : path !== pendingHomeNavigation.fromPath)) {
+      clearTimeout(pendingHomeTimer);
+      pendingHomeTimer = 0;
+      pendingHomeNavigation = null;
+    }
+    const active = pendingHomeNavigation
+      ? nav[pendingHomeNavigation.index]
+      : nav.find((item) => item.tagName === "A" && channelPath(item) === path);
     if (!canShow) {
       clearHomeToolbar();
     } else {
@@ -992,9 +1022,28 @@
           const button = document.createElement("button");
           button.type = "button";
           button.addEventListener("click", () => {
+            const source = homeSources[index];
+            const fromPath = normalizedRoute();
+            const destination = source?.tagName === "A" ? channelPath(source) : "";
+            clearTimeout(pendingHomeTimer);
+            pendingHomeNavigation = destination !== fromPath ? { index, fromPath, toPath: destination } : null;
+            if (pendingHomeNavigation) {
+              pendingHomeTimer = window.setTimeout(() => {
+                pendingHomeNavigation = null;
+                deferredHomeClick = null;
+                pendingHomeTimer = 0;
+                syncNavigation();
+              }, 2000);
+            }
             homeToolbar?.setAttribute("data-position", String(index));
             homeToolbar?.setAttribute("data-active", "");
-            homeSources[index]?.click();
+            homeBody?.setAttribute(HOME_VIEW, ["home", "friends", "notes"][index]);
+            if (source?.isConnected) {
+              deferredHomeClick = null;
+              source.click();
+            } else {
+              deferredHomeClick = index;
+            }
           });
           homeToolbar.append(button);
         }
@@ -1008,6 +1057,11 @@
       }
       positionHomeToolbar();
       homeSources = nav;
+      if (deferredHomeClick !== null) {
+        const source = homeSources[deferredHomeClick];
+        deferredHomeClick = null;
+        source?.click();
+      }
       for (let index = 0; index < nav.length; index++) {
         const source = nav[index];
         const button = homeToolbar.children[index];

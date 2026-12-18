@@ -1204,7 +1204,11 @@
 
   /* Home and Friends repeat the selected tab as a heading. In Notes retain
      the action row (pins/search), but suppress only its duplicate title. */
-  .app_body:is([data-arachnid-home-view="home"], [data-arachnid-home-view="friends"]) > div > div:first-child:has(> div > svg:first-child) {
+  .app_body[data-arachnid-home-body] > div:not(:has(> div + div > main)) > div:first-child:has(> div > svg:first-child) {
+    display: none !important;
+  }
+  /* The themed edge button replaces the native chevron even on DMs. */
+  .app_body[data-arachnid-home-body] > div > div:has(> div > svg:first-child + .material-symbols-outlined) > div > svg:first-child {
     display: none !important;
   }
   .app_body[data-arachnid-home-view="notes"] > div:has(> div + div > main) > div:has(+ div > main) {
@@ -1265,7 +1269,11 @@
     cursor: pointer;
     transition: color 180ms ease;
   }
-  body > [data-arachnid-home-toolbar] > button > div { min-width: 0; }
+  body > [data-arachnid-home-toolbar] > button > div {
+    flex: 0 1 auto !important;
+    min-width: 0;
+    width: auto;
+  }
   body > [data-arachnid-home-toolbar] > button[aria-current="page"] {
     color: var(--md-sys-color-on-primary);
   }
