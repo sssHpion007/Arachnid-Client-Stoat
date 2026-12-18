@@ -3103,7 +3103,7 @@
         new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: describeX, clientY: describeY }),
       );
       const describeMenu = document.querySelector(".arachnid-gifs-menu");
-      describeMenu?.querySelectorAll(".arachnid-gifs-menu-item")[2]?.click();
+      describeMenu?.querySelectorAll(".arachnid-gifs-menu-item")[3]?.click();
       const describeDialog = await waitFor(() => document.querySelector(".arachnid-gifs-dialog"), 2000, 50);
       const description = describeDialog?.querySelector(".arachnid-gifs-field");
       if (description) {
@@ -3491,8 +3491,15 @@ ${sidebarGroup("", [
       // catch theme rules that change the apparent footer height.
       const themedPreviewSlot = themedEmojiPicker.base.querySelector(".arachnid-emoji-preview-slot");
       const themedPreviewSurface = themedEmojiPicker.base.querySelector(".arachnid-emoji-preview-surface");
+      await frame();
+      await frame();
       const themedPreviewCell = themedEmojiPicker.gridList.querySelector("img.emoji")?.parentElement;
-      themedPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const themedPreviewCellBox = themedPreviewCell?.getBoundingClientRect();
+      themedPreviewCell?.dispatchEvent(new MouseEvent("mouseover", {
+        bubbles: true,
+        clientX: themedPreviewCellBox.left + themedPreviewCellBox.width / 2,
+        clientY: themedPreviewCellBox.top + themedPreviewCellBox.height / 2,
+      }));
       const themedPreviewShown = await waitFor(
         () => themedPreviewSlot && themedPreviewSurface && !themedPreviewSlot.hidden && !themedPreviewSurface.hidden &&
           !themedEmojiPicker.preview.hasAttribute("data-arachnid-emoji-hidden"),
