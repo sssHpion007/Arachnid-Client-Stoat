@@ -3463,6 +3463,55 @@ ${sidebarGroup("", [
           restored: themedDockRestored,
         },
       );
+      // Compare the actual visible dock and native preview with and without
+      // the installed theme. Geometry-only checks without the theme cannot
+      // catch theme rules that change the apparent footer height.
+      const themedPreviewSlot = themedEmojiPicker.base.querySelector(".arachnid-emoji-preview-slot");
+      const themedPreviewSurface = themedEmojiPicker.base.querySelector(".arachnid-emoji-preview-surface");
+      const themedPreviewCell = themedEmojiPicker.gridList.querySelector("img.emoji")?.parentElement;
+      themedPreviewCell?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      const themedPreviewShown = await waitFor(
+        () => themedPreviewSlot && themedPreviewSurface && !themedPreviewSlot.hidden && !themedPreviewSurface.hidden &&
+          !themedEmojiPicker.preview.hasAttribute("data-arachnid-emoji-hidden"),
+        3000,
+        25,
+      );
+      const footerGeometry = () => {
+        const dock = themedDockSurface.getBoundingClientRect();
+        const preview = themedPreviewSurface.getBoundingClientRect();
+        return {
+          dockHeight: dock.height,
+          previewHeight: preview.height,
+          topDelta: preview.top - dock.top,
+          bottomDelta: preview.bottom - dock.bottom,
+        };
+      };
+      let geometryWithTheme = null;
+      let geometryWithoutTheme = null;
+      if (themeStyle?.sheet && themedPreviewShown) {
+        const wasDisabled = themeStyle.sheet.disabled;
+        try {
+          await frame();
+          geometryWithTheme = footerGeometry();
+          themeStyle.sheet.disabled = true;
+          await frame();
+          geometryWithoutTheme = footerGeometry();
+        } finally {
+          themeStyle.sheet.disabled = wasDisabled;
+          await frame();
+        }
+      }
+      const equalFooterGeometry = (geometry) => geometry &&
+        Math.abs(geometry.dockHeight - geometry.previewHeight) <= 0.1 &&
+        Math.abs(geometry.topDelta) <= 0.1 &&
+        Math.abs(geometry.bottomDelta) <= 0.1;
+      await check(
+        "тема Arachnid не меняет высоту и выравнивание кнопки стандартных эмодзи и preview",
+        Boolean(themedPreviewShown && equalFooterGeometry(geometryWithTheme) && equalFooterGeometry(geometryWithoutTheme) &&
+          Math.abs(geometryWithTheme.dockHeight - geometryWithoutTheme.dockHeight) <= 0.1 &&
+          Math.abs(geometryWithTheme.previewHeight - geometryWithoutTheme.previewHeight) <= 0.1),
+        { themedPreviewShown, geometryWithTheme, geometryWithoutTheme },
+      );
       const pseudoStyle = (element) => element && getComputedStyle(element, "::before");
       const nativeIconStyles = {
         favourite: themedStar && {

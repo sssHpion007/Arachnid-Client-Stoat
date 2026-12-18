@@ -520,10 +520,14 @@
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
   font-size: 0 !important;
   line-height: 0 !important;
+}
+
+/* The standard button's icon dimensions come from the picker, not the theme. */
+#floating [data-arachnid-emoji-section-icon]:not([data-arachnid-emoji-section-icon="standard"]) {
+  width: 32px;
+  height: 32px;
 }
 
 #floating [data-arachnid-emoji-section-icon]::before {
