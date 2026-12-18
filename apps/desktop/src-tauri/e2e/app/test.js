@@ -959,7 +959,7 @@
 <button type="button" role="tab" data-title="Emoji" aria-selected="false">Emoji</button>
 </nav>
 <div class="e2e-stack" style="min-height:0;flex-grow:1;display:flex;flex-direction:column">
-<div class="e2e-search" style="display:flex"><input placeholder="Search for GIFs..."></div>
+<div class="e2e-search" style="display:flex;align-items:center;min-height:54px"><input placeholder="Search for GIFs..."></div>
 </div>
 <div class="e2e-emoji-panel" hidden>Emoji picker</div>
 </div>`
@@ -969,9 +969,9 @@
 <button type="button" role="tab" data-title="GIFs" aria-selected="true">GIFs</button>
 <button type="button" role="tab" data-title="Emoji" aria-selected="false">Emoji</button>
 </nav>
-<div class="e2e-panel" role="tabpanel" tabindex="0" style="min-height:0;height:100%;flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden">
+<div class="e2e-panel" role="tabpanel" tabindex="0" style="min-height:0;height:100%;flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden;padding-top:8px">
 <div class="e2e-stack" style="min-height:0;flex-grow:1;display:flex;flex-direction:column">
-<div class="e2e-search" style="display:flex"><input placeholder="Search for GIFs..."></div>
+<div class="e2e-search" style="display:flex;align-items:center;min-height:54px"><input placeholder="Search for GIFs..."></div>
 </div>
 </div>
 </div>
@@ -3631,6 +3631,39 @@ ${sidebarGroup("", [
         gifs: searchFieldStyle(picker.input),
         gifFavorites: searchFieldStyle(gifFavoritesSearch),
       };
+      const searchOffset = (field, tabs) => field.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom;
+      const emojiTabs = themedEmojiPicker.base.querySelector('[role="tablist"]');
+      const favoriteVisible = Boolean(view && !view.hidden && gifFavoritesSearch);
+      const favoriteSearchTop = favoriteVisible ? searchOffset(gifFavoritesSearch, picker.tabList) : null;
+      const emojiSearchTop = searchOffset(themedEmojiPicker.input, emojiTabs);
+      view?.querySelector(".arachnid-gifs-bar > :first-child")?.click();
+      const gifSearchShown = await waitFor(() => view?.hidden && getComputedStyle(picker.stack).display !== "none", 3000, 25);
+      await frame();
+      const gifSearchTop = gifSearchShown ? searchOffset(picker.input, picker.tabList) : null;
+      const themedSearchRowHeight = picker.input.parentElement.getBoundingClientRect().height;
+      let nativeSearchRowHeight = null;
+      if (themeStyle?.sheet) {
+        const wasDisabled = themeStyle.sheet.disabled;
+        try {
+          themeStyle.sheet.disabled = true;
+          await frame();
+          nativeSearchRowHeight = picker.input.parentElement.getBoundingClientRect().height;
+        } finally {
+          themeStyle.sheet.disabled = wasDisabled;
+          await frame();
+        }
+      }
+      nativeCategory?.click();
+      const favoritesRestored = await waitFor(() => view && !view.hidden, 3000, 25);
+      await check(
+        "поиск GIF, избранных GIF и эмодзи расположен на одной высоте под вкладками",
+        favoriteVisible && gifSearchShown && favoritesRestored &&
+          Math.abs(gifSearchTop - favoriteSearchTop) <= 1 &&
+          Math.abs(gifSearchTop - emojiSearchTop) <= 1 &&
+          Math.abs(themedSearchRowHeight - 40) <= 1 &&
+          Math.abs(nativeSearchRowHeight - 54) <= 1,
+        { favoriteSearchTop, gifSearchTop, emojiSearchTop, themedSearchRowHeight, nativeSearchRowHeight, favoritesRestored },
+      );
       const matchingSearchStyle = (field) =>
         field?.height === "40px" &&
         field.borderWidth === "1px" &&

@@ -585,6 +585,17 @@
   content: "schedule";
 }
 
+/* Native GIF search centers its field in a 54px row. Match the 40px
+   themed field so its top aligns with emoji and the favourites search. */
+#floating div:has(> :is(
+  mdui-text-field[data-arachnid-gifs],
+  input[data-arachnid-gifs],
+  mdui-text-field[placeholder="Search for GIFs..."],
+  input[placeholder="Search for GIFs..."]
+)) {
+  min-height: 40px !important;
+}
+
 /* Emoji and GIF search fields reuse the 40 px outlined style of channel search. */
 #floating :is(
   mdui-text-field[placeholder="Search for emojis..."],
