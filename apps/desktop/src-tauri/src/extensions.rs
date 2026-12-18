@@ -355,6 +355,32 @@ fn qol_settings() -> Vec<usercss::Setting> {
             true,
         ),
         checkbox("favorite_gifs", "Меню избранного для GIF", true),
+        usercss::Setting {
+            name: "gif_star_position".into(),
+            label: "Положение звезды на GIF".into(),
+            kind: usercss::Kind::Select,
+            default: "default".into(),
+            options: [
+                ("default", "Как в Stoat"),
+                ("top-left", "Сверху слева"),
+                ("top-right", "Сверху справа"),
+                ("bottom-left", "Снизу слева"),
+                ("bottom-right", "Снизу справа"),
+                ("hidden", "Скрыть"),
+            ]
+            .into_iter()
+            .map(|(name, label)| usercss::SelectOption {
+                name: name.into(),
+                label: label.into(),
+                value: name.into(),
+            })
+            .collect(),
+            min: None,
+            max: None,
+            step: None,
+            unit: None,
+            hint: None,
+        },
         checkbox(
             "gifs_open_favorites",
             "Открывать окно GIF сразу на избранном",
@@ -2954,7 +2980,7 @@ mod tests {
         assert_eq!(
             names.join(","),
             "interface,history,media_player,emoji_picker,format_menu,live_formatting,\
-             colored_text_font,favorite_gifs,gifs_open_favorites"
+             colored_text_font,favorite_gifs,gif_star_position,gifs_open_favorites"
         );
         assert_eq!(qol.values["history"], "1");
         assert_eq!(qol.values["media_player"], "1");
@@ -2962,7 +2988,14 @@ mod tests {
         assert_eq!(qol.values["live_formatting"], "1");
         assert_eq!(qol.values["colored_text_font"], "1");
         assert_eq!(qol.values["favorite_gifs"], "1");
+        assert_eq!(qol.values["gif_star_position"], "default");
         assert_eq!(qol.values["gifs_open_favorites"], "0");
+        assert!(extensions.set_plugin_value("builtin:qol", "gif_star_position", Some("bottom-right")));
+        assert!(!extensions.set_plugin_value("builtin:qol", "gif_star_position", Some("invalid")));
+        assert_eq!(
+            extensions.plugin_values("builtin:qol").unwrap()["gif_star_position"],
+            "bottom-right"
+        );
 
         // код получает объект `plugin` со значениями настроек
         let script = &extensions.plugins()[0].1;

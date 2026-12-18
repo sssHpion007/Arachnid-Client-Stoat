@@ -57,6 +57,17 @@
           "label": "Enhanced Favorite GIFs",
           "hint": "Adds search, drag-and-drop ordering, link import and context menus to Stoat's account-synced GIF favorites."
         },
+        "gif_star_position": {
+          "label": "GIF favorite star position",
+          "options": {
+            "default": "Default (Stoat)",
+            "top-left": "Top left",
+            "top-right": "Top right",
+            "bottom-left": "Bottom left",
+            "bottom-right": "Bottom right",
+            "hidden": "Hide"
+          }
+        },
         "gifs_open_favorites": {
           "label": "Open the GIF Picker on Favorites",
           "hint": "The Back arrow returns to Gifbox."
@@ -186,6 +197,7 @@
     "remove": "Remove from Favorites",
     "send": "Send",
     "moveTop": "Move to Top",
+    "moveBottom": "Move to bottom",
     "describe": "Edit Description",
     "copyLink": "Copy Link",
     "emptyTitle": "No favorite GIFs yet",

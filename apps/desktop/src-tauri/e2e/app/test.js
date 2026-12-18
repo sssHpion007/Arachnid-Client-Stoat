@@ -3034,6 +3034,29 @@
         const rect = element.getBoundingClientRect();
         return [rect.left + rect.width / 2, rect.top + rect.height / 2];
       };
+      // The bottom action works on the full synced list even while filtered.
+      const filteredForBottom = await searchFor("лапой КОТ");
+      const bottomTile = tileByUrl(page);
+      const [bottomX, bottomY] = center(bottomTile);
+      bottomTile.dispatchEvent(new MouseEvent("contextmenu", {
+        bubbles: true, cancelable: true, clientX: bottomX, clientY: bottomY,
+      }));
+      const bottomMenuItems = [...document.querySelectorAll(".arachnid-gifs-menu-item")];
+      const bottomMenuOrder = bottomMenuItems.map((item) => item.textContent.trim());
+      bottomMenuItems[2]?.click();
+      const movedToBottom = await waitFor(async () => {
+        const list = await favorites();
+        return list.at(-1)?.url === page ? list.map((item) => item.url) : null;
+      }, 8000, 50);
+      await searchFor("");
+      await check(
+        "контекстное меню перемещает GIF в конец полного синхронизируемого списка даже при поиске",
+        filteredForBottom.join() === page &&
+          bottomMenuOrder[1]?.includes(window.__arachnidI18n.text("gifs").moveTop) &&
+          bottomMenuOrder[2]?.includes(window.__arachnidI18n.text("gifs").moveBottom) &&
+          Boolean(movedToBottom),
+        { filteredForBottom, bottomMenuOrder, movedToBottom },
+      );
       const beforeDrag = (await favorites()).map((item) => item.url);
       const fromIndex = beforeDrag.indexOf(page);
       const targetIndex = beforeDrag.indexOf(`${gif}?pes`);
@@ -3179,7 +3202,7 @@
       );
       const favoritesMenu = document.querySelector(".arachnid-gifs-menu");
       const items = favoritesMenu ? favoritesMenu.querySelectorAll(".arachnid-gifs-menu-item") : [];
-      await check("меню избранного: пять действий", items.length === 5, items.length);
+      await check("меню избранного: шесть действий", items.length === 6, items.length);
       items[items.length - 1]?.click();
       const removed = await waitFor(async () => {
         const state = await syncState();
@@ -6878,6 +6901,59 @@ ${sidebarGroup("", [
           qolDialog.querySelectorAll(".arachnid-setting-hint").length === 9,
         qolInputs.map((input) => [input.dataset.arachnidSetting, input.checked, input.disabled]),
       );
+      // Model Stoat's GifFavouriter in both the chat and picker. Keep a
+      // non-GIF star alongside it to ensure unrelated controls are untouched.
+      const makeStarHolder = () => {
+        const holder = document.createElement("div");
+        holder.style.cssText = "position:relative;width:100px;height:80px";
+        holder.innerHTML = '<span role="button" aria-label="Favourite GIF" style="position:absolute;width:16px;height:16px"><span class="material-symbols-outlined">star</span></span><video></video>';
+        return holder;
+      };
+      const chatStarHolder = makeStarHolder();
+      const pickerStarHolder = makeStarHolder();
+      const unrelatedStar = makeStarHolder();
+      unrelatedStar.querySelector("video").remove();
+      document.body.append(chatStarHolder, unrelatedStar);
+      document.getElementById("floating").append(pickerStarHolder);
+      const chatStar = chatStarHolder.querySelector('[role="button"]');
+      const pickerStar = pickerStarHolder.querySelector('[role="button"]');
+      const markedStars = await waitFor(() => chatStar.hasAttribute("data-arachnid-gif-star") &&
+        pickerStar.hasAttribute("data-arachnid-gif-star"), 3000, 25);
+      const starSelect = qolInput("gif_star_position");
+      const positions = ["top-left", "top-right", "bottom-left", "bottom-right", "hidden", "default"];
+      const positionResults = [];
+      for (const position of positions) {
+        starSelect?.click();
+        const options = await waitFor(() => document.querySelectorAll('.arachnid-select-menu [role="option"]').length === 6
+          ? [...document.querySelectorAll('.arachnid-select-menu [role="option"]')] : null, 3000, 25);
+        const index = position === "default" ? 0 : positions.indexOf(position) + 1;
+        options?.[index]?.click();
+        const applied = await waitFor(async () => {
+          const saved = (await invoke("extensions_overview"))?.plugins?.find((p) => p.file === "builtin:qol");
+          const marker = document.documentElement.getAttribute("data-arachnid-gif-star-position") ?? "default";
+          return saved?.values.gif_star_position === position && marker === position;
+        }, 3000, 25);
+        const fits = (holder, star) => {
+          const style = getComputedStyle(star);
+          if (position === "hidden") return style.display === "none";
+          if (position === "default") return style.display !== "none";
+          const box = holder.getBoundingClientRect();
+          const icon = star.getBoundingClientRect();
+          return style.display !== "none" &&
+            Math.abs(position.startsWith("top") ? icon.top - box.top : icon.bottom - box.bottom) <= 1 &&
+            Math.abs(position.endsWith("left") ? icon.left - box.left : icon.right - box.right) <= 1;
+        };
+        positionResults.push({ position, applied: Boolean(applied), chat: fits(chatStarHolder, chatStar), picker: fits(pickerStarHolder, pickerStar) });
+      }
+      await check(
+        "настройка положения звезды GIF работает в чате и picker, не затрагивая другие звёзды",
+        Boolean(markedStars && starSelect && positionResults.every((result) => result.applied && result.chat && result.picker) &&
+          !unrelatedStar.querySelector('[role="button"]').hasAttribute("data-arachnid-gif-star")),
+        { markedStars, positionResults },
+      );
+      chatStarHolder.remove();
+      pickerStarHolder.remove();
+      unrelatedStar.remove();
       const qolDescribedRows = [...qolDialog.querySelectorAll(".arachnid-column:has(> .arachnid-setting-hint)")];
       const qolCardMetrics = qolDescribedRows.map((row) => {
         const nativeCheckbox = row.querySelector(":scope > .arachnid-checkbox-row > .arachnid-checkbox");

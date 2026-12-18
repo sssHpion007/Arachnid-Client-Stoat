@@ -109,6 +109,22 @@
   // окно — Dialog.tsx.
   const STYLE = `
 [data-arachnid-gifs-hidden] { display: none !important; }
+/* The marker identifies Stoat's native GIF star, not unrelated star buttons. */
+html[data-arachnid-gif-star-position="top-left"] [data-arachnid-gif-star],
+html[data-arachnid-gif-star-position="top-right"] [data-arachnid-gif-star],
+html[data-arachnid-gif-star-position="bottom-left"] [data-arachnid-gif-star],
+html[data-arachnid-gif-star-position="bottom-right"] [data-arachnid-gif-star] {
+  inset: auto !important;
+}
+html[data-arachnid-gif-star-position="top-left"] [data-arachnid-gif-star],
+html[data-arachnid-gif-star-position="top-right"] [data-arachnid-gif-star] { top: 0 !important; }
+html[data-arachnid-gif-star-position="bottom-left"] [data-arachnid-gif-star],
+html[data-arachnid-gif-star-position="bottom-right"] [data-arachnid-gif-star] { bottom: 0 !important; }
+html[data-arachnid-gif-star-position="top-left"] [data-arachnid-gif-star],
+html[data-arachnid-gif-star-position="bottom-left"] [data-arachnid-gif-star] { left: 0 !important; }
+html[data-arachnid-gif-star-position="top-right"] [data-arachnid-gif-star],
+html[data-arachnid-gif-star-position="bottom-right"] [data-arachnid-gif-star] { right: 0 !important; }
+html[data-arachnid-gif-star-position="hidden"] [data-arachnid-gif-star] { display: none !important; }
 .arachnid-gifs-tile,
 .arachnid-gifs-category {
   position: relative;
@@ -1108,6 +1124,11 @@
         icon: "vertical_align_top",
         label: text.moveTop,
         action: () => void moveFavorite(favorite, 0),
+      },
+      {
+        icon: "vertical_align_bottom",
+        label: text.moveBottom,
+        action: () => void moveFavorite(favorite, Infinity),
       },
       { icon: "edit", label: text.describe, action: () => openDescribeDialog(favorite) },
       { icon: "link", label: text.copyLink, action: () => copyLink(favorite.url) },
@@ -2273,10 +2294,40 @@
     if (wanted) queueScan();
   }
 
+  // Mark only the native GIF favourite control: its holder also contains the
+  // media and its button contains the Material Symbols star. Observe added
+  // subtrees so this works for lazy-mounted picker tiles and chat messages.
+  const STAR_BUTTON = 'span[role="button"][aria-label]';
+  function markGifStar(button) {
+    const holder = button?.parentElement;
+    const symbol = button?.querySelector('[class*="material-symbols"]');
+    if (!holder || !symbol || !/^(star|star_border|star_outline)$/.test(symbol.textContent.trim())) return;
+    if (!holder.querySelector("video, img")) return;
+    button.setAttribute("data-arachnid-gif-star", "");
+  }
+  function scanGifStars(root) {
+    if (!(root instanceof Element)) return;
+    if (root.matches(STAR_BUTTON)) markGifStar(root);
+    const enclosing = root.closest(STAR_BUTTON);
+    if (enclosing) markGifStar(enclosing);
+    let parent = root.parentElement;
+    for (let depth = 0; parent && depth < 3; depth++, parent = parent.parentElement) {
+      const sibling = parent.querySelector(`:scope > ${STAR_BUTTON}`);
+      if (sibling) markGifStar(sibling);
+    }
+    for (const button of root.querySelectorAll(STAR_BUTTON)) markGifStar(button);
+  }
+  const starPositions = new Set(["top-left", "top-right", "bottom-left", "bottom-right", "hidden"]);
+  function applyStarPosition(value) {
+    if (starPositions.has(value)) document.documentElement.dataset.arachnidGifStarPosition = value;
+    else delete document.documentElement.dataset.arachnidGifStarPosition;
+  }
+
   // ───── настройка `favorite_gifs`: выключена — окно GIF как у for-web
   let favoritesOn = plugin.settings.favorite_gifs !== false;
 
   function onSettingsChange(values) {
+    applyStarPosition(values.gif_star_position);
     const next = values.favorite_gifs !== false;
     if (next === favoritesOn) return;
     favoritesOn = next;
@@ -2316,6 +2367,13 @@
     addEventListener("click", rememberPointer, true);
     floating = document.getElementById("floating") ?? document.body;
     new MutationObserver(observe).observe(floating, { childList: true, subtree: true });
+    scanGifStars(document.body);
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) scanGifStars(node);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+    applyStarPosition(plugin.settings.gif_star_position);
     plugin.onSettingsChange(onSettingsChange);
     added.push(floating);
     scan();
