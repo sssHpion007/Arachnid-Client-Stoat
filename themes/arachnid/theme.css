@@ -1220,14 +1220,15 @@
     background: transparent !important;
   }
 
-  /* Replace Header's short content-row gradient with a full-card hover scrim.
-     Keep the one-pixel frame as an overlay so it doesn't leave an undimmed seam. */
+  /* Keep the image inside the same physical frame as the other cards. A
+     translucent frame over the photo makes a light image look one pixel taller
+     than its dark neighbours, even when their layout edges are aligned. */
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
     [data-arachnid-server-banner] {
     position: relative;
     isolation: isolate;
-    border: 0 !important;
     padding: 0;
+    background-clip: padding-box !important;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
@@ -1240,18 +1241,6 @@
     background: linear-gradient(to top, rgba(0, 0, 0, 0.68), transparent 72%);
     opacity: 0;
     transition: opacity 150ms ease;
-    pointer-events: none;
-  }
-
-  .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
-    [data-arachnid-server-banner]::after {
-    content: "";
-    position: absolute;
-    z-index: 2;
-    inset: 0;
-    box-sizing: border-box;
-    border: 1px solid var(--arachnid-container-outline);
-    border-radius: inherit;
     pointer-events: none;
   }
 

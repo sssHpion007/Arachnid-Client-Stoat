@@ -5123,7 +5123,12 @@ ${sidebarGroup("", [
 
         // Model a real image banner (120px, not the 56px no-banner header).
         // Measure actual outer edges rather than inferring alignment from margins.
-        serverPanelHeaderProbe.style.boxSizing = "content-box";
+        // The upstream header can be content-box; the theme must override it.
+        const upstreamHeaderStyleProbe = document.createElement("style");
+        upstreamHeaderStyleProbe.textContent = ".e2e-server-header { box-sizing: content-box; }";
+        document.head.append(upstreamHeaderStyleProbe);
+        serverPanelHeaderProbe.classList.add("e2e-server-header");
+        serverPanelHeaderProbe.style.removeProperty("box-sizing");
         serverPanelHeaderProbe.style.height = "120px";
         serverPanelHeaderProbe.style.flex = "0 0 120px";
         serverPanelHeaderProbe.style.backgroundImage = 'url("data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=")';
@@ -5137,7 +5142,6 @@ ${sidebarGroup("", [
           const channels = serverChannelListProbe.getBoundingClientRect();
           const railStyle = getComputedStyle(serverListBaseProbe);
           const bannerStyle = getComputedStyle(serverPanelHeaderProbe);
-          const bannerFrame = getComputedStyle(serverPanelHeaderProbe, "::after");
           const channelsStyle = getComputedStyle(serverChannelListProbe);
           cardScales.push({
             scale,
@@ -5153,9 +5157,11 @@ ${sidebarGroup("", [
             railFilter: railStyle.filter,
             railBackdrop: railStyle.backdropFilter,
             railOutlineColor: railStyle.outlineColor,
-            bannerBorderColor: bannerFrame.borderTopColor,
+            bannerBorderColor: bannerStyle.borderTopColor,
             channelsBorderColor: channelsStyle.borderTopColor,
-            bannerFrameWidth: bannerFrame.borderTopWidth,
+            bannerFrameWidth: bannerStyle.borderTopWidth,
+            bannerBoxSizing: bannerStyle.boxSizing,
+            bannerBackgroundClip: bannerStyle.backgroundClip,
             bannerPadding: bannerStyle.paddingTop,
           });
         }
@@ -5173,10 +5179,13 @@ ${sidebarGroup("", [
             metric.railShadow === "none" && metric.railFilter === "none" && metric.railBackdrop === "none" &&
             metric.railOutlineColor === metric.bannerBorderColor &&
             metric.railOutlineColor === metric.channelsBorderColor &&
-            metric.bannerFrameWidth === "1px" && metric.bannerPadding === "0px"),
+            Math.abs(Number.parseFloat(metric.bannerFrameWidth) * metric.scale - metric.scale) <= 0.5 &&
+            metric.bannerBoxSizing === "border-box" &&
+            metric.bannerBackgroundClip === "padding-box" && metric.bannerPadding === "0px"),
           cardScales,
           { measured: true },
         );
+        upstreamHeaderStyleProbe.remove();
 
         const stopProbeServerNavigation = (event) => {
           const target = event.target instanceof Element ? event.target : event.target?.parentElement;
