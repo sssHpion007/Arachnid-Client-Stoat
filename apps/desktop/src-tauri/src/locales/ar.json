@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "موضع نجمة GIF",
           "options": {
-            "default": "الافتراضي (Stoat)",
             "top-left": "أعلى اليسار",
             "top-right": "أعلى اليمين",
             "bottom-left": "أسفل اليسار",

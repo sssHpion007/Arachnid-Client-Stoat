@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "GIF favorite star position",
           "options": {
-            "default": "Default (Stoat)",
             "top-left": "Top left",
             "top-right": "Top right",
             "bottom-left": "Bottom left",

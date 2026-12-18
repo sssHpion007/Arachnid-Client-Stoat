@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "Placering av GIF-favoritstjärnan",
           "options": {
-            "default": "Standard (Stoat)",
             "top-left": "Överst till vänster",
             "top-right": "Överst till höger",
             "bottom-left": "Nederst till vänster",

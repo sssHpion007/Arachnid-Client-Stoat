@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "Розташування зірки GIF",
           "options": {
-            "default": "Типово (Stoat)",
             "top-left": "Вгорі ліворуч",
             "top-right": "Вгорі праворуч",
             "bottom-left": "Внизу ліворуч",

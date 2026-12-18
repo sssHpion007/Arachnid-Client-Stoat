@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "GIF-i lemmikutähe asukoht",
           "options": {
-            "default": "Vaikimisi (Stoat)",
             "top-left": "Üleval vasakul",
             "top-right": "Üleval paremal",
             "bottom-left": "All vasakul",

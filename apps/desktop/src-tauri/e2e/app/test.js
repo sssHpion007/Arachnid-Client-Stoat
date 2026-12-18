@@ -6910,13 +6910,14 @@ ${sidebarGroup("", [
       );
       // Model Stoat's GifFavouriter in both the chat and picker. Keep a
       // non-GIF star alongside it to ensure unrelated controls are untouched.
-      const makeStarHolder = () => {
+      const makeStarHolder = (wide = false) => {
         const holder = document.createElement("div");
-        holder.style.cssText = "position:relative;width:100px;height:80px";
-        holder.innerHTML = '<span role="button" aria-label="Favourite GIF" style="position:absolute;width:16px;height:16px"><span class="material-symbols-outlined">star</span></span><video></video>';
+        holder.style.cssText = wide ? "position:relative;width:230px;height:150px" : "position:relative;width:100px;height:80px";
+        holder.innerHTML = '<span role="button" aria-label="Favourite GIF" style="position:absolute;width:16px;height:16px;margin:4px"><span class="material-symbols-outlined">star</span></span><div><video style="display:block;width:100px;height:80px"></video></div>';
+        if (wide) holder.querySelector("div").style.cssText = "margin-left:17px;margin-top:11px";
         return holder;
       };
-      const chatStarHolder = makeStarHolder();
+      const chatStarHolder = makeStarHolder(true);
       const pickerStarHolder = makeStarHolder();
       const unrelatedStar = makeStarHolder();
       unrelatedStar.querySelector("video").remove();
@@ -6927,34 +6928,40 @@ ${sidebarGroup("", [
       const markedStars = await waitFor(() => chatStar.hasAttribute("data-arachnid-gif-star") &&
         pickerStar.hasAttribute("data-arachnid-gif-star"), 3000, 25);
       const starSelect = qolInput("gif_star_position");
-      const positions = ["top-left", "top-right", "bottom-left", "bottom-right", "hidden", "default"];
+      const positions = ["top-left", "top-right", "bottom-left", "bottom-right", "hidden"];
       const positionResults = [];
-      for (const position of positions) {
+      for (const position of [...positions.slice(1), positions[0]]) {
         starSelect?.click();
-        const options = await waitFor(() => document.querySelectorAll('.arachnid-select-menu [role="option"]').length === 6
+        const options = await waitFor(() => document.querySelectorAll('.arachnid-select-menu [role="option"]').length === 5
           ? [...document.querySelectorAll('.arachnid-select-menu [role="option"]')] : null, 3000, 25);
-        const index = position === "default" ? 0 : positions.indexOf(position) + 1;
+        const index = positions.indexOf(position);
         options?.[index]?.click();
         const applied = await waitFor(async () => {
           const saved = (await invoke("extensions_overview"))?.plugins?.find((p) => p.file === "builtin:qol");
-          const marker = document.documentElement.getAttribute("data-arachnid-gif-star-position") ?? "default";
+          const marker = document.documentElement.getAttribute("data-arachnid-gif-star-position");
           return saved?.values.gif_star_position === position && marker === position;
         }, 3000, 25);
         const fits = (holder, star) => {
           const style = getComputedStyle(star);
           if (position === "hidden") return style.display === "none";
-          if (position === "default") return style.display !== "none";
-          const box = holder.getBoundingClientRect();
+          const box = holder.querySelector("video").getBoundingClientRect();
           const icon = star.getBoundingClientRect();
           return style.display !== "none" &&
-            Math.abs(position.startsWith("top") ? icon.top - box.top : icon.bottom - box.bottom) <= 1 &&
-            Math.abs(position.endsWith("left") ? icon.left - box.left : icon.right - box.right) <= 1;
+            Math.abs(position.startsWith("top") ? icon.top - box.top - 4 : box.bottom - icon.bottom - 4) <= 1 &&
+            Math.abs(position.endsWith("left") ? icon.left - box.left - 4 : box.right - icon.right - 4) <= 1;
         };
-        positionResults.push({ position, applied: Boolean(applied), chat: fits(chatStarHolder, chatStar), picker: fits(pickerStarHolder, pickerStar) });
+        let resized = true;
+        if (position === "bottom-right") {
+          const media = chatStarHolder.querySelector("video");
+          media.style.width = "130px";
+          media.style.height = "70px";
+          resized = Boolean(await waitFor(() => fits(chatStarHolder, chatStar), 3000, 25));
+        }
+        positionResults.push({ position, applied: Boolean(applied), resized, chat: fits(chatStarHolder, chatStar), picker: fits(pickerStarHolder, pickerStar) });
       }
       await check(
         "настройка положения звезды GIF работает в чате и picker, не затрагивая другие звёзды",
-        Boolean(markedStars && starSelect && positionResults.every((result) => result.applied && result.chat && result.picker) &&
+        Boolean(markedStars && starSelect && positionResults.every((result) => result.applied && result.resized && result.chat && result.picker) &&
           !unrelatedStar.querySelector('[role="button"]').hasAttribute("data-arachnid-gif-star")),
         { markedStars, positionResults },
       );

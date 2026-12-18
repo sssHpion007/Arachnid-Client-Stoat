@@ -117,13 +117,13 @@ html[data-arachnid-gif-star-position="bottom-right"] [data-arachnid-gif-star] {
   inset: auto !important;
 }
 html[data-arachnid-gif-star-position="top-left"] [data-arachnid-gif-star],
-html[data-arachnid-gif-star-position="top-right"] [data-arachnid-gif-star] { top: 0 !important; }
+html[data-arachnid-gif-star-position="top-right"] [data-arachnid-gif-star] { top: var(--arachnid-gif-star-top, 0px) !important; }
 html[data-arachnid-gif-star-position="bottom-left"] [data-arachnid-gif-star],
-html[data-arachnid-gif-star-position="bottom-right"] [data-arachnid-gif-star] { bottom: 0 !important; }
+html[data-arachnid-gif-star-position="bottom-right"] [data-arachnid-gif-star] { bottom: var(--arachnid-gif-star-bottom, 0px) !important; }
 html[data-arachnid-gif-star-position="top-left"] [data-arachnid-gif-star],
-html[data-arachnid-gif-star-position="bottom-left"] [data-arachnid-gif-star] { left: 0 !important; }
+html[data-arachnid-gif-star-position="bottom-left"] [data-arachnid-gif-star] { left: var(--arachnid-gif-star-left, 0px) !important; }
 html[data-arachnid-gif-star-position="top-right"] [data-arachnid-gif-star],
-html[data-arachnid-gif-star-position="bottom-right"] [data-arachnid-gif-star] { right: 0 !important; }
+html[data-arachnid-gif-star-position="bottom-right"] [data-arachnid-gif-star] { right: var(--arachnid-gif-star-right, 0px) !important; }
 html[data-arachnid-gif-star-position="hidden"] [data-arachnid-gif-star] { display: none !important; }
 .arachnid-gifs-tile,
 .arachnid-gifs-category {
@@ -2298,12 +2298,65 @@ html[data-arachnid-gif-star-position="hidden"] [data-arachnid-gif-star] { displa
   // media and its button contains the Material Symbols star. Observe added
   // subtrees so this works for lazy-mounted picker tiles and chat messages.
   const STAR_BUTTON = 'span[role="button"][aria-label]';
+  const gifStars = new Map();
+  const starTargets = new WeakMap();
+  function positionGifStar(entry) {
+    const { button, holder, media } = entry;
+    if (!holder.isConnected || !media.isConnected) return;
+    const box = holder.getBoundingClientRect();
+    const image = media.getBoundingClientRect();
+    if (!image.width || !image.height) return;
+    const style = getComputedStyle(holder);
+    const borderRight = parseFloat(style.borderRightWidth) || 0;
+    const borderBottom = parseFloat(style.borderBottomWidth) || 0;
+    const offsets = {
+      top: image.top - box.top - holder.clientTop,
+      left: image.left - box.left - holder.clientLeft,
+      right: box.right - borderRight - image.right,
+      bottom: box.bottom - borderBottom - image.bottom,
+    };
+    for (const [side, offset] of Object.entries(offsets)) {
+      const value = `${offset}px`;
+      const property = `--arachnid-gif-star-${side}`;
+      if (button.style.getPropertyValue(property) !== value) button.style.setProperty(property, value);
+    }
+  }
+  const starResize = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      const star = starTargets.get(entry.target);
+      if (star) positionGifStar(star);
+    }
+  });
+  function unmarkGifStar(button) {
+    const entry = gifStars.get(button);
+    if (!entry) return;
+    starResize.unobserve(entry.holder);
+    starResize.unobserve(entry.media);
+    starTargets.delete(entry.holder);
+    starTargets.delete(entry.media);
+    gifStars.delete(button);
+    button.removeAttribute("data-arachnid-gif-star");
+    for (const side of ["top", "right", "bottom", "left"]) {
+      button.style.removeProperty(`--arachnid-gif-star-${side}`);
+    }
+  }
   function markGifStar(button) {
     const holder = button?.parentElement;
     const symbol = button?.querySelector('[class*="material-symbols"]');
     if (!holder || !symbol || !/^(star|star_border|star_outline)$/.test(symbol.textContent.trim())) return;
-    if (!holder.querySelector("video, img")) return;
+    const media = holder.querySelector("video, img");
+    if (!media) return;
+    const old = gifStars.get(button);
+    if (old?.holder === holder && old.media === media) return;
+    if (old) unmarkGifStar(button);
+    const entry = { button, holder, media };
+    gifStars.set(button, entry);
+    starTargets.set(holder, entry);
+    starTargets.set(media, entry);
     button.setAttribute("data-arachnid-gif-star", "");
+    starResize.observe(holder);
+    starResize.observe(media);
+    positionGifStar(entry);
   }
   function scanGifStars(root) {
     if (!(root instanceof Element)) return;
@@ -2319,8 +2372,19 @@ html[data-arachnid-gif-star-position="hidden"] [data-arachnid-gif-star] { displa
   }
   const starPositions = new Set(["top-left", "top-right", "bottom-left", "bottom-right", "hidden"]);
   function applyStarPosition(value) {
-    if (starPositions.has(value)) document.documentElement.dataset.arachnidGifStarPosition = value;
-    else delete document.documentElement.dataset.arachnidGifStarPosition;
+    document.documentElement.dataset.arachnidGifStarPosition = starPositions.has(value) ? value : "top-left";
+    for (const entry of gifStars.values()) positionGifStar(entry);
+  }
+  function refreshHoveredStar(event) {
+    let node = event.target instanceof Element ? event.target : null;
+    for (let depth = 0; node && depth < 4; depth++, node = node.parentElement) {
+      const button = node.matches("[data-arachnid-gif-star]") ? node : node.querySelector(":scope > [data-arachnid-gif-star]");
+      const entry = gifStars.get(button);
+      if (entry) {
+        positionGifStar(entry);
+        break;
+      }
+    }
   }
 
   // ───── настройка `favorite_gifs`: выключена — окно GIF как у for-web
@@ -2369,10 +2433,29 @@ html[data-arachnid-gif-star-position="hidden"] [data-arachnid-gif-star] { displa
     new MutationObserver(observe).observe(floating, { childList: true, subtree: true });
     scanGifStars(document.body);
     new MutationObserver((records) => {
+      const removed = new Set();
+      for (const record of records) {
+        for (const node of record.removedNodes) {
+          if (!(node instanceof Element)) continue;
+          const candidates = [node, ...node.querySelectorAll('[data-arachnid-gif-star], video, img')];
+          for (const candidate of candidates) {
+            const entry = gifStars.get(candidate) ?? starTargets.get(candidate);
+            if (entry && (!entry.holder.isConnected || !entry.media.isConnected || !entry.button.isConnected)) {
+              removed.add(entry.button);
+            }
+          }
+        }
+      }
+      for (const button of removed) {
+        unmarkGifStar(button);
+        if (button.isConnected) markGifStar(button);
+      }
       for (const record of records) {
         for (const node of record.addedNodes) scanGifStars(node);
       }
     }).observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("pointerover", refreshHoveredStar, true);
+    document.addEventListener("focusin", refreshHoveredStar, true);
     applyStarPosition(plugin.settings.gif_star_position);
     plugin.onSettingsChange(onSettingsChange);
     added.push(floating);

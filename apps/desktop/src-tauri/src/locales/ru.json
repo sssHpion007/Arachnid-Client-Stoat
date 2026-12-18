@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "Положение звезды на GIF",
           "options": {
-            "default": "Как в Stoat",
             "top-left": "Сверху слева",
             "top-right": "Сверху справа",
             "bottom-left": "Снизу слева",

@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "جای ستاره GIF",
           "options": {
-            "default": "پیش‌فرض (Stoat)",
             "top-left": "بالا چپ",
             "top-right": "بالا راست",
             "bottom-left": "پایین چپ",

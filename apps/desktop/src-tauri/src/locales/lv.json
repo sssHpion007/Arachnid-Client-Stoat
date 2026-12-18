@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "GIF izlases zvaigznes novietojums",
           "options": {
-            "default": "Noklusējums (Stoat)",
             "top-left": "Augšā pa kreisi",
             "top-right": "Augšā pa labi",
             "bottom-left": "Apakšā pa kreisi",

@@ -359,9 +359,8 @@ fn qol_settings() -> Vec<usercss::Setting> {
             name: "gif_star_position".into(),
             label: "Положение звезды на GIF".into(),
             kind: usercss::Kind::Select,
-            default: "default".into(),
+            default: "top-left".into(),
             options: [
-                ("default", "Как в Stoat"),
                 ("top-left", "Сверху слева"),
                 ("top-right", "Сверху справа"),
                 ("bottom-left", "Снизу слева"),
@@ -2988,7 +2987,14 @@ mod tests {
         assert_eq!(qol.values["live_formatting"], "1");
         assert_eq!(qol.values["colored_text_font"], "1");
         assert_eq!(qol.values["favorite_gifs"], "1");
-        assert_eq!(qol.values["gif_star_position"], "default");
+        assert_eq!(qol.values["gif_star_position"], "top-left");
+        let star_setting = qol
+            .settings
+            .iter()
+            .find(|setting| setting.name == "gif_star_position")
+            .unwrap();
+        assert_eq!(star_setting.effective(Some("default")), "top-left");
+        assert_eq!(star_setting.options.len(), 5);
         assert_eq!(qol.values["gifs_open_favorites"], "0");
         assert!(extensions.set_plugin_value(
             "builtin:qol",

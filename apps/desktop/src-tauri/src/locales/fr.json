@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "Position de l’étoile des GIF",
           "options": {
-            "default": "Par défaut (Stoat)",
             "top-left": "En haut à gauche",
             "top-right": "En haut à droite",
             "bottom-left": "En bas à gauche",

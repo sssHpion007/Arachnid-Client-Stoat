@@ -60,7 +60,6 @@
         "gif_star_position": {
           "label": "Pozh ar steredenn GIF",
           "options": {
-            "default": "Dre ziouer (Stoat)",
             "top-left": "Laez kleiz",
             "top-right": "Laez dehou",
             "bottom-left": "Traoñ kleiz",
