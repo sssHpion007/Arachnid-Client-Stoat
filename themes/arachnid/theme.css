@@ -1170,6 +1170,112 @@
   fill: var(--md-sys-color-primary-container) !important;
 }
 
+/* The home sidebar keeps for-web's own navigation nodes and virtualized DM
+   scroller. Decorate its verified structure without moving Solid-owned nodes. */
+@media (min-width: 601px) {
+  .main_bar > .channel_bar.home:has([data-arachnid-home-list]) {
+    box-sizing: border-box;
+    width: calc(var(--layout-width-channel-sidebar, 240px) - var(--arachnid-container-gap)) !important;
+    margin-block: var(--arachnid-container-gap) !important;
+    margin-inline-start: var(--arachnid-container-gap) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  .channel_bar.home [data-arachnid-home-list] {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    width: 100% !important;
+    min-height: 100%;
+    padding-top: 5px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .channel_bar.home [data-arachnid-home-list]::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0 0 auto;
+    height: 148px;
+    box-sizing: border-box;
+    border: 1px solid var(--arachnid-container-outline);
+    border-radius: var(--arachnid-container-radius);
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+    pointer-events: none;
+  }
+
+  .channel_bar.home [data-arachnid-home-list]::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    top: 5px;
+    inset-inline: 5px;
+    height: 46px;
+    border-radius: 14px;
+    background: var(--md-sys-color-primary);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease;
+  }
+
+  .channel_bar.home [data-arachnid-home-list]:has(> [data-arachnid-home-active])::after { opacity: 1; }
+  .channel_bar.home [data-arachnid-home-list]:has(> :nth-child(4)[data-arachnid-home-active])::after { transform: translateY(46px); }
+  .channel_bar.home [data-arachnid-home-list]:has(> :nth-child(6)[data-arachnid-home-active])::after { transform: translateY(92px); }
+
+  .channel_bar.home [data-arachnid-home-list] > :is(:first-child, :nth-child(3), :nth-child(5)) {
+    display: none !important;
+  }
+
+  .channel_bar.home [data-arachnid-home-nav] {
+    position: relative;
+    z-index: 2;
+    box-sizing: border-box;
+    flex: 0 0 46px;
+    min-width: 0;
+    height: 46px !important;
+    margin: 0 5px !important;
+    padding-inline: 12px !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    background: transparent !important;
+    color: var(--md-sys-color-on-surface-variant) !important;
+    fill: currentColor !important;
+    transition: color 180ms ease;
+  }
+
+  .channel_bar.home [data-arachnid-home-nav]:nth-child(6) { margin-bottom: 5px !important; }
+  .channel_bar.home [data-arachnid-home-nav][data-arachnid-home-active] {
+    color: var(--md-sys-color-on-primary) !important;
+  }
+  .channel_bar.home [data-arachnid-home-nav]:hover:not([data-arachnid-home-active]) {
+    color: var(--md-sys-color-on-surface) !important;
+  }
+  .channel_bar.home [data-arachnid-home-nav]:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: -2px;
+  }
+
+  .channel_bar.home [data-arachnid-home-dm-heading],
+  .channel_bar.home [data-arachnid-home-dm-list] {
+    box-sizing: border-box;
+    background: var(--md-sys-color-surface-container-lowest);
+    border-inline: 1px solid var(--arachnid-container-outline);
+  }
+  .channel_bar.home [data-arachnid-home-dm-heading] {
+    margin-top: var(--arachnid-container-gap);
+    border-top: 1px solid var(--arachnid-container-outline);
+    border-radius: var(--arachnid-container-radius) var(--arachnid-container-radius) 0 0;
+  }
+  .channel_bar.home [data-arachnid-home-dm-list] {
+    flex: 1 0 auto;
+    border-bottom: 1px solid var(--arachnid-container-outline);
+    border-radius: 0 0 var(--arachnid-container-radius) var(--arachnid-container-radius);
+  }
+}
+
 /* Give the channel list and server splash matching card containers. Keep the
    sidebar's outer width unchanged so the chat and its toggle stay on the same grid. */
 @media (min-width: 601px) {

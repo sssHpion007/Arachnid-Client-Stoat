@@ -5258,6 +5258,100 @@ ${sidebarGroup("", [
         await frame();
       }
 
+      // Reproduce for-web's HomeSidebar without moving its original controls or
+      // changing the virtual list's scroll target, including the no-notes case.
+      const homeRouteBeforeProbe = `${location.pathname}${location.search}${location.hash}`;
+      const homeMainProbe = document.createElement("div");
+      homeMainProbe.className = "main_bar";
+      homeMainProbe.style.cssText = "position:fixed;left:-10000px;top:0;display:flex;width:320px;height:360px;--gap-md:8px;--layout-width-channel-sidebar:240px;--md-sys-color-outline-variant:rgb(80 80 80);--md-sys-color-surface-container-lowest:rgb(20 20 20);--md-sys-color-surface:rgb(30 30 30);--md-sys-color-on-surface:rgb(240 240 240);--md-sys-color-primary:rgb(100 220 190);--md-sys-color-on-primary:rgb(0 0 0);";
+      const homeRailProbe = document.createElement("div");
+      homeRailProbe.style.width = "56px";
+      const homePanelProbe = document.createElement("div");
+      homePanelProbe.className = "channel_bar home";
+      homePanelProbe.style.cssText = "display:flex;flex-direction:column;width:240px;overflow:hidden;";
+      const homeScrollProbe = document.createElement("div");
+      homeScrollProbe.style.cssText = "overflow:auto;flex:1;";
+      const homeListProbe = document.createElement("div");
+      const homeHeadingProbe = document.createElement("div");
+      homeHeadingProbe.textContent = "Conversations";
+      const homeLinkProbe = document.createElement("a");
+      homeLinkProbe.href = "/app";
+      homeLinkProbe.textContent = "Home";
+      const friendsLinkProbe = document.createElement("a");
+      friendsLinkProbe.href = "/friends";
+      friendsLinkProbe.textContent = "Friends";
+      const badgeProbe = document.createElement("span");
+      badgeProbe.textContent = "2 requests";
+      friendsLinkProbe.append(badgeProbe);
+      const notesLinkProbe = document.createElement("a");
+      notesLinkProbe.href = "/channel/e2e-notes";
+      notesLinkProbe.textContent = "Saved Notes";
+      const dmHeadingProbe = document.createElement("div");
+      dmHeadingProbe.textContent = "Direct Messages";
+      const dmVirtualProbe = document.createElement("div");
+      dmVirtualProbe.style.height = "500px";
+      const dmLinkProbe = document.createElement("a");
+      dmLinkProbe.href = "/channel/e2e-dm";
+      dmLinkProbe.textContent = "Alice";
+      dmVirtualProbe.append(dmLinkProbe);
+      homeListProbe.append(homeHeadingProbe, homeLinkProbe, document.createElement("div"), friendsLinkProbe, document.createElement("div"), notesLinkProbe, dmHeadingProbe, dmVirtualProbe);
+      homeScrollProbe.append(homeListProbe);
+      homePanelProbe.append(homeScrollProbe);
+      homeMainProbe.append(homeRailProbe, homePanelProbe);
+      try {
+        history.replaceState(null, "", "/app");
+        document.body.prepend(homeMainProbe);
+        const homeMarked = await waitFor(() => homeListProbe.hasAttribute("data-arachnid-home-list"), 2000, 25);
+        await frame();
+        const homeBox = homeLinkProbe.getBoundingClientRect();
+        const friendsBox = friendsLinkProbe.getBoundingClientRect();
+        const notesBox = notesLinkProbe.getBoundingClientRect();
+        const dmBox = dmHeadingProbe.getBoundingClientRect();
+        const homeMetrics = {
+          marked: Boolean(homeMarked),
+          navCount: homeListProbe.querySelectorAll(":scope > [data-arachnid-home-nav]").length,
+          initialActive: homeLinkProbe.hasAttribute("data-arachnid-home-active"),
+          gaps: [friendsBox.top - homeBox.bottom, notesBox.top - friendsBox.bottom, dmBox.top - notesBox.bottom],
+          heights: [homeBox.height, friendsBox.height, notesBox.height],
+          navRadius: getComputedStyle(homeListProbe, "::before").borderTopLeftRadius,
+          dmRadius: getComputedStyle(dmHeadingProbe).borderTopLeftRadius,
+          badgePresent: badgeProbe.parentElement === friendsLinkProbe,
+          dmStillInScrollTarget: homeScrollProbe.contains(dmLinkProbe),
+          scrollable: homeScrollProbe.scrollHeight > homeScrollProbe.clientHeight,
+        };
+        history.replaceState(null, "", "/friends");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        homeMetrics.friendsActive = friendsLinkProbe.hasAttribute("data-arachnid-home-active");
+        history.replaceState(null, "", "/channel/e2e-notes");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        homeMetrics.notesActive = notesLinkProbe.hasAttribute("data-arachnid-home-active");
+        history.replaceState(null, "", "/channel/e2e-dm");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        homeMetrics.dmHasNoNavSelection = !homeListProbe.querySelector("[data-arachnid-home-active]");
+        let fallbackClicks = 0;
+        const notesFallbackProbe = document.createElement("div");
+        notesFallbackProbe.textContent = "Saved Notes";
+        notesFallbackProbe.addEventListener("click", () => fallbackClicks++);
+        notesLinkProbe.replaceWith(notesFallbackProbe);
+        await waitFor(() => notesFallbackProbe.hasAttribute("data-arachnid-home-nav"), 2000, 25);
+        notesFallbackProbe.click();
+        homeMetrics.fallbackMarked = notesFallbackProbe.hasAttribute("data-arachnid-home-nav");
+        homeMetrics.fallbackClicks = fallbackClicks;
+        await check("беседы: отдельная навигация, выбор и виртуальный список сообщений",
+          homeMetrics.marked && homeMetrics.navCount === 3 && homeMetrics.initialActive &&
+          homeMetrics.heights.every((height) => Math.abs(height - 46) < 0.1) &&
+          Math.abs(homeMetrics.gaps[0]) < 0.1 && Math.abs(homeMetrics.gaps[1]) < 0.1 &&
+          Math.abs(homeMetrics.gaps[2] - 13) < 0.1 && homeMetrics.navRadius === homeMetrics.dmRadius &&
+          homeMetrics.badgePresent && homeMetrics.dmStillInScrollTarget && homeMetrics.scrollable &&
+          homeMetrics.friendsActive && homeMetrics.notesActive && homeMetrics.dmHasNoNavSelection &&
+          homeMetrics.fallbackMarked && homeMetrics.fallbackClicks === 1,
+          homeMetrics, { measured: true });
+      } finally {
+        homeMainProbe.remove();
+        history.replaceState(null, "", homeRouteBeforeProbe);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }
+
       const chatFrameMatches = (metrics, headerRow, contentRow) =>
         metrics.hostPaddingLeft === "0px" &&
         metrics.pageDisplay === "grid" &&

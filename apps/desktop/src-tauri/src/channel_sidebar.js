@@ -17,6 +17,11 @@
   const MEMBER_SIDEBAR = "data-arachnid-member-sidebar";
   const MEMBER_HEADING = "data-arachnid-member-heading";
   const MEMBER_LIST = "data-arachnid-member-list";
+  const HOME_LIST = "data-arachnid-home-list";
+  const HOME_NAV = "data-arachnid-home-nav";
+  const HOME_ACTIVE = "data-arachnid-home-active";
+  const HOME_DM_HEADING = "data-arachnid-home-dm-heading";
+  const HOME_DM_LIST = "data-arachnid-home-dm-list";
   const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
   const SERVER_BANNER = "data-arachnid-server-banner";
   const SERVER_LIST = "data-arachnid-server-list";
@@ -874,6 +879,35 @@
     syncNavigation();
   }
 
+  function syncHomeNavigation(mainBar) {
+    const panel = mainBar?.querySelector(".channel_bar.home");
+    const list = panel?.firstElementChild?.firstElementChild;
+    const children = [...(list?.children ?? [])];
+    const [heading, home, spacer1, friends, spacer2, notes, dmHeading, dmList] = children;
+    // Only decorate the known for-web structure. Keep the original nodes,
+    // handlers, scroll target and virtualized conversation list untouched.
+    const valid = home?.matches('a[href="/app"]') &&
+      friends?.matches('a[href="/friends"]') &&
+      spacer1?.tagName === "DIV" && spacer2?.tagName === "DIV" &&
+      notes?.matches("a, div") && heading && dmHeading;
+    const nav = valid ? [home, friends, notes] : [];
+    const path = normalizedRoute();
+    const active = nav.find((item) => item.tagName === "A" && channelPath(item) === path);
+    const marked = [
+      [HOME_LIST, valid ? [list] : []],
+      [HOME_NAV, nav],
+      [HOME_ACTIVE, active ? [active] : []],
+      [HOME_DM_HEADING, valid ? [dmHeading] : []],
+      [HOME_DM_LIST, valid && dmList ? [dmList] : []],
+    ];
+    for (const [attribute, items] of marked) {
+      for (const old of document.querySelectorAll(`[${attribute}]`)) {
+        if (!items.includes(old)) mark(old, attribute, false);
+      }
+      for (const item of items) mark(item, attribute, true);
+    }
+  }
+
   function syncNavigation() {
     if (!enabled) return;
     const mainBar = document.querySelector(".main_bar");
@@ -905,6 +939,7 @@
     }
 
     const panel = mainBar?.querySelector(".channel_bar.server") ?? null;
+    syncHomeNavigation(mainBar);
     // ServerListBase > invisibleScrollable > home/unreads/separator + server rail.
     const serverListRoot = mainBar?.firstElementChild?.firstElementChild;
     const serverList = [...(serverListRoot?.children ?? [])].find((item) =>
@@ -1189,6 +1224,11 @@
     clearNewMessagesWidth();
     clearJumpToBottomWidth();
     for (const [selector, attribute] of [
+      [HOME_LIST, HOME_LIST],
+      [HOME_NAV, HOME_NAV],
+      [HOME_ACTIVE, HOME_ACTIVE],
+      [HOME_DM_HEADING, HOME_DM_HEADING],
+      [HOME_DM_LIST, HOME_DM_LIST],
       [SERVER_SIDEBAR, SERVER_SIDEBAR],
       [SERVER_BANNER, SERVER_BANNER],
       [SERVER_LIST, SERVER_LIST],
