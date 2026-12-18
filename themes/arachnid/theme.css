@@ -1,5 +1,13 @@
 /* Arachnid's rounded-square controls: order and state colors belong to this theme. */
 
+/* Shared geometry for the primary navigation, server and chat surfaces. */
+.main_bar,
+.app_body {
+  --arachnid-container-gap: var(--gap-md, 8px);
+  --arachnid-container-radius: 18px;
+  --arachnid-container-outline: color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+}
+
 /* Center the active server identity in the native custom titlebar. Avoid a
    trailing row margin; its transparent area appears as a stripe underneath. */
 .app_root [data-arachnid-window-titlebar] {
@@ -86,12 +94,12 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
-  margin: var(--gap-md);
+  margin: var(--arachnid-container-gap);
   overflow: visible;
 }
 
 .app_body > div:has(> div + div > main + div) {
-  column-gap: var(--gap-md);
+  column-gap: var(--arachnid-container-gap);
 }
 
 /* ViewAsBanner is an optional first row above Header and Content. */
@@ -116,9 +124,9 @@
   margin: 0 !important;
   padding-inline: var(--gap-md);
   --arachnid-search-icon-mask: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Ccircle%20cx='10.5'%20cy='10.5'%20r='6.25'%20fill='none'%20stroke='black'%20stroke-width='2'/%3E%3Cpath%20d='m15.2%2015.2%204.3%204.3'%20fill='none'%20stroke='black'%20stroke-width='2'%20stroke-linecap='round'/%3E%3C/svg%3E");
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border: 1px solid var(--arachnid-container-outline);
   border-bottom-color: color-mix(in srgb, var(--md-sys-color-outline-variant) 24%, transparent);
-  border-radius: 18px 18px 0 0 !important;
+  border-radius: var(--arachnid-container-radius) var(--arachnid-container-radius) 0 0 !important;
   background: var(--md-sys-color-surface-container-lowest) !important;
 }
 
@@ -299,9 +307,9 @@
   min-width: 0;
   min-height: 0;
   margin: 0 !important;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+  border: 1px solid var(--arachnid-container-outline);
   border-top: 0;
-  border-radius: 0 0 18px 18px !important;
+  border-radius: 0 0 var(--arachnid-container-radius) var(--arachnid-container-radius) !important;
   background: var(--md-sys-color-surface-container-lowest) !important;
 }
 
@@ -316,8 +324,8 @@
   min-width: 0;
   min-height: 0;
   align-self: stretch;
-  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
-  border-radius: 18px !important;
+  border: 1px solid var(--arachnid-container-outline);
+  border-radius: var(--arachnid-container-radius) !important;
   background: var(--md-sys-color-surface-container-lowest) !important;
 }
 
@@ -1081,12 +1089,13 @@
   .main_bar > :first-child {
     box-sizing: border-box;
     min-height: 0;
-    margin-block: var(--gap-md, 8px);
-    margin-inline-start: var(--gap-md, 8px);
-    border-radius: 18px;
+    margin-block: var(--arachnid-container-gap);
+    margin-inline-start: var(--arachnid-container-gap);
+    border-radius: var(--arachnid-container-radius);
     background: var(--md-sys-color-surface-container-lowest);
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    outline: 1px solid var(--arachnid-container-outline);
+    outline-offset: -1px;
+    box-shadow: none;
   }
 
   .main_bar > :first-child > :first-child {
@@ -1168,13 +1177,13 @@
     box-sizing: border-box;
     width: calc(
       var(--layout-width-channel-sidebar, 240px) -
-      var(--gap-md, 8px)
+      var(--arachnid-container-gap)
     ) !important;
-    margin-block: var(--gap-md, 8px) !important;
-    margin-inline-start: var(--gap-md, 8px) !important;
+    margin-block: var(--arachnid-container-gap) !important;
+    margin-inline-start: var(--arachnid-container-gap) !important;
     margin-inline-end: 0 !important;
     display: flex;
-    gap: var(--gap-md, 8px);
+    gap: var(--arachnid-container-gap);
     border: 0 !important;
     border-radius: 0 !important;
     outline: none !important;
@@ -1188,8 +1197,8 @@
     [data-arachnid-server-banner] {
     box-sizing: border-box;
     margin: 0 !important;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
-    border-radius: 18px !important;
+    border: 1px solid var(--arachnid-container-outline);
+    border-radius: var(--arachnid-container-radius) !important;
     background-color: var(--md-sys-color-surface-container-lowest) !important;
   }
 
@@ -1199,8 +1208,8 @@
     min-width: 0;
     min-height: 0;
     margin: 0 !important;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
-    border-radius: 18px !important;
+    border: 1px solid var(--arachnid-container-outline);
+    border-radius: var(--arachnid-container-radius) !important;
     background: var(--md-sys-color-surface-container-lowest) !important;
     overflow: hidden;
   }
@@ -1218,7 +1227,7 @@
     position: relative;
     isolation: isolate;
     border: 0 !important;
-    padding: 1px;
+    padding: 0;
   }
 
   .main_bar > .channel_bar.server[data-arachnid-server-sidebar] >
@@ -1241,7 +1250,7 @@
     z-index: 2;
     inset: 0;
     box-sizing: border-box;
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 36%, transparent);
+    border: 1px solid var(--arachnid-container-outline);
     border-radius: inherit;
     pointer-events: none;
   }

@@ -4987,6 +4987,13 @@ ${sidebarGroup("", [
           shellRadius: serverListBaseStyle.borderTopLeftRadius,
           shellBackground: serverListBaseStyle.backgroundColor,
           shellShadow: serverListBaseStyle.boxShadow,
+          shellOutline: {
+            width: serverListBaseStyle.outlineWidth,
+            style: serverListBaseStyle.outlineStyle,
+            color: serverListBaseStyle.outlineColor,
+            offset: serverListBaseStyle.outlineOffset,
+          },
+          channelListBorderColor: serverChannelListStyle.borderTopColor,
           mainBarBorderWidths: [
             serverMainBarStyle.borderTopWidth,
             serverMainBarStyle.borderRightWidth,
@@ -5086,8 +5093,11 @@ ${sidebarGroup("", [
             serverRailMetrics.shellBorderWidths.every((width) => width === "0px") &&
             serverRailMetrics.shellRadius === "18px" &&
             serverRailMetrics.shellBackground === "rgb(250, 250, 250)" &&
-            serverRailMetrics.shellShadow.includes("0px 0px 0px 1px") &&
-            serverRailMetrics.shellShadow.includes("inset") &&
+            serverRailMetrics.shellShadow === "none" &&
+            serverRailMetrics.shellOutline.width === "1px" &&
+            serverRailMetrics.shellOutline.style === "solid" &&
+            serverRailMetrics.shellOutline.offset === "-1px" &&
+            serverRailMetrics.shellOutline.color === serverRailMetrics.channelListBorderColor &&
             serverRailMetrics.mainBarBorderWidths.every((width) => width === "0px") &&
             serverRailMetrics.serverRailBorderWidths.every((width) => width === "0px") &&
             serverRailMetrics.serverRailRadius === "0px" &&
@@ -5108,6 +5118,63 @@ ${sidebarGroup("", [
             serverRailMetrics.channelListRadius === "18px" &&
             serverRailMetrics.channelListBackground === "rgb(250, 250, 250)",
           serverRailMetrics,
+          { measured: true },
+        );
+
+        // Model a real image banner (120px, not the 56px no-banner header).
+        // Measure actual outer edges rather than inferring alignment from margins.
+        serverPanelHeaderProbe.style.boxSizing = "content-box";
+        serverPanelHeaderProbe.style.height = "120px";
+        serverPanelHeaderProbe.style.flex = "0 0 120px";
+        serverPanelHeaderProbe.style.backgroundImage = 'url("data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=")';
+        serverPanelHeaderProbe.setAttribute("data-arachnid-server-banner", "");
+        const cardScales = [];
+        for (const scale of [1, 1.25, 1.5]) {
+          serverMainBarProbe.style.zoom = String(scale);
+          await frame();
+          const rail = serverListBaseProbe.getBoundingClientRect();
+          const banner = serverPanelHeaderProbe.getBoundingClientRect();
+          const channels = serverChannelListProbe.getBoundingClientRect();
+          const railStyle = getComputedStyle(serverListBaseProbe);
+          const bannerStyle = getComputedStyle(serverPanelHeaderProbe);
+          const bannerFrame = getComputedStyle(serverPanelHeaderProbe, "::after");
+          const channelsStyle = getComputedStyle(serverChannelListProbe);
+          cardScales.push({
+            scale,
+            topDelta: banner.top - rail.top,
+            bottomDelta: channels.bottom - rail.bottom,
+            horizontalGap: banner.left - rail.right,
+            verticalGap: channels.top - banner.bottom,
+            bannerHeight: banner.height,
+            railRadius: railStyle.borderTopLeftRadius,
+            bannerRadius: bannerStyle.borderTopLeftRadius,
+            channelsRadius: channelsStyle.borderTopLeftRadius,
+            railShadow: railStyle.boxShadow,
+            railFilter: railStyle.filter,
+            railBackdrop: railStyle.backdropFilter,
+            railOutlineColor: railStyle.outlineColor,
+            bannerBorderColor: bannerFrame.borderTopColor,
+            channelsBorderColor: channelsStyle.borderTopColor,
+            bannerFrameWidth: bannerFrame.borderTopWidth,
+            bannerPadding: bannerStyle.paddingTop,
+          });
+        }
+        serverMainBarProbe.style.removeProperty("zoom");
+        await check(
+          "основные карточки: общие края, одинаковые промежутки и чёткая рамка при разных масштабах",
+          cardScales.every((metric) =>
+            Math.abs(metric.topDelta) <= 0.5 &&
+            Math.abs(metric.bottomDelta) <= 0.5 &&
+            Math.abs(metric.horizontalGap - 8 * metric.scale) <= 0.5 &&
+            Math.abs(metric.verticalGap - 8 * metric.scale) <= 0.5 &&
+            Math.abs(metric.bannerHeight - 120 * metric.scale) <= 0.5 &&
+            metric.railRadius === metric.bannerRadius &&
+            metric.bannerRadius === metric.channelsRadius &&
+            metric.railShadow === "none" && metric.railFilter === "none" && metric.railBackdrop === "none" &&
+            metric.railOutlineColor === metric.bannerBorderColor &&
+            metric.railOutlineColor === metric.channelsBorderColor &&
+            metric.bannerFrameWidth === "1px" && metric.bannerPadding === "0px"),
+          cardScales,
           { measured: true },
         );
 
