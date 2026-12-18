@@ -1192,9 +1192,26 @@
   /* Reserve the top row without adding nodes to Stoat's managed page range. */
   .app_body[data-arachnid-home-body] {
     box-sizing: border-box;
+    min-width: 0;
+    margin: var(--arachnid-container-gap);
     padding-block-start: calc(56px + var(--arachnid-container-gap));
     padding-left: 0 !important;
-    background: transparent !important;
+    border: 1px solid var(--arachnid-container-outline);
+    border-radius: var(--arachnid-container-radius);
+    background: var(--md-sys-color-surface-container-lowest) !important;
+  }
+  .main_bar[data-arachnid-home-collapsed] > .channel_bar.home { display: none !important; }
+
+  /* Home and Friends repeat the selected tab as a heading. In Notes retain
+     the action row (pins/search), but suppress only its duplicate title. */
+  .app_body:is([data-arachnid-home-view="home"], [data-arachnid-home-view="friends"]) > div > div:first-child:has(> div > svg:first-child) {
+    display: none !important;
+  }
+  .app_body[data-arachnid-home-view="notes"] > div:has(> div + div > main) > div:has(+ div > main) {
+    font-size: 0;
+  }
+  .app_body[data-arachnid-home-view="notes"] > div:has(> div + div > main) > div:has(+ div > main) > div:has(> svg:first-child + .material-symbols-outlined) {
+    display: none !important;
   }
   body > [data-arachnid-home-toolbar] {
     position: fixed;
@@ -1224,8 +1241,9 @@
     transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease;
   }
   body > [data-arachnid-home-toolbar][data-active]::before { opacity: 1; }
-  body > [data-arachnid-home-toolbar][data-active="1"]::before { transform: translateX(100%); }
-  body > [data-arachnid-home-toolbar][data-active="2"]::before { transform: translateX(200%); }
+  body > [data-arachnid-home-toolbar][data-position="0"]::before { transform: translateX(0); }
+  body > [data-arachnid-home-toolbar][data-position="1"]::before { transform: translateX(100%); }
+  body > [data-arachnid-home-toolbar][data-position="2"]::before { transform: translateX(200%); }
   body > [data-arachnid-home-toolbar] > button {
     position: relative;
     z-index: 1;
@@ -1258,12 +1276,35 @@
     outline: 2px solid var(--md-sys-color-primary);
     outline-offset: -2px;
   }
+  body > [data-arachnid-home-toggle] {
+    position: fixed;
+    z-index: 10020;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 24px;
+    height: 36px;
+    padding: 0;
+    transform: translateY(-50%);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
+    border-radius: 12px;
+    background: var(--md-sys-color-surface-container-lowest);
+    color: var(--md-sys-color-on-surface-variant);
+    cursor: pointer;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.16));
+  }
+  body > [data-arachnid-home-toggle]:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
+  body > [data-arachnid-home-toggle]:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+  body > [data-arachnid-home-toggle] svg { width: 20px; height: 20px; }
+  body > [data-arachnid-home-toggle][aria-expanded="false"] svg { transform: rotate(180deg); }
+  body > [data-arachnid-home-toggle][hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) {
     body > [data-arachnid-home-toolbar]::before { transition: none; }
   }
 }
 @media (max-width: 600px) {
-  body > [data-arachnid-home-toolbar] { display: none; }
+  body > [data-arachnid-home-toolbar],
+  body > [data-arachnid-home-toggle] { display: none; }
 }
 
 /* Give the channel list and server splash matching card containers. Keep the

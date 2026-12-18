@@ -5270,7 +5270,12 @@ ${sidebarGroup("", [
       homeAppProbe.className = "app_body";
       homeAppProbe.style.cssText = "display:flex;flex:1;min-width:0;";
       const homeContentProbe = document.createElement("div");
-      homeContentProbe.style.cssText = "width:100%;min-height:0;";
+      homeContentProbe.style.cssText = "width:100%;min-height:0;display:flex;flex-direction:column;";
+      const homePageHeaderProbe = document.createElement("div");
+      const homeHeaderIconProbe = document.createElement("div");
+      homeHeaderIconProbe.append(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+      homePageHeaderProbe.append(homeHeaderIconProbe, document.createTextNode("Home"));
+      homeContentProbe.append(homePageHeaderProbe, document.createElement("main"));
       homeAppProbe.append(homeContentProbe);
       const homeRailProbe = document.createElement("div");
       homeRailProbe.style.width = "56px";
@@ -5325,6 +5330,9 @@ ${sidebarGroup("", [
           originalControlsHidden: [homeLinkProbe, friendsLinkProbe, notesLinkProbe].every((item) => getComputedStyle(item).display === "none"),
           toolbarOnRight: toolbarBox.left >= sidebarBox.right,
           toolbarAboveContent: toolbarBox.bottom <= contentBox.top,
+          centered: Math.abs((toolbarBox.left + toolbarBox.right) / 2 - (homeAppProbe.getBoundingClientRect().left + homeAppProbe.getBoundingClientRect().right) / 2) < 1,
+          sharedSurface: getComputedStyle(homeAppProbe).borderTopWidth === "1px" && getComputedStyle(homeAppProbe).borderTopLeftRadius === "18px",
+          homeHeaderHidden: getComputedStyle(homePageHeaderProbe).display === "none",
           horizontalButtons: buttonBoxes.every((box) => Math.abs(box.top - buttonBoxes[0].top) < 0.1 && Math.abs(box.height - buttonBoxes[0].height) < 0.1) && buttonBoxes[0].right <= buttonBoxes[1].left && buttonBoxes[1].right <= buttonBoxes[2].left,
           initialActive: toolbarProbe.children[0].getAttribute("aria-current") === "page",
           clickForwarded: homeClicks === 1,
@@ -5335,12 +5343,43 @@ ${sidebarGroup("", [
         history.replaceState(null, "", "/friends");
         window.dispatchEvent(new PopStateEvent("popstate"));
         homeMetrics.friendsActive = toolbarProbe.children[1].getAttribute("aria-current") === "page";
+        homeMetrics.friendsHeaderHidden = getComputedStyle(homePageHeaderProbe).display === "none";
+        await frame();
+        history.replaceState(null, "", "/app");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        await frame();
+        homeMetrics.homeAnimationTarget = toolbarProbe.getAttribute("data-position") === "0" &&
+          getComputedStyle(toolbarProbe, "::before").transitionDuration !== "0s";
+        const toggleProbe = document.querySelector("body > [data-arachnid-home-toggle]");
+        toggleProbe.click();
+        await frame();
+        homeMetrics.sidebarCollapsed = getComputedStyle(homePanelProbe).display === "none" && toggleProbe.getAttribute("aria-expanded") === "false" && toolbarProbe.isConnected;
+        toggleProbe.click();
+        await frame();
+        homeMetrics.sidebarReopened = getComputedStyle(homePanelProbe).display !== "none" && toggleProbe.getAttribute("aria-expanded") === "true";
         history.replaceState(null, "", "/channel/e2e-notes");
         window.dispatchEvent(new PopStateEvent("popstate"));
         homeMetrics.notesActive = toolbarProbe.children[2].getAttribute("aria-current") === "page";
+        const notesPageProbe = document.createElement("div");
+        const notesHeaderProbe = document.createElement("div");
+        const notesIconProbe = document.createElement("div");
+        notesIconProbe.append(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+        const notesGlyphProbe = document.createElement("span");
+        notesGlyphProbe.className = "material-symbols-outlined";
+        notesIconProbe.append(notesGlyphProbe);
+        const notesActionProbe = document.createElement("button");
+        notesHeaderProbe.append(notesIconProbe, document.createTextNode("Saved Notes"), notesActionProbe);
+        const notesContentProbe = document.createElement("div");
+        notesContentProbe.append(document.createElement("main"));
+        notesPageProbe.append(notesHeaderProbe, notesContentProbe);
+        homeAppProbe.replaceChildren(notesPageProbe);
+        await frame();
+        homeMetrics.notesTitleHiddenActionsKept = getComputedStyle(notesHeaderProbe).fontSize === "0px" &&
+          getComputedStyle(notesIconProbe).display === "none" && getComputedStyle(notesActionProbe).display !== "none";
         history.replaceState(null, "", "/channel/e2e-dm");
         window.dispatchEvent(new PopStateEvent("popstate"));
         homeMetrics.dmHasNoNavSelection = !toolbarProbe.querySelector('[aria-current="page"]');
+        homeMetrics.dmHeaderRestored = getComputedStyle(notesHeaderProbe).fontSize !== "0px" && getComputedStyle(notesIconProbe).display !== "none";
         let fallbackClicks = 0;
         const notesFallbackProbe = document.createElement("div");
         notesFallbackProbe.textContent = "Saved Notes";
@@ -5370,9 +5409,12 @@ ${sidebarGroup("", [
         homeMetrics.toolbarRemovedOnLeavingHome = !document.querySelector("body > [data-arachnid-home-toolbar]");
         await check("беседы: горизонтальная навигация над контентом и отдельный список сообщений",
           homeMetrics.marked && homeMetrics.originalControlsHidden && homeMetrics.toolbarOnRight &&
-          homeMetrics.toolbarAboveContent && homeMetrics.horizontalButtons && homeMetrics.initialActive &&
+          homeMetrics.toolbarAboveContent && homeMetrics.centered && homeMetrics.sharedSurface && homeMetrics.homeHeaderHidden &&
+          homeMetrics.horizontalButtons && homeMetrics.initialActive && homeMetrics.homeAnimationTarget &&
+          homeMetrics.sidebarCollapsed && homeMetrics.sidebarReopened &&
           homeMetrics.clickForwarded && homeMetrics.badgePresent && homeMetrics.dmStillInScrollTarget &&
-          homeMetrics.scrollable && homeMetrics.friendsActive && homeMetrics.notesActive &&
+          homeMetrics.scrollable && homeMetrics.friendsActive && homeMetrics.friendsHeaderHidden && homeMetrics.notesActive &&
+          homeMetrics.notesTitleHiddenActionsKept && homeMetrics.dmHeaderRestored &&
           homeMetrics.dmHasNoNavSelection && homeMetrics.fallbackMarked && homeMetrics.fallbackClicks === 1 &&
           homeMetrics.badgeUpdates && homeMetrics.toolbarOutsideManagedRoot && homeMetrics.singlePageAfterSwitches &&
           homeMetrics.toolbarSurvivedSwitches && homeMetrics.toolbarRemovedOnLeavingHome,

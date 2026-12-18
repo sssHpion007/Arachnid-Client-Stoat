@@ -24,6 +24,9 @@
   const HOME_DM_LIST = "data-arachnid-home-dm-list";
   const HOME_TOOLBAR = "data-arachnid-home-toolbar";
   const HOME_BODY = "data-arachnid-home-body";
+  const HOME_VIEW = "data-arachnid-home-view";
+  const HOME_COLLAPSED = "data-arachnid-home-collapsed";
+  const HOME_TOGGLE = "data-arachnid-home-toggle";
   const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
   const SERVER_BANNER = "data-arachnid-server-banner";
   const SERVER_LIST = "data-arachnid-server-list";
@@ -64,6 +67,8 @@
   let navigationPanel = null;
   let homeToolbar = null;
   let homeBody = null;
+  let homeMainBar = null;
+  let homeToggle = null;
   let homeResizeObserver = null;
   let homeSources = [];
   let homeSignatures = [];
@@ -890,7 +895,12 @@
     homeResizeObserver?.disconnect();
     homeResizeObserver = null;
     homeBody?.removeAttribute(HOME_BODY);
+    homeBody?.removeAttribute(HOME_VIEW);
+    homeMainBar?.removeAttribute(HOME_COLLAPSED);
+    homeMainBar = null;
     homeBody = null;
+    homeToggle?.remove();
+    homeToggle = null;
     homeToolbar?.remove();
     homeToolbar = null;
     homeSources = [];
@@ -909,16 +919,37 @@
         homeToolbar.style.setProperty(property, value);
       }
     };
-    set("left", `${rect.left + gap}px`);
+    const width = Math.max(0, Math.min(720, rect.width - 2 * gap));
+    set("left", `${rect.left + (rect.width - width) / 2}px`);
     set("top", `${rect.top + gap}px`);
-    set("width", `${Math.max(0, Math.min(720, rect.width - 2 * gap))}px`);
+    set("width", `${width}px`);
     for (const property of [
       "--arachnid-container-outline", "--arachnid-container-radius",
       "--md-sys-color-outline-variant", "--md-sys-color-on-surface",
       "--md-sys-color-on-surface-variant", "--md-sys-color-surface",
       "--md-sys-color-primary", "--md-sys-color-on-primary",
-    ]) set(property, style.getPropertyValue(property).trim());
+      "--md-sys-color-surface-container-lowest", "--md-sys-color-surface-container-high",
+    ]) {
+      const value = style.getPropertyValue(property).trim();
+      set(property, value);
+      if (homeToggle && homeToggle.style.getPropertyValue(property) !== value) homeToggle.style.setProperty(property, value);
+    }
     homeToolbar.hidden = rect.width <= 0 || rect.height <= 0;
+    if (homeToggle && homeMainBar) {
+      const panel = homeMainBar.querySelector(".channel_bar.home");
+      const collapsed = homeMainBar.hasAttribute(HOME_COLLAPSED);
+      const anchor = collapsed ? homeMainBar.firstElementChild : panel;
+      const edge = anchor?.getBoundingClientRect();
+      const shell = homeMainBar.getBoundingClientRect();
+      homeToggle.style.left = `${(edge?.right ?? shell.right) + 1}px`;
+      homeToggle.style.top = `${shell.top + shell.height / 2}px`;
+      homeToggle.setAttribute("aria-expanded", String(!collapsed));
+      const ru = (document.documentElement.lang || navigator.language).toLowerCase().startsWith("ru");
+      const label = collapsed ? (ru ? "Показать список сообщений" : "Show messages sidebar") : (ru ? "Скрыть список сообщений" : "Hide messages sidebar");
+      homeToggle.setAttribute("aria-label", label);
+      homeToggle.title = label;
+      homeToggle.hidden = homeToolbar.hidden;
+    }
   }
 
   function syncHomeNavigation(mainBar) {
@@ -943,14 +974,28 @@
       if (!homeToolbar?.isConnected || homeBody !== body) {
         clearHomeToolbar();
         homeBody = body;
+        homeMainBar = mainBar;
         homeBody.setAttribute(HOME_BODY, "");
+        homeToggle = document.createElement("button");
+        homeToggle.type = "button";
+        homeToggle.setAttribute(HOME_TOGGLE, "");
+        homeToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        homeToggle.addEventListener("click", () => {
+          homeMainBar?.toggleAttribute(HOME_COLLAPSED);
+          requestAnimationFrame(positionHomeToolbar);
+        });
+        document.body.append(homeToggle);
         homeToolbar = document.createElement("nav");
         homeToolbar.setAttribute(HOME_TOOLBAR, "");
         homeToolbar.setAttribute("aria-label", "Home navigation");
         for (let index = 0; index < 3; index++) {
           const button = document.createElement("button");
           button.type = "button";
-          button.addEventListener("click", () => homeSources[index]?.click());
+          button.addEventListener("click", () => {
+            homeToolbar?.setAttribute("data-position", String(index));
+            homeToolbar?.setAttribute("data-active", "");
+            homeSources[index]?.click();
+          });
           homeToolbar.append(button);
         }
         // Keep this outside Solid's app root: inserting a foreign sibling into
@@ -985,9 +1030,15 @@
         else button.removeAttribute("aria-current");
       }
       const selected = nav.indexOf(active);
-      if (selected < 0) homeToolbar.removeAttribute("data-active");
-      else if (homeToolbar.getAttribute("data-active") !== String(selected)) {
-        homeToolbar.setAttribute("data-active", String(selected));
+      if (selected < 0) {
+        homeToolbar.removeAttribute("data-active");
+        homeBody.removeAttribute(HOME_VIEW);
+      } else {
+        homeToolbar.setAttribute("data-active", "");
+        if (homeToolbar.getAttribute("data-position") !== String(selected)) {
+          homeToolbar.setAttribute("data-position", String(selected));
+        }
+        homeBody.setAttribute(HOME_VIEW, ["home", "friends", "notes"][selected]);
       }
     }
     const marked = [
