@@ -5510,13 +5510,21 @@ ${sidebarGroup("", [
         // Enter Home after a server left the native primary sidebar closed.
         // Start without a HomeSidebar or cached toolbar, as in a fresh load.
         homeAppProbe.replaceChildren(homeContentProbe);
+        homePageHeaderProbe.remove();
         setHomeChevronClosed(false);
         const beforeBootstrapClicks = nativeToggleClicks;
         history.replaceState(null, "", "/app");
         window.dispatchEvent(new PopStateEvent("popstate"));
+        const beforeHeaderMetrics = {
+          headerAbsent: !homePageHeaderProbe.isConnected,
+          themeAlreadyApplied: homeAppProbe.hasAttribute("data-arachnid-home-body"),
+          reservedNavigationRow: parseFloat(getComputedStyle(homeAppProbe).paddingTop) > 0,
+        };
         await frame();
         const delayedOpenWasNotToggled = nativeToggleClicks === beforeBootstrapClicks &&
           !document.querySelector("body > [data-arachnid-home-toolbar]");
+        homeContentProbe.prepend(homePageHeaderProbe);
+        await frame();
         setHomeChevronClosed(true);
         delayedSidebarMountMs = 250;
         window.dispatchEvent(new PopStateEvent("popstate"));
@@ -5538,6 +5546,7 @@ ${sidebarGroup("", [
         }, 3000, 25);
         const bootstrapMetrics = {
           ...earlyBootstrapMetrics,
+          ...beforeHeaderMetrics,
           delayedOpenWasNotToggled,
           toolbarCreated: Boolean(bootstrappedToolbar),
           sidebarRemainsClosed: !homePanelProbe.isConnected,
@@ -5552,6 +5561,7 @@ ${sidebarGroup("", [
         await waitFor(() => hiddenNavigationClicks > previousHiddenNavClicks && !homePanelProbe.isConnected, 3000, 25);
         bootstrapMetrics.navigationWorksWhileClosed = hiddenNavigationClicks === previousHiddenNavClicks + 1 && !homePanelProbe.isConnected;
         await check("беседы: вход с уже скрытой панелью сохраняет тему и штатную навигацию",
+          bootstrapMetrics.headerAbsent && bootstrapMetrics.themeAlreadyApplied && bootstrapMetrics.reservedNavigationRow &&
           bootstrapMetrics.delayedOpenWasNotToggled && bootstrapMetrics.sidebarStillAbsent && bootstrapMetrics.themeApplied &&
           bootstrapMetrics.placeholderVisible && bootstrapMetrics.headerHidden && bootstrapMetrics.nativeArrowMarked &&
           bootstrapMetrics.stillThemedNextFrame && bootstrapMetrics.toolbarCreated && bootstrapMetrics.sidebarRemainsClosed &&
