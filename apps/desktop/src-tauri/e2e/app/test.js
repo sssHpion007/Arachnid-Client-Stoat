@@ -7031,6 +7031,21 @@ ${sidebarGroup("", [
         link.textContent.includes("Appearance"),
       );
       previousTab?.setAttribute("aria-selected", "true");
+      previousTab.style.setProperty("--md-sys-color-primary-container", "rgb(60, 90, 80)");
+      previousTab.style.setProperty("--md-sys-color-on-primary-container", "rgb(210, 240, 230)");
+      const nativeSettingsSelection = {
+        selectedAttributeIntact: previousTab.getAttribute("aria-selected") === "true",
+        background: getComputedStyle(previousTab).backgroundColor,
+        color: getComputedStyle(previousTab).color,
+        iconFill: getComputedStyle(previousTab.querySelector("svg")).fill,
+        radius: getComputedStyle(previousTab).borderRadius,
+        accountCardRadius: getComputedStyle(accountSource).borderRadius,
+      };
+      await check("настройки: штатный выбранный пункт оформлен как выбранный канал, карточка аккаунта отдельно",
+        nativeSettingsSelection.selectedAttributeIntact && nativeSettingsSelection.background === "rgb(210, 240, 230)" &&
+          nativeSettingsSelection.color === "rgb(60, 90, 80)" && nativeSettingsSelection.iconFill === "rgb(60, 90, 80)" &&
+          nativeSettingsSelection.radius === "14px" && nativeSettingsSelection.accountCardRadius === "16px",
+        nativeSettingsSelection, { measured: true });
       const activeTabProbe = document.createElement("style");
       activeTabProbe.textContent = `
         :root { --md-sys-color-on-surface: rgb(20, 30, 40); }
@@ -7045,6 +7060,8 @@ ${sidebarGroup("", [
       settingsColumn.append(previousContent);
 
       const pluginsEntry = await waitFor(() => settingsPage.querySelector('a.button[data-arachnid-entry="plugins"]'), 3000, 50);
+      pluginsEntry.style.setProperty("--md-sys-color-primary-container", "rgb(60, 90, 80)");
+      pluginsEntry.style.setProperty("--md-sys-color-on-primary-container", "rgb(210, 240, 230)");
       pluginsEntry?.click();
       const qolRow = await waitFor(
         () =>
@@ -7080,6 +7097,18 @@ ${sidebarGroup("", [
           pluginPageState.pluginPanelDisplay !== "none",
         pluginPageState,
       );
+      const pluginSelectionStyle = getComputedStyle(pluginsEntry);
+      await check("настройки: раздел клиента выделен как штатный, прежняя вкладка приглушена",
+        pluginPageState.pluginTabSelected && pluginPageState.previousTabMuted &&
+          pluginSelectionStyle.backgroundColor === "rgb(210, 240, 230)" &&
+          pluginSelectionStyle.color === "rgb(60, 90, 80)" && pluginSelectionStyle.fill === "rgb(60, 90, 80)" &&
+          pluginSelectionStyle.borderRadius === "14px" && pluginPageState.previousTabBackground !== "rgb(210, 240, 230)",
+        { background: pluginSelectionStyle.backgroundColor, color: pluginSelectionStyle.color,
+          fill: pluginSelectionStyle.fill, radius: pluginSelectionStyle.borderRadius, ...pluginPageState }, { measured: true });
+      previousTab.style.removeProperty("--md-sys-color-primary-container");
+      previousTab.style.removeProperty("--md-sys-color-on-primary-container");
+      pluginsEntry.style.removeProperty("--md-sys-color-primary-container");
+      pluginsEntry.style.removeProperty("--md-sys-color-on-primary-container");
       await check(
         "раздел «Плагины»: без «null» и «undefined»",
         qolRow && !/\b(null|undefined)\b/.test(panelText),

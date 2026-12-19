@@ -1177,6 +1177,19 @@
   fill: var(--md-sys-color-primary-container) !important;
 }
 
+/* Settings navigation uses the same selected Material pair as channel and
+   conversation rows. The account card has its own separate treatment, and a
+   muted native row must not remain selected behind a client-owned page. */
+.settings_overlay .settings_sidebar a.button:not(.back):not(:has(svg[viewBox="0 0 32 32"])) {
+  border-radius: 14px !important;
+}
+.settings_overlay .settings_sidebar a.button:not(.back):not(:has(svg[viewBox="0 0 32 32"]))[aria-selected="true"]:not([data-arachnid-muted]) {
+  background: var(--md-sys-color-on-primary-container) !important;
+  color: var(--md-sys-color-primary-container) !important;
+  fill: var(--md-sys-color-primary-container) !important;
+  transition: none !important;
+}
+
 /* Keep the native sidebar and virtualized scroller in place. The separate
    toolbar proxies the original controls; on narrow screens use the native UI. */
 @media (min-width: 601px) {
