@@ -6307,6 +6307,61 @@ ${sidebarGroup("", [
         permissionMetrics.neutralSelected && permissionMetrics.sliderMovesNeutral && permissionMetrics.denySelected &&
         permissionMetrics.sliderMovesDeny && permissionMetrics.disabledUnchanged,
         permissionMetrics, { measured: true });
+
+      // Both override editors and on/off permission editors use the same
+      // native sticky two-button action row. Preserve layout and disabled
+      // behaviour while changing only the pill-shaped corners.
+      const makePermissionActions = (parent) => {
+        const sticky = document.createElement("div");
+        sticky.style.cssText = "position:sticky;bottom:16px;padding:8px;";
+        const row = document.createElement("div");
+        row.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;";
+        const reset = document.createElement("button");
+        const save = document.createElement("button");
+        reset.textContent = "Reset";
+        save.textContent = "Save";
+        for (const button of [reset, save]) button.style.cssText = "height:40px;border-radius:999px;background:rgb(70,80,90);";
+        reset.disabled = true;
+        row.append(reset, save);
+        sticky.append(row);
+        parent.append(sticky);
+        return { row, reset, save };
+      };
+      const overrideActions = makePermissionActions(permissionFixture);
+      const booleanPermissionFixture = document.createElement("div");
+      booleanPermissionFixture.append(document.createElement("mdui-checkbox"));
+      const booleanActions = makePermissionActions(booleanPermissionFixture);
+      settingsColumn.append(booleanPermissionFixture);
+      const unrelatedActionsFixture = document.createElement("div");
+      const unrelatedActions = makePermissionActions(unrelatedActionsFixture);
+      settingsColumn.append(unrelatedActionsFixture);
+      let resetClicks = 0, saveClicks = 0;
+      overrideActions.reset.addEventListener("click", () => resetClicks++);
+      overrideActions.save.addEventListener("click", () => saveClicks++);
+      overrideActions.reset.click();
+      overrideActions.save.click();
+      const disabledResetIgnored = resetClicks === 0 && overrideActions.reset.disabled;
+      overrideActions.reset.disabled = false;
+      overrideActions.reset.click();
+      const permissionActionsMetrics = {
+        overrideRadii: [overrideActions.reset, overrideActions.save].map((button) => getComputedStyle(button).borderRadius),
+        booleanRadii: [booleanActions.reset, booleanActions.save].map((button) => getComputedStyle(button).borderRadius),
+        unrelatedRadius: getComputedStyle(unrelatedActions.save).borderRadius,
+        disabledResetIgnored,
+        actionsWork: resetClicks === 1 && saveClicks === 1,
+        originalBackground: getComputedStyle(overrideActions.save).backgroundColor,
+        originalHeight: getComputedStyle(overrideActions.save).height,
+        equalColumns: Math.abs(overrideActions.reset.getBoundingClientRect().width - overrideActions.save.getBoundingClientRect().width) < 1,
+      };
+      await check("права: кнопки сброса и сохранения прямоугольные со скруглением и штатными состояниями",
+        permissionActionsMetrics.overrideRadii.every((radius) => radius === "14px") &&
+        permissionActionsMetrics.booleanRadii.every((radius) => radius === "14px") &&
+        permissionActionsMetrics.unrelatedRadius === "999px" && permissionActionsMetrics.disabledResetIgnored &&
+        permissionActionsMetrics.actionsWork && permissionActionsMetrics.originalBackground === "rgb(70, 80, 90)" &&
+        permissionActionsMetrics.originalHeight === "40px" && permissionActionsMetrics.equalColumns,
+        permissionActionsMetrics, { measured: true });
+      booleanPermissionFixture.remove();
+      unrelatedActionsFixture.remove();
       permissionFixture.remove();
       permissionProbeStyles.remove();
 

@@ -1668,6 +1668,16 @@ mdui-checkbox:focus-visible::part(control) {
   border-radius: 14px !important;
 }
 
+/* Permission editors end with their native sticky Reset / Save action row.
+   Match the theme's rounded rectangular actions without changing sizing,
+   colors, disabled state, or unrelated two-button rows. */
+.settings_cont :is(
+  div:has(> div > [role="radiogroup"] > [role="radio"]),
+  div:has(> mdui-checkbox)
+) > div:last-child > div:has(> button:first-child + button:last-child) > button {
+  border-radius: 14px !important;
+}
+
 /* Stoat's permission override is an icon-only radiogroup. Its native
    container stretches to the description's height while its rows stay 36px,
    exposing the container background below them. Keep the native radios and
