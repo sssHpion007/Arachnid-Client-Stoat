@@ -1193,11 +1193,26 @@
   .app_body[data-arachnid-home-body] {
     box-sizing: border-box;
     min-width: 0;
-    margin: var(--arachnid-container-gap);
-    padding-block-start: calc(56px + var(--arachnid-container-gap));
+    padding-block-start: calc(72px + var(--arachnid-container-gap));
     padding-left: 0 !important;
+    background: transparent !important;
+  }
+  /* Home and Friends use a different upstream layout than chat. Give their
+     content the same outer gutter and card frame, without nesting chat cards. */
+  .app_body[data-arachnid-home-body] > div:not(:has(> div + div > main)) {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    width: auto;
+    margin: var(--arachnid-container-gap);
+  }
+  .app_body[data-arachnid-home-body] > div:not(:has(> div + div > main)) > :last-child {
+    box-sizing: border-box;
+    min-height: 0;
+    margin: 0 !important;
     border: 1px solid var(--arachnid-container-outline);
-    border-radius: var(--arachnid-container-radius);
+    border-radius: var(--arachnid-container-radius) !important;
     background: var(--md-sys-color-surface-container-lowest) !important;
   }
   .main_bar[data-arachnid-home-collapsed] > .channel_bar.home { display: none !important; }
@@ -1222,16 +1237,29 @@
     z-index: 10;
     isolation: isolate;
     box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 72px;
+    padding: 7px;
+    border: 1px solid var(--arachnid-container-outline);
+    border-radius: var(--arachnid-container-radius);
+    background: var(--md-sys-color-surface-container-lowest);
+  }
+  body > [data-arachnid-home-toolbar][hidden] { display: none; }
+  body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs] {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(720px, 100%);
     height: 56px;
     padding: 5px;
-    border: 1px solid var(--arachnid-container-outline);
     border-radius: var(--arachnid-container-radius);
     background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
   }
-  body > [data-arachnid-home-toolbar][hidden] { display: none; }
-  body > [data-arachnid-home-toolbar]::before {
+  body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs]::before {
     content: "";
     position: absolute;
     z-index: 0;
@@ -1244,11 +1272,11 @@
     pointer-events: none;
     transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease;
   }
-  body > [data-arachnid-home-toolbar][data-active]::before { opacity: 1; }
-  body > [data-arachnid-home-toolbar][data-position="0"]::before { transform: translateX(0); }
-  body > [data-arachnid-home-toolbar][data-position="1"]::before { transform: translateX(100%); }
-  body > [data-arachnid-home-toolbar][data-position="2"]::before { transform: translateX(200%); }
-  body > [data-arachnid-home-toolbar] > button {
+  body > [data-arachnid-home-toolbar][data-active] > [data-arachnid-home-tabs]::before { opacity: 1; }
+  body > [data-arachnid-home-toolbar][data-position="0"] > [data-arachnid-home-tabs]::before { transform: translateX(0); }
+  body > [data-arachnid-home-toolbar][data-position="1"] > [data-arachnid-home-tabs]::before { transform: translateX(100%); }
+  body > [data-arachnid-home-toolbar][data-position="2"] > [data-arachnid-home-tabs]::before { transform: translateX(200%); }
+  body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs] > button {
     position: relative;
     z-index: 1;
     display: flex;
@@ -1269,30 +1297,32 @@
     cursor: pointer;
     transition: color 180ms ease;
   }
-  body > [data-arachnid-home-toolbar] > button > div {
+  body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs] > button > div {
     flex: 0 1 auto !important;
     min-width: 0;
     width: auto;
   }
-  body > [data-arachnid-home-toolbar] > button[aria-current="page"] {
+  body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs] > button[aria-current="page"] {
     color: var(--md-sys-color-on-primary);
   }
-  body > [data-arachnid-home-toolbar] > button:hover:not([aria-current="page"]) {
+  body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs] > button:hover:not([aria-current="page"]) {
     color: var(--md-sys-color-on-surface);
   }
-  body > [data-arachnid-home-toolbar] > button:focus-visible {
+  body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs] > button:focus-visible {
     outline: 2px solid var(--md-sys-color-primary);
     outline-offset: -2px;
   }
   body > [data-arachnid-home-toggle] {
     position: fixed;
-    z-index: 10020;
+    /* Unlike the native server chevron, this node is outside #root's
+       stacking context, so keep it below the floating modal layer (100). */
+    z-index: 10;
     display: grid;
     place-items: center;
     box-sizing: border-box;
     width: 24px;
     height: 36px;
-    padding: 0;
+    padding: 7px 1px;
     transform: translateY(-50%);
     border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
     border-radius: 12px;
@@ -1303,11 +1333,11 @@
   }
   body > [data-arachnid-home-toggle]:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
   body > [data-arachnid-home-toggle]:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
-  body > [data-arachnid-home-toggle] svg { width: 20px; height: 20px; }
+  body > [data-arachnid-home-toggle] svg { width: 100%; height: 100%; }
   body > [data-arachnid-home-toggle][aria-expanded="false"] svg { transform: rotate(180deg); }
   body > [data-arachnid-home-toggle][hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) {
-    body > [data-arachnid-home-toolbar]::before { transition: none; }
+    body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs]::before { transition: none; }
   }
 }
 @media (max-width: 600px) {

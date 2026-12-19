@@ -23,6 +23,7 @@
   const HOME_DM_HEADING = "data-arachnid-home-dm-heading";
   const HOME_DM_LIST = "data-arachnid-home-dm-list";
   const HOME_TOOLBAR = "data-arachnid-home-toolbar";
+  const HOME_TABS = "data-arachnid-home-tabs";
   const HOME_BODY = "data-arachnid-home-body";
   const HOME_VIEW = "data-arachnid-home-view";
   const HOME_COLLAPSED = "data-arachnid-home-collapsed";
@@ -66,6 +67,7 @@
   let navigationRoot = null;
   let navigationPanel = null;
   let homeToolbar = null;
+  let homeTabs = null;
   let homeBody = null;
   let homeMainBar = null;
   let homeToggle = null;
@@ -913,6 +915,7 @@
     homeToggle = null;
     homeToolbar?.remove();
     homeToolbar = null;
+    homeTabs = null;
     homeSources = [];
     homeSignatures = [];
   }
@@ -929,8 +932,8 @@
         homeToolbar.style.setProperty(property, value);
       }
     };
-    const width = Math.max(0, Math.min(720, rect.width - 2 * gap));
-    set("left", `${rect.left + (rect.width - width) / 2}px`);
+    const width = Math.max(0, rect.width - 2 * gap);
+    set("left", `${rect.left + gap}px`);
     set("top", `${rect.top + gap}px`);
     set("width", `${width}px`);
     for (const property of [
@@ -1009,7 +1012,7 @@
         homeToggle = document.createElement("button");
         homeToggle.type = "button";
         homeToggle.setAttribute(HOME_TOGGLE, "");
-        homeToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        homeToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.293 6.293 7.586 12l5.707 5.707 1.414-1.414L10.414 12l4.293-4.293z"/></svg>';
         homeToggle.addEventListener("click", () => {
           homeMainBar?.toggleAttribute(HOME_COLLAPSED);
           requestAnimationFrame(positionHomeToolbar);
@@ -1018,6 +1021,9 @@
         homeToolbar = document.createElement("nav");
         homeToolbar.setAttribute(HOME_TOOLBAR, "");
         homeToolbar.setAttribute("aria-label", "Home navigation");
+        homeTabs = document.createElement("div");
+        homeTabs.setAttribute(HOME_TABS, "");
+        homeToolbar.append(homeTabs);
         for (let index = 0; index < 3; index++) {
           const button = document.createElement("button");
           button.type = "button";
@@ -1045,7 +1051,7 @@
               deferredHomeClick = index;
             }
           });
-          homeToolbar.append(button);
+          homeTabs.append(button);
         }
         // Keep this outside Solid's app root: inserting a foreign sibling into
         // its dynamic content range breaks page reconciliation on navigation.
@@ -1064,7 +1070,7 @@
       }
       for (let index = 0; index < nav.length; index++) {
         const source = nav[index];
-        const button = homeToolbar.children[index];
+        const button = homeTabs.children[index];
         // Clone visual content only. The original control owns every action,
         // including saved-notes creation and Solid's client-side navigation.
         const signature = source.innerHTML;
