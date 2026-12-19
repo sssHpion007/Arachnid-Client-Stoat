@@ -4631,7 +4631,7 @@ ${sidebarGroup("", [
           searchGeometry.closeButtonSize?.[0] === 40 &&
           searchGeometry.closeButtonSize?.[1] === 40 &&
           searchGeometry.closeButtonBorderWidth === "1px" &&
-          searchGeometry.closeButtonRadius === "12px" &&
+          searchGeometry.closeButtonRadius === "14px" &&
           searchGeometry.closeButtonCursor === "pointer" &&
           searchGeometry.closeButtonLabel === "Close search" &&
           searchGeometry.closeIconText === "close",
