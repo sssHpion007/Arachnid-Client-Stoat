@@ -75,6 +75,8 @@
   let deferredHomeClick = null;
   let pendingHomeTimer = 0;
   let homeRemovalTimer = 0;
+  let homeBootstrap = null;
+  let homeBootstrapAttempted = new WeakSet();
   let anchoredToggle = null;
   let originalToggleRect = null;
   let newMessagesResizeObserver = null;
@@ -925,6 +927,42 @@
 
   }
 
+  function findHomeHeaderToggle(body) {
+    if (!body?.classList.contains("app_body")) return null;
+    for (const page of body.children) {
+      for (const header of page.children) {
+        const toggle = findSidebarToggle(header);
+        if (toggle) return toggle;
+      }
+    }
+    return null;
+  }
+
+  function sidebarIsClosed(toggle) {
+    // HeaderIcon renders Boxicons' right chevron only when the native primary
+    // sidebar is closed. Do not toggle during a merely delayed sidebar mount.
+    const path = toggle?.firstElementChild?.querySelector("path")?.getAttribute("d") ?? "";
+    return /^M10\.707[\s,]+17\.707[\s,]+16\.414[\s,]+12(?:\s|l|L)/.test(path.trim());
+  }
+
+  function finishHomeBootstrap() {
+    const bootstrap = homeBootstrap;
+    if (!bootstrap) return;
+    homeBootstrap = null;
+    clearTimeout(bootstrap.timer);
+    // Only undo the temporary native toggle on the same home layout.
+    if (bootstrap.bar.isConnected && bootstrap.body.isConnected &&
+        bootstrap.bar.nextElementSibling === bootstrap.body &&
+        bootstrap.bar.querySelector(".channel_bar.home") &&
+        !/^\/server(?:\/|$)/.test(normalizedRoute())) {
+      findHomeHeaderToggle(bootstrap.body)?.click();
+    }
+    bootstrap.bar.removeAttribute(HOME_RELAY);
+    if (homeToolbar?.isConnected && homeBody === bootstrap.body) {
+      homeBootstrapAttempted.delete(bootstrap.body);
+    }
+  }
+
   function syncHomeNavigation(mainBar) {
     const panel = mainBar?.querySelector(".channel_bar.home");
     const list = panel?.firstElementChild?.firstElementChild;
@@ -937,11 +975,31 @@
       spacer1?.tagName === "DIV" && spacer2?.tagName === "DIV" &&
       notes?.matches("a, div") && heading && dmHeading;
     const body = mainBar?.nextElementSibling;
+    const path = normalizedRoute();
+    const homeRoute = path === "/" || path === "/friends" || /^\/channel\/[^/]+(?:\/|$)/.test(path);
+    if (homeBootstrap && (homeBootstrap.bar !== mainBar || homeBootstrap.body !== body || !homeRoute)) {
+      finishHomeBootstrap();
+    }
+    if (!panel && !homeToolbar && !homeBootstrap && homeRoute &&
+        body?.classList.contains("app_body") && mainBar &&
+        window.matchMedia("(min-width: 601px)").matches && !homeBootstrapAttempted.has(body)) {
+      const toggle = findHomeHeaderToggle(body);
+      if (toggle && sidebarIsClosed(toggle)) {
+        // If Stoat entered Home with its sidebar already closed, materialize
+        // its native controls off-layout once, then restore the closed state.
+        homeBootstrapAttempted.add(body);
+        mainBar.setAttribute(HOME_RELAY, "");
+        homeBootstrap = { bar: mainBar, body, timer: 0 };
+        homeBootstrap.timer = window.setTimeout(finishHomeBootstrap, 1500);
+        toggle.click();
+        return;
+      }
+    }
+    if (homeBootstrap && !valid && homeBootstrap.bar === mainBar) return;
     const nativeSidebarHidden = !panel && homeToolbar?.isConnected && homeBody === body &&
       homeMainBar === mainBar && !/^\/server(?:\/|$)/.test(normalizedRoute());
     const canShow = (valid || nativeSidebarHidden) && body?.classList.contains("app_body");
     const nav = canShow ? (valid ? [home, friends, notes] : homeSources) : [];
-    const path = normalizedRoute();
     if (!canShow && homeToolbar?.isConnected && homeBody === body &&
         homeMainBar === mainBar && !/^\/server(?:\/|$)/.test(path)) {
       // Sidebar reconciliation can briefly remove its controls during a route
@@ -1082,6 +1140,13 @@
       }
       for (const item of items) mark(item, attribute, true);
     }
+    if (valid && homeBootstrap?.bar === mainBar && !homeBootstrap.closing) {
+      const bootstrap = homeBootstrap;
+      bootstrap.closing = true;
+      requestAnimationFrame(() => {
+        if (homeBootstrap === bootstrap) finishHomeBootstrap();
+      });
+    }
   }
 
   function syncNavigation() {
@@ -1162,12 +1227,9 @@
 
     const serverRoute = /^\/server\/[^/]+(?:\/|$)/.test(normalizedRoute());
     const homePage = homeBody?.isConnected ? homeBody : null;
-    const homeHeader = homePage
-      ? [...homePage.children].flatMap((page) => [...page.children]).find((header) => findSidebarToggle(header))
-      : null;
     const toggle = serverRoute && context?.header?.isConnected
       ? findSidebarToggle(context.header)
-      : homeHeader ? findSidebarToggle(homeHeader) : null;
+      : findHomeHeaderToggle(homePage);
     for (const item of document.querySelectorAll(`[${SIDEBAR_TOGGLE}]`)) {
       mark(item, SIDEBAR_TOGGLE, item === toggle);
     }
@@ -1379,6 +1441,8 @@
 
   function deactivate() {
     if (!enabled) return;
+    finishHomeBootstrap();
+    homeBootstrapAttempted = new WeakSet();
     enabled = false;
     document.removeEventListener("click", onClick, true);
     window.removeEventListener("resize", syncNavigationAfterWindowChange);

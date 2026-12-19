@@ -5274,6 +5274,12 @@ ${sidebarGroup("", [
       const homePageHeaderProbe = document.createElement("div");
       const homeHeaderIconProbe = document.createElement("div");
       const homeNativeChevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const homeChevronPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const setHomeChevronClosed = (closed) => homeChevronPath.setAttribute("d", closed
+        ? "M10.707 17.707 16.414 12l-5.707-5.707-1.414 1.414L13.586 12l-4.293 4.293z"
+        : "M13.293 6.293 7.586 12l5.707 5.707 1.414-1.414L10.414 12l4.293-4.293z");
+      setHomeChevronClosed(false);
+      homeNativeChevron.append(homeChevronPath);
       const homeNativeGlyph = document.createElement("span");
       homeNativeGlyph.className = "material-symbols-outlined";
       homeHeaderIconProbe.append(homeNativeChevron, homeNativeGlyph);
@@ -5323,8 +5329,13 @@ ${sidebarGroup("", [
       let nativeToggleClicks = 0;
       homeHeaderIconProbe.addEventListener("click", () => {
         nativeToggleClicks++;
-        if (homePanelProbe.isConnected) homePanelProbe.remove();
-        else homeMainProbe.append(homePanelProbe);
+        if (homePanelProbe.isConnected) {
+          homePanelProbe.remove();
+          setHomeChevronClosed(true);
+        } else {
+          homeMainProbe.append(homePanelProbe);
+          setHomeChevronClosed(false);
+        }
       });
       homeLayoutProbe.append(homeMainProbe, homeAppProbe);
       try {
@@ -5487,6 +5498,43 @@ ${sidebarGroup("", [
           homeMetrics.badgeUpdates && homeMetrics.toolbarOutsideManagedRoot && homeMetrics.singlePageAfterSwitches &&
           homeMetrics.toolbarSurvivedSwitches && homeMetrics.toolbarRemovedOnLeavingHome,
           homeMetrics, { measured: true });
+
+        // Enter Home after a server left the native primary sidebar closed.
+        // Start without a HomeSidebar or cached toolbar, as in a fresh load.
+        homeAppProbe.replaceChildren(homeContentProbe);
+        setHomeChevronClosed(false);
+        const beforeBootstrapClicks = nativeToggleClicks;
+        history.replaceState(null, "", "/app");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        await frame();
+        const delayedOpenWasNotToggled = nativeToggleClicks === beforeBootstrapClicks &&
+          !document.querySelector("body > [data-arachnid-home-toolbar]");
+        setHomeChevronClosed(true);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        const bootstrappedToolbar = await waitFor(() => {
+          const toolbar = document.querySelector("body > [data-arachnid-home-toolbar]");
+          return toolbar && !homePanelProbe.isConnected && nativeToggleClicks >= beforeBootstrapClicks + 2 ? toolbar : null;
+        }, 3000, 25);
+        const bootstrapMetrics = {
+          delayedOpenWasNotToggled,
+          toolbarCreated: Boolean(bootstrappedToolbar),
+          sidebarRemainsClosed: !homePanelProbe.isConnected,
+          temporaryNativeToggles: nativeToggleClicks - beforeBootstrapClicks,
+          noRelayLeft: !homeMainProbe.hasAttribute("data-arachnid-home-relay"),
+          selected: bootstrappedToolbar?.querySelector('[aria-current="page"]')?.textContent ?? null,
+          headerHidden: getComputedStyle(homePageHeaderProbe).visibility === "hidden",
+          arrowAvailable: homeHeaderIconProbe.hasAttribute("data-arachnid-sidebar-toggle"),
+        };
+        const previousHiddenNavClicks = hiddenNavigationClicks;
+        bootstrappedToolbar?.querySelectorAll("button")[1]?.click();
+        await waitFor(() => hiddenNavigationClicks > previousHiddenNavClicks && !homePanelProbe.isConnected, 3000, 25);
+        bootstrapMetrics.navigationWorksWhileClosed = hiddenNavigationClicks === previousHiddenNavClicks + 1 && !homePanelProbe.isConnected;
+        await check("беседы: вход с уже скрытой панелью сохраняет тему и штатную навигацию",
+          bootstrapMetrics.delayedOpenWasNotToggled && bootstrapMetrics.toolbarCreated && bootstrapMetrics.sidebarRemainsClosed &&
+          bootstrapMetrics.temporaryNativeToggles === 2 && bootstrapMetrics.noRelayLeft &&
+          bootstrapMetrics.selected?.includes("Home") && bootstrapMetrics.headerHidden &&
+          bootstrapMetrics.arrowAvailable && bootstrapMetrics.navigationWorksWhileClosed,
+          bootstrapMetrics, { measured: true });
       } finally {
         homeLayoutProbe.remove();
         history.replaceState(null, "", homeRouteBeforeProbe);
