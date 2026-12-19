@@ -1113,19 +1113,24 @@
   }
 }
 
-.main_bar > .channel_bar.server[data-arachnid-server-sidebar] a[href*="/channel/"] {
+.main_bar > .channel_bar.server[data-arachnid-server-sidebar] a[href*="/channel/"],
+.main_bar > .channel_bar.home [data-arachnid-home-dm-list] a[href*="/channel/"] {
   border-radius: 14px !important;
 }
 
 /* The route marker is updated before the SPA's channel props. Never let the
    previous MenuButton `selected` variant flash its stock container meanwhile. */
 .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"]:not([data-arachnid-active-channel]),
+.main_bar > .channel_bar.home [data-arachnid-home-dm-list]
   a[href*="/channel/"]:not([data-arachnid-active-channel]) {
   background: transparent !important;
   transition: none !important;
 }
 
 .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-pending-channel],
+.main_bar > .channel_bar.home [data-arachnid-home-dm-list]
   a[href*="/channel/"][data-arachnid-pending-channel] {
   --color: var(--md-sys-color-outline) !important;
   background: transparent !important;
@@ -1143,6 +1148,8 @@
 /* Invert the selected channel's existing Material container pair: use its
    current text color for the button and its current fill for the label/icon. */
 .main_bar > .channel_bar.server[data-arachnid-server-sidebar]
+  a[href*="/channel/"][data-arachnid-active-channel],
+.main_bar > .channel_bar.home [data-arachnid-home-dm-list]
   a[href*="/channel/"][data-arachnid-active-channel] {
   --color: var(--md-sys-color-primary-container) !important;
   border-radius: 14px !important;

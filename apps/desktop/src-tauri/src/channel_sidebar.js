@@ -99,10 +99,9 @@
   let pendingWindowServerTitle = null;
   // Keep the clicked row selected until the SPA route catches up; neutralize
   // the old MenuButton variant until Solid updates its attention state.
-  let activeChannelLink = null;
-  let activeChannelClass = "";
-  let pendingChannel = null;
-  const pendingChannelLinks = new Map();
+  const makeChannelSelection = () => ({ link: null, className: "", pending: null, stale: new Map() });
+  const serverChannelSelection = makeChannelSelection();
+  const homeChannelSelection = makeChannelSelection();
   let pendingFocus = false;
   let allowEmptySearch = false;
   let openRequested = false;
@@ -732,67 +731,67 @@
     }
   }
 
-  function clearPendingChannelLinks() {
-    for (const link of pendingChannelLinks.keys()) {
+  function clearPendingChannelLinks(state) {
+    for (const link of state.stale.keys()) {
       link.removeAttribute(PENDING_CHANNEL);
     }
-    pendingChannelLinks.clear();
+    state.stale.clear();
   }
 
-  function clearPendingChannelTransition() {
-    pendingChannel = null;
+  function clearPendingChannelTransition(state) {
+    state.pending = null;
   }
 
-  function syncActiveChannel(panel, selectedLink = null) {
+  function syncActiveChannel(panel, selectedLink = null, state = serverChannelSelection) {
     const links = [...panel.querySelectorAll('a[href*="/channel/"]')];
     const currentPath = normalizedRoute();
 
-    for (const [link, previousClass] of pendingChannelLinks) {
+    for (const [link, previousClass] of state.stale) {
       if (!link.isConnected || link.className !== previousClass) {
-        pendingChannelLinks.delete(link);
+        state.stale.delete(link);
         link.removeAttribute(PENDING_CHANNEL);
       }
     }
 
     const previousActiveLink = links.find((link) => link.hasAttribute(ACTIVE_CHANNEL));
     const previousClassIsCurrent =
-      previousActiveLink === activeChannelLink &&
-      previousActiveLink?.className === activeChannelClass;
+      previousActiveLink === state.link &&
+      previousActiveLink?.className === state.className;
     if (selectedLink && links.includes(selectedLink)) {
       const previousLink =
         previousActiveLink ?? links.find((link) => channelPath(link) === currentPath);
       const selectedPath = channelPath(selectedLink);
 
       if (previousLink && previousLink !== selectedLink && selectedPath !== currentPath) {
-        pendingChannelLinks.set(previousLink, previousLink.className);
+        state.stale.set(previousLink, previousLink.className);
         mark(previousLink, PENDING_CHANNEL, true);
       }
-      if (pendingChannelLinks.delete(selectedLink)) {
+      if (state.stale.delete(selectedLink)) {
         mark(selectedLink, PENDING_CHANNEL, false);
       }
       for (const link of links) mark(link, ACTIVE_CHANNEL, link === selectedLink);
-      activeChannelLink = selectedLink;
-      activeChannelClass = selectedLink.className;
+      state.link = selectedLink;
+      state.className = selectedLink.className;
 
-      clearPendingChannelTransition();
+      clearPendingChannelTransition(state);
       if (selectedPath && selectedPath !== currentPath) {
-        pendingChannel = { fromPath: currentPath, toPath: selectedPath };
+        state.pending = { fromPath: currentPath, toPath: selectedPath };
       }
       return;
     }
 
     const optimisticPath =
-      pendingChannel && currentPath === pendingChannel.fromPath
-        ? pendingChannel.toPath
+      state.pending && currentPath === state.pending.fromPath
+        ? state.pending.toPath
         : null;
     if (!optimisticPath) {
-      clearPendingChannelTransition();
+      clearPendingChannelTransition(state);
       if (
         previousActiveLink &&
         previousClassIsCurrent &&
         channelPath(previousActiveLink) !== currentPath
       ) {
-        pendingChannelLinks.set(previousActiveLink, previousActiveLink.className);
+        state.stale.set(previousActiveLink, previousActiveLink.className);
         mark(previousActiveLink, PENDING_CHANNEL, true);
       }
     }
@@ -800,13 +799,13 @@
     const activePath = optimisticPath ?? currentPath;
     for (const link of links) {
       const active = channelPath(link) === activePath;
-      if (active && pendingChannelLinks.delete(link)) {
+      if (active && state.stale.delete(link)) {
         mark(link, PENDING_CHANNEL, false);
       }
       mark(link, ACTIVE_CHANNEL, active);
     }
-    activeChannelLink = links.find((link) => link.hasAttribute(ACTIVE_CHANNEL)) ?? null;
-    activeChannelClass = activeChannelLink?.className ?? "";
+    state.link = links.find((link) => link.hasAttribute(ACTIVE_CHANNEL)) ?? null;
+    state.className = state.link?.className ?? "";
   }
 
   function findChannelGroups(channelList) {
@@ -1158,6 +1157,7 @@
         homeBody.setAttribute(HOME_VIEW, ["home", "friends", "notes"][selected]);
       }
     }
+    if (valid && dmList) syncActiveChannel(dmList, null, homeChannelSelection);
     const marked = [
       [HOME_LIST, canShow ? [list] : []],
       [HOME_NAV, nav],
@@ -1414,6 +1414,12 @@
     if (unmodifiedChannelClick) {
       const panel = channelLink.closest(".channel_bar.server");
       if (panel) syncActiveChannel(panel, channelLink);
+      else {
+        const conversations = channelLink.closest(`[${HOME_DM_LIST}]`);
+        if (conversations?.closest(".channel_bar.home")) {
+          syncActiveChannel(conversations, channelLink, homeChannelSelection);
+        }
+      }
     }
 
     if (target.closest(`[${SEARCH_INPUT}]`)) return;
@@ -1486,10 +1492,12 @@
     documentObserver?.disconnect();
     documentObserver = null;
     anchorSidebarToggle(null);
-    clearPendingChannelTransition();
-    clearPendingChannelLinks();
-    activeChannelLink = null;
-    activeChannelClass = "";
+    for (const state of [serverChannelSelection, homeChannelSelection]) {
+      clearPendingChannelTransition(state);
+      clearPendingChannelLinks(state);
+      state.link = null;
+      state.className = "";
+    }
     navigationObserver?.disconnect();
     navigationObserver = null;
     navigationResizeObserver?.disconnect();

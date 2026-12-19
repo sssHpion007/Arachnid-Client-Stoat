@@ -5262,7 +5262,7 @@ ${sidebarGroup("", [
       // changing the virtual list's scroll target, including the no-notes case.
       const homeRouteBeforeProbe = `${location.pathname}${location.search}${location.hash}`;
       const homeLayoutProbe = document.createElement("div");
-      homeLayoutProbe.style.cssText = "position:fixed;left:-10000px;top:0;display:flex;width:1000px;height:360px;--gap-md:8px;--layout-width-channel-sidebar:240px;--md-sys-color-outline-variant:rgb(80 80 80);--md-sys-color-surface-container-lowest:rgb(20 20 20);--md-sys-color-surface:rgb(30 30 30);--md-sys-color-on-surface:rgb(240 240 240);--md-sys-color-primary:rgb(100 220 190);--md-sys-color-on-primary:rgb(0 0 0);";
+      homeLayoutProbe.style.cssText = "position:fixed;left:-10000px;top:0;display:flex;width:1000px;height:360px;--gap-md:8px;--layout-width-channel-sidebar:240px;--md-sys-color-outline-variant:rgb(80 80 80);--md-sys-color-outline:rgb(110 110 110);--md-sys-color-surface-container-lowest:rgb(20 20 20);--md-sys-color-surface:rgb(30 30 30);--md-sys-color-on-surface:rgb(240 240 240);--md-sys-color-primary:rgb(100 220 190);--md-sys-color-on-primary:rgb(0 0 0);--md-sys-color-primary-container:rgb(60 90 80);--md-sys-color-on-primary-container:rgb(210 240 230);";
       const homeMainProbe = document.createElement("div");
       homeMainProbe.className = "main_bar";
       homeMainProbe.style.cssText = "display:flex;flex:none;";
@@ -5320,8 +5320,22 @@ ${sidebarGroup("", [
       dmVirtualProbe.style.height = "500px";
       const dmLinkProbe = document.createElement("a");
       dmLinkProbe.href = "/channel/e2e-dm";
-      dmLinkProbe.textContent = "Alice";
-      dmVirtualProbe.append(dmLinkProbe);
+      const dmAvatarProbe = document.createElement("img");
+      dmAvatarProbe.src = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+      dmAvatarProbe.style.cssText = "width:32px;height:32px;border-radius:50%;";
+      const dmStatusProbe = document.createElement("span");
+      dmStatusProbe.textContent = "Online";
+      const dmLabelProbe = document.createElement("div");
+      dmLabelProbe.append("Alice", dmStatusProbe);
+      dmLinkProbe.append(dmAvatarProbe, dmLabelProbe);
+      const secondDmLinkProbe = document.createElement("a");
+      secondDmLinkProbe.href = "/channel/e2e-dm-2";
+      secondDmLinkProbe.textContent = "Bob";
+      const dmRowProbe = document.createElement("div");
+      const secondDmRowProbe = document.createElement("div");
+      dmRowProbe.append(dmLinkProbe);
+      secondDmRowProbe.append(secondDmLinkProbe);
+      dmVirtualProbe.append(dmRowProbe, secondDmRowProbe);
       homeListProbe.append(homeHeadingProbe, homeLinkProbe, document.createElement("div"), friendsLinkProbe, document.createElement("div"), notesLinkProbe, dmHeadingProbe, dmVirtualProbe);
       homeScrollProbe.append(homeListProbe);
       homePanelProbe.append(homeScrollProbe);
@@ -5591,6 +5605,51 @@ ${sidebarGroup("", [
           bootstrapMetrics.selected?.includes("Home") && bootstrapMetrics.headerHidden &&
           bootstrapMetrics.arrowAvailable && bootstrapMetrics.navigationWorksWhileClosed,
           bootstrapMetrics, { measured: true });
+
+        // Conversation rows are virtualized; keep their native avatars,
+        // status and links while matching the server-channel selection.
+        dmLinkProbe.addEventListener("click", (event) => event.preventDefault());
+        secondDmLinkProbe.addEventListener("click", (event) => event.preventDefault());
+        history.replaceState(null, "", "/channel/e2e-dm");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        homeNativeChevron.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await waitFor(() => homePanelProbe.isConnected && dmLinkProbe.hasAttribute("data-arachnid-active-channel"), 2000, 25);
+        const dmSelectionMetrics = {
+          selectedByRoute: dmLinkProbe.hasAttribute("data-arachnid-active-channel"),
+          selectedBackground: getComputedStyle(dmLinkProbe).backgroundColor,
+          selectedText: getComputedStyle(dmLinkProbe).color,
+          selectedRadius: getComputedStyle(dmLinkProbe).borderRadius,
+          inactiveBackground: getComputedStyle(secondDmLinkProbe).backgroundColor,
+          avatarUnchanged: dmAvatarProbe.isConnected && getComputedStyle(dmAvatarProbe).width === "32px" &&
+            getComputedStyle(dmAvatarProbe).borderRadius === "50%",
+          statusIntact: dmStatusProbe.textContent === "Online" && homeScrollProbe.contains(dmStatusProbe),
+          nativeScrollUnchanged: homeScrollProbe.contains(dmVirtualProbe),
+          notesNotMarked: !notesFallbackProbe.hasAttribute("data-arachnid-active-channel"),
+        };
+        secondDmLinkProbe.click();
+        dmSelectionMetrics.immediateClickSelection = secondDmLinkProbe.hasAttribute("data-arachnid-active-channel") &&
+          !dmLinkProbe.hasAttribute("data-arachnid-active-channel") && location.pathname === "/channel/e2e-dm";
+        await frame();
+        dmSelectionMetrics.selectionSurvivesDelayedRoute = secondDmLinkProbe.hasAttribute("data-arachnid-active-channel");
+        history.replaceState(null, "", "/channel/e2e-dm-2");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+        dmLinkProbe.className = "native-attention-updated";
+        await frame();
+        dmSelectionMetrics.committedSelection = secondDmLinkProbe.hasAttribute("data-arachnid-active-channel") &&
+          !dmLinkProbe.hasAttribute("data-arachnid-active-channel");
+        const recycledDmLink = secondDmLinkProbe.cloneNode(true);
+        secondDmLinkProbe.replaceWith(recycledDmLink);
+        await waitFor(() => recycledDmLink.hasAttribute("data-arachnid-active-channel"), 2000, 25);
+        dmSelectionMetrics.virtualizedRowRestored = recycledDmLink.hasAttribute("data-arachnid-active-channel") &&
+          homeScrollProbe.contains(recycledDmLink);
+        await check("беседы: выбранный контакт оформлен как канал без изменения аватаров и виртуального списка",
+          dmSelectionMetrics.selectedByRoute && dmSelectionMetrics.selectedBackground === "rgb(210, 240, 230)" &&
+          dmSelectionMetrics.selectedText === "rgb(60, 90, 80)" && dmSelectionMetrics.selectedRadius === "14px" &&
+          dmSelectionMetrics.inactiveBackground === "rgba(0, 0, 0, 0)" && dmSelectionMetrics.avatarUnchanged &&
+          dmSelectionMetrics.statusIntact && dmSelectionMetrics.nativeScrollUnchanged && dmSelectionMetrics.notesNotMarked &&
+          dmSelectionMetrics.immediateClickSelection && dmSelectionMetrics.selectionSurvivesDelayedRoute &&
+          dmSelectionMetrics.committedSelection && dmSelectionMetrics.virtualizedRowRestored,
+          dmSelectionMetrics, { measured: true });
       } finally {
         homeLayoutProbe.remove();
         history.replaceState(null, "", homeRouteBeforeProbe);
