@@ -76,7 +76,6 @@
   let deferredHomeClick = null;
   let pendingHomeTimer = 0;
   let homeRemovalTimer = 0;
-  let homePreparation = null;
   let homeBootstrap = null;
   let homeBootstrapAttempted = new WeakSet();
   let anchoredToggle = null;
@@ -947,21 +946,6 @@
     return /^M10\.707[\s,]+17\.707[\s,]+16\.414[\s,]+12(?:\s|l|L)/.test(path.trim());
   }
 
-  function clearHomePreparation() {
-    const preparation = homePreparation;
-    if (!preparation) return;
-    homePreparation = null;
-    clearTimeout(preparation.timer);
-    preparation.body.removeAttribute(HOME_INITIALIZING);
-    if (!homeToolbar?.isConnected && !homeBootstrap && homeBody === preparation.body) {
-      clearHomeToolbar();
-      if (anchoredToggle && preparation.body.contains(anchoredToggle)) {
-        mark(anchoredToggle, SIDEBAR_TOGGLE, false);
-        anchorSidebarToggle(null);
-      }
-    }
-  }
-
   function finishHomeBootstrap() {
     const bootstrap = homeBootstrap;
     if (!bootstrap) return;
@@ -1004,35 +988,6 @@
     if (homeBootstrap && (homeBootstrap.bar !== mainBar || homeBootstrap.body !== body || !homeRoute)) {
       finishHomeBootstrap();
     }
-    // Home's content and HeaderIcon can mount in different Solid updates. Set
-    // up the home layout as soon as the unambiguous route is known, rather
-    // than waiting for the icon or sidebar to appear in a later frame.
-    const preparingRoute = path === "/" || path === "/friends";
-    if (homePreparation && (homePreparation.bar !== mainBar || homePreparation.body !== body || !preparingRoute)) {
-      clearHomePreparation();
-    }
-    if (!panel && !homeToolbar && !homeBootstrap && !homePreparation && preparingRoute &&
-        mainBar && body?.classList.contains("app_body") &&
-        window.matchMedia("(min-width: 601px)").matches && !homeBootstrapAttempted.has(body)) {
-      homeBody = body;
-      homeMainBar = mainBar;
-      body.setAttribute(HOME_BODY, "");
-      body.setAttribute(HOME_INITIALIZING, "");
-      body.setAttribute(HOME_VIEW, path === "/" ? "home" : "friends");
-      homePreparation = { bar: mainBar, body, timer: 0 };
-      homePreparation.timer = window.setTimeout(() => {
-        homeBootstrapAttempted.add(body);
-        clearHomePreparation();
-      }, 1500);
-    }
-    if (homePreparation && !valid && !homeBootstrap) {
-      const toggle = findHomeHeaderToggle(body);
-      if (toggle) {
-        mark(toggle, SIDEBAR_TOGGLE, true);
-        anchorSidebarToggle(toggle);
-        updateSidebarTogglePosition(mainBar, null);
-      }
-    }
     if (!panel && !homeToolbar && !homeBootstrap && homeRoute &&
         body?.classList.contains("app_body") && mainBar &&
         window.matchMedia("(min-width: 601px)").matches && !homeBootstrapAttempted.has(body)) {
@@ -1043,7 +998,6 @@
         homeBootstrapAttempted.add(body);
         mainBar.setAttribute(HOME_RELAY, "");
         homeBootstrap = { bar: mainBar, body, timer: 0 };
-        clearHomePreparation();
         homeBody = body;
         homeMainBar = mainBar;
         body.setAttribute(HOME_BODY, "");
@@ -1059,8 +1013,7 @@
         return;
       }
     }
-    if ((homeBootstrap || homePreparation) && !valid) return;
-    if (valid) clearHomePreparation();
+    if (homeBootstrap && !valid && homeBootstrap.bar === mainBar) return;
     const nativeSidebarHidden = !panel && homeToolbar?.isConnected && homeBody === body &&
       homeMainBar === mainBar && !/^\/server(?:\/|$)/.test(normalizedRoute());
     const canShow = (valid || nativeSidebarHidden) && body?.classList.contains("app_body");
@@ -1510,7 +1463,6 @@
 
   function deactivate() {
     if (!enabled) return;
-    clearHomePreparation();
     finishHomeBootstrap();
     homeBootstrapAttempted = new WeakSet();
     enabled = false;
