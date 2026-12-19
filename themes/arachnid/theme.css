@@ -2626,6 +2626,21 @@ mdui-checkbox:focus-visible::part(control) {
     padding: 0;
   }
 
+  .arachnid-settings-header-account > .arachnid-settings-header-context {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding-inline: 16px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--md-sys-color-on-surface);
+    font-size: 15px;
+    font-weight: 600;
+    text-transform: none;
+  }
+
   .arachnid-settings-header-main {
     grid-column: 2;
     gap: 16px;
@@ -2719,6 +2734,8 @@ mdui-checkbox:focus-visible::part(control) {
     overflow-x: hidden !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--md-sys-color-outline-variant) transparent;
   }
 
   .settings_overlay .settings_sidebar > div > .content {

@@ -6204,6 +6204,91 @@ ${sidebarGroup("", [
       await frame();
       filler.remove();
 
+      // Server and channel settings use the same upstream SettingsSidebar and
+      // SettingsContent components, but have a BackCard instead of an account
+      // card. Exercise the real bridge against both variants, including a
+      // breadcrumb, floating action and independently scrolling panes.
+      for (const [kind, contextName] of [["server", "Example server"], ["channel", "Example channel"]]) {
+        const otherSettings = document.createElement("div");
+        otherSettings.className = "settings_overlay";
+        otherSettings.style.cssText = "position:fixed;left:-10000px;top:0;animation:none!important;";
+        otherSettings.innerHTML = `<div class="settings_sidebar"><div><div class="content"><div class="other-column">
+          <a class="button other-back">Back</a>
+          <div class="other-category"><span class="other-context">${contextName}</span><div class="other-links">
+            ${Array.from({ length: 30 }, (_, index) => `<a class="button" ${index === 0 ? 'aria-selected="true"' : ''} style="display:flex;min-height:40px">Section ${index}</a>`).join("")}
+          </div></div></div></div></div></div>
+          <div class="other-content"><div class="settings_cont"><div class="other-page-column">
+            <span class="other-title"><span class="other-breadcrumb" role="button">Overview</span></span>
+            <div class="other-page" style="height:1600px;flex:none">Settings content</div>
+          </div></div><div class="other-rail"><div class="close"><button type="button">Close</button></div>
+            <div class="other-actions"><button type="button">Save</button></div></div></div>`;
+        document.body.append(otherSettings);
+        const otherSidebar = otherSettings.querySelector(".settings_sidebar");
+        const otherSidebarScroller = otherSidebar.firstElementChild;
+        const otherScroller = otherSettings.querySelector(".settings_cont");
+        const otherTitle = otherSettings.querySelector(".other-title");
+        const otherContext = otherSettings.querySelector(".other-context");
+        const otherClose = otherSettings.querySelector(".other-rail .close button");
+        const otherAction = otherSettings.querySelector(".other-actions button");
+        let breadcrumbClicks = 0, closeClicks = 0, actionClicks = 0;
+        otherTitle.querySelector(".other-breadcrumb").addEventListener("click", () => breadcrumbClicks++);
+        otherClose.addEventListener("click", () => closeClicks++);
+        otherAction.addEventListener("click", () => actionClicks++);
+        const otherHeader = await waitFor(() => otherSettings.querySelector(":scope > .arachnid-settings-header"), 3000, 25);
+        const otherHeaderTitle = await waitFor(() => otherHeader?.querySelector(".arachnid-settings-header-title"), 3000, 25);
+        const otherHeaderContext = otherHeader?.querySelector(".arachnid-settings-header-context");
+        const otherHeaderClose = otherHeader?.querySelector(".arachnid-settings-header-close .close button");
+        const beforeScroll = otherHeader?.getBoundingClientRect().top;
+        otherHeaderTitle?.querySelector(".other-breadcrumb")?.click();
+        otherHeaderClose?.click();
+        otherAction.click();
+        otherScroller.scrollTop = 180;
+        await frame();
+        const otherIndependent = otherSidebarScroller.scrollTop === 0;
+        otherSidebarScroller.scrollTop = 180;
+        await frame();
+        const otherMetrics = {
+          headerHeight: Math.round(otherHeader?.getBoundingClientRect().height ?? 0),
+          headerFixed: Math.abs((otherHeader?.getBoundingClientRect().top ?? 0) - beforeScroll) <= 1,
+          context: otherHeaderContext?.textContent.trim(),
+          contextSourceHidden: getComputedStyle(otherContext).display === "none",
+          titleInHeader: otherHeaderTitle?.textContent.trim() === "Overview" && getComputedStyle(otherTitle).display === "none",
+          contentScroll: otherScroller.scrollTop,
+          sidebarScroll: otherSidebarScroller.scrollTop,
+          independent: otherIndependent,
+          overflow: getComputedStyle(otherScroller).overflowY,
+          scrollbarWidth: getComputedStyle(otherScroller).scrollbarWidth,
+          breadcrumbClicks, closeClicks, actionClicks,
+          actionInteractive: getComputedStyle(otherSettings.querySelector(".other-actions")).pointerEvents === "auto",
+          noUserOnlyEntries: !otherSidebar.querySelector('[data-arachnid-entry]'),
+        };
+        otherContext.textContent = `${contextName} updated`;
+        otherMetrics.contextUpdates = Boolean(await waitFor(() =>
+          otherHeader.querySelector(".arachnid-settings-header-context")?.textContent.trim() === `${contextName} updated`, 2000, 25));
+        const nextOtherTitle = document.createElement("span");
+        nextOtherTitle.textContent = "Permissions";
+        otherTitle.replaceWith(nextOtherTitle);
+        otherMetrics.titleUpdates = Boolean(await waitFor(() =>
+          otherHeader.querySelector(".arachnid-settings-header-title")?.textContent.trim() === "Permissions", 2000, 25));
+        otherMetrics.oldTitleRestored = !otherTitle.hasAttribute("data-arachnid-header-source") && !otherTitle.hasAttribute("aria-hidden");
+        otherSettings.style.setProperty("--arachnid-theme-settings-header", "disabled");
+        triggerSettingsScan();
+        otherMetrics.restoredWhenDisabled = Boolean(await waitFor(() =>
+          !otherSettings.querySelector(":scope > .arachnid-settings-header") &&
+          !otherContext.hasAttribute("data-arachnid-header-source") &&
+          !nextOtherTitle.hasAttribute("data-arachnid-header-source") &&
+          !otherClose.parentElement.hasAttribute("data-arachnid-header-source"), 2000, 25));
+        await check(`настройки ${kind}: единая шапка, независимая прокрутка и штатные действия`,
+          otherMetrics.headerHeight === 72 && otherMetrics.headerFixed && otherMetrics.context === contextName &&
+          otherMetrics.contextSourceHidden && otherMetrics.titleInHeader && otherMetrics.contentScroll === 180 &&
+          otherMetrics.sidebarScroll === 180 && otherMetrics.independent && otherMetrics.overflow === "auto" &&
+          otherMetrics.scrollbarWidth === "thin" && otherMetrics.breadcrumbClicks === 1 && otherMetrics.closeClicks === 1 &&
+          otherMetrics.actionClicks === 1 && otherMetrics.actionInteractive && otherMetrics.noUserOnlyEntries &&
+          otherMetrics.contextUpdates && otherMetrics.titleUpdates && otherMetrics.oldTitleRestored && otherMetrics.restoredWhenDisabled,
+          otherMetrics, { measured: true });
+        otherSettings.remove();
+      }
+
       // for-web CategoryButton.Select calls scrollIntoView() on the active row
       // of a long menu. With the theme's out-of-flow panel, opening a language
       // or audio-output menu must not move the settings pane itself.

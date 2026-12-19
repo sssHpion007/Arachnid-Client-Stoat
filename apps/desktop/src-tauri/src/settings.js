@@ -2936,6 +2936,23 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     return clone;
   }
 
+  function makeSettingsContextMirror(source) {
+    const clone = source.cloneNode(true);
+    clone.removeAttribute("data-arachnid-header-source");
+    clone.removeAttribute("aria-hidden");
+    clone.classList.add("arachnid-settings-header-context");
+    return clone;
+  }
+
+  function findSettingsContextTitle(sidebar) {
+    const column = sidebar.querySelector(":scope > div > .content > div");
+    for (const group of column?.children ?? []) {
+      const title = group.firstElementChild;
+      if (group.localName === "div" && title?.localName === "span" && title.textContent.trim()) return title;
+    }
+    return null;
+  }
+
   function makeSettingsTitleMirror(source) {
     const clone = source.cloneNode(true);
     clone.removeAttribute("data-arachnid-header-source");
@@ -3027,14 +3044,16 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     activeSettingsHeaderRecords.delete(record);
   }
 
-  function syncSettingsHeader(overlay, sidebar, content) {
+  function syncSettingsHeader(overlay, sidebar, content, userSettings) {
     const current = settingsHeaderRecords.get(overlay);
     if (!settingsHeaderEnabled(overlay) || !content) {
       if (current) restoreSettingsHeader(current);
       return;
     }
     const record = current ?? createSettingsHeader(overlay);
-    const accountSource = sidebar.querySelector('a.button:has(svg[viewBox="0 0 32 32"])');
+    const accountSource = userSettings ? sidebar.querySelector('a.button:has(svg[viewBox="0 0 32 32"])') : null;
+    const contextSource = userSettings ? null : findSettingsContextTitle(sidebar);
+    const contextClone = settingsHeaderMirror(record, "context", contextSource, makeSettingsContextMirror);
     const accountClone = settingsHeaderMirror(record, "account", accountSource, makeAccountHeaderMirror);
     if (accountClone) {
       const selected = accountSource.getAttribute("aria-selected") === "true";
@@ -3043,7 +3062,7 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
       else accountClone.removeAttribute("aria-current");
       setHeaderChildren(record.account, [accountClone]);
     } else {
-      setHeaderChildren(record.account, []);
+      setHeaderChildren(record.account, contextClone ? [contextClone] : []);
     }
 
     const closeSource = content.querySelector(":scope > div > .close");
@@ -3123,19 +3142,16 @@ label:has(> .arachnid-checkbox) + .arachnid-setting-hint { padding-inline-start:
     let activeContent = null;
     for (const sidebar of sidebars) {
       const overlay = sidebar.closest(".settings_overlay");
-      if (!isUserSettings(sidebar)) {
-        if (overlay) syncSettingsHeader(overlay, sidebar, null);
-        continue;
-      }
-      ensureEntry(sidebar);
-      arrangeSidebar(sidebar);
+      const userSettings = isUserSettings(sidebar);
       const content = sidebar.nextElementSibling;
-      if (content) {
-        activeContent = content;
-        enhanceAppearance(content);
+      if (userSettings) {
+        ensureEntry(sidebar);
+        arrangeSidebar(sidebar);
+        if (content) enhanceAppearance(content);
+        if (page?.panel?.isConnected && page.sidebar === sidebar) syncPluginActions(page.panel);
       }
-      if (page?.panel?.isConnected && page.sidebar === sidebar) syncPluginActions(page.panel);
-      if (overlay) syncSettingsHeader(overlay, sidebar, content);
+      if (content && overlay) activeContent = content;
+      if (overlay) syncSettingsHeader(overlay, sidebar, content, userSettings);
     }
     observeSettingsPageContent(activeContent);
     syncAppearanceActions();
