@@ -5681,7 +5681,7 @@ ${sidebarGroup("", [
         metrics.searchIconRightInset === 43 &&
         metrics.searchButtonSize[0] === 36 &&
         metrics.searchButtonSize[1] === 36 &&
-        metrics.searchButtonRadius.every((radius) => Number.parseFloat(radius) >= 20) &&
+        metrics.searchButtonRadius.every((radius) => radius === "14px") &&
         metrics.searchButtonCursor === "pointer" &&
         metrics.searchButtonIconVisible &&
         metrics.mainGridRow === contentRow &&
@@ -6079,7 +6079,7 @@ ${sidebarGroup("", [
           appearanceHeaderLayout.actionsCenterOffset <= 1 &&
           appearanceHeaderLayout.closeSize[0] === "40px" &&
           appearanceHeaderLayout.closeSize[1] === "40px" &&
-          Number.parseFloat(appearanceHeaderLayout.closeRadius) >= 20 &&
+          appearanceHeaderLayout.closeRadius === "14px" &&
           appearanceHeaderLayout.nativeAccountClick &&
           appearanceHeaderLayout.nativeBreadcrumbClick &&
           appearanceHeaderLayout.nativeCloseClick,
@@ -6313,7 +6313,7 @@ ${sidebarGroup("", [
       // behaviour while changing only the pill-shaped corners.
       const makePermissionActions = (parent) => {
         const sticky = document.createElement("div");
-        sticky.style.cssText = "position:sticky;bottom:16px;padding:8px;";
+        sticky.style.cssText = "position:sticky;bottom:16px;padding:8px;border-radius:999px;background:rgb(30,40,50);";
         const row = document.createElement("div");
         row.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;";
         const reset = document.createElement("button");
@@ -6325,7 +6325,7 @@ ${sidebarGroup("", [
         row.append(reset, save);
         sticky.append(row);
         parent.append(sticky);
-        return { row, reset, save };
+        return { sticky, row, reset, save };
       };
       const overrideActions = makePermissionActions(permissionFixture);
       const booleanPermissionFixture = document.createElement("div");
@@ -6346,7 +6346,10 @@ ${sidebarGroup("", [
       const permissionActionsMetrics = {
         overrideRadii: [overrideActions.reset, overrideActions.save].map((button) => getComputedStyle(button).borderRadius),
         booleanRadii: [booleanActions.reset, booleanActions.save].map((button) => getComputedStyle(button).borderRadius),
+        containerRadii: [overrideActions.sticky, booleanActions.sticky].map((panel) => getComputedStyle(panel).borderRadius),
+        containerBackground: getComputedStyle(overrideActions.sticky).backgroundColor,
         unrelatedRadius: getComputedStyle(unrelatedActions.save).borderRadius,
+        unrelatedContainerRadius: getComputedStyle(unrelatedActions.sticky).borderRadius,
         disabledResetIgnored,
         actionsWork: resetClicks === 1 && saveClicks === 1,
         originalBackground: getComputedStyle(overrideActions.save).backgroundColor,
@@ -6356,10 +6359,47 @@ ${sidebarGroup("", [
       await check("права: кнопки сброса и сохранения прямоугольные со скруглением и штатными состояниями",
         permissionActionsMetrics.overrideRadii.every((radius) => radius === "14px") &&
         permissionActionsMetrics.booleanRadii.every((radius) => radius === "14px") &&
-        permissionActionsMetrics.unrelatedRadius === "999px" && permissionActionsMetrics.disabledResetIgnored &&
+        permissionActionsMetrics.containerRadii.every((radius) => radius === "18px") &&
+        permissionActionsMetrics.containerBackground === "rgb(30, 40, 50)" &&
+        permissionActionsMetrics.unrelatedRadius === "14px" && permissionActionsMetrics.unrelatedContainerRadius === "999px" &&
+        permissionActionsMetrics.disabledResetIgnored &&
         permissionActionsMetrics.actionsWork && permissionActionsMetrics.originalBackground === "rgb(70, 80, 90)" &&
         permissionActionsMetrics.originalHeight === "40px" && permissionActionsMetrics.equalColumns,
         permissionActionsMetrics, { measured: true });
+
+      // Cover representative actions from the chat, settings, floating dialogs
+      // and the client's formatting toolbar, not just one permission screen.
+      const actionGeometryFixture = document.createElement("div");
+      actionGeometryFixture.innerHTML = `<div class="app_body"><button class="chat-action" style="width:40px;height:40px;border-radius:999px;background:rgb(40,50,60)">A</button></div>
+        <div class="settings_overlay"><button class="arachnid-button" style="border-radius:999px">Settings</button><a class="button" style="border-radius:999px">Native settings</a></div>
+        <div class="floating-fixture"><button class="arachnid-gifs-text-button" style="border-radius:999px">Save</button><button disabled style="border-radius:999px">Disabled</button></div>
+        <div class="arachnid-format-menu" style="border-radius:999px"><button style="border-radius:999px">Format</button></div>
+        <button data-swatch style="border-radius:50%"></button><button data-column="1" data-row="1" style="border-radius:4px"></button>
+        <button role="switch" style="border-radius:999px"></button>`;
+      document.body.append(actionGeometryFixture);
+      let genericActionClicks = 0;
+      const genericAction = actionGeometryFixture.querySelector(".chat-action");
+      genericAction.addEventListener("click", () => genericActionClicks++);
+      genericAction.click();
+      const actionGeometryMetrics = {
+        radii: [...actionGeometryFixture.querySelectorAll(".chat-action, .arachnid-button, a.button, .arachnid-gifs-text-button, button:disabled, .arachnid-format-menu > button")].map((element) => getComputedStyle(element).borderRadius),
+        formatContainerRadius: getComputedStyle(actionGeometryFixture.querySelector(".arachnid-format-menu")).borderRadius,
+        colorSwatchRadius: getComputedStyle(actionGeometryFixture.querySelector("[data-swatch]")).borderRadius,
+        tableCellRadius: getComputedStyle(actionGeometryFixture.querySelector("[data-column][data-row]")).borderRadius,
+        switchRadius: getComputedStyle(actionGeometryFixture.querySelector('[role="switch"]')).borderRadius,
+        actionSize: [getComputedStyle(genericAction).width, getComputedStyle(genericAction).height],
+        actionBackground: getComputedStyle(genericAction).backgroundColor,
+        nativeClick: genericActionClicks === 1,
+        disabledPreserved: actionGeometryFixture.querySelector("button:disabled").disabled,
+      };
+      await check("тема: единая геометрия обычных кнопок и панели форматирования без изменения переключателей и палитры",
+        actionGeometryMetrics.radii.length === 6 && actionGeometryMetrics.radii.every((radius) => radius === "14px") &&
+        actionGeometryMetrics.formatContainerRadius === "18px" && actionGeometryMetrics.colorSwatchRadius === "50%" &&
+        actionGeometryMetrics.tableCellRadius === "4px" && actionGeometryMetrics.switchRadius === "999px" &&
+        actionGeometryMetrics.actionSize.join() === "40px,40px" && actionGeometryMetrics.actionBackground === "rgb(40, 50, 60)" &&
+        actionGeometryMetrics.nativeClick && actionGeometryMetrics.disabledPreserved,
+        actionGeometryMetrics, { measured: true });
+      actionGeometryFixture.remove();
       booleanPermissionFixture.remove();
       unrelatedActionsFixture.remove();
       permissionFixture.remove();

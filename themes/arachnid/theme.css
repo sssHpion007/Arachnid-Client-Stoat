@@ -1,5 +1,21 @@
 /* Arachnid's rounded-square controls: order and state colors belong to this theme. */
 
+/* A single default for action buttons across native Stoat views and client
+   dialogs. More specific component rules keep joined controls, segmented
+   selections, emoji docks and color swatches in their intended shapes. */
+:where(
+  button:not([role="switch"]):not([role="radio"]):not([role="checkbox"]):not([role="gridcell"]):not([data-swatch]):not([data-column][data-row]),
+  a.button,
+  input:is([type="button"], [type="submit"], [type="reset"])
+) {
+  border-radius: 14px !important;
+}
+
+mdui-button::part(button) { border-radius: 14px !important; }
+
+/* The formatting toolbar is the visible surface behind its action buttons. */
+.arachnid-format-menu { border-radius: 18px !important; }
+
 /* Shared geometry for the primary navigation, server and chat surfaces. */
 .main_bar,
 .app_body {
@@ -215,7 +231,7 @@
   max-height: 36px;
   padding: 0 !important;
   border: 0 !important;
-  border-radius: var(--borderRadius-full) !important;
+  border-radius: 14px !important;
   background: transparent !important;
   color: transparent !important;
   font-size: 0 !important;
@@ -1669,8 +1685,15 @@ mdui-checkbox:focus-visible::part(control) {
 }
 
 /* Permission editors end with their native sticky Reset / Save action row.
-   Match the theme's rounded rectangular actions without changing sizing,
-   colors, disabled state, or unrelated two-button rows. */
+   Round the whole surface as well as its actions, without changing sizing,
+   colors, disabled state, or unrelated two-button containers. */
+.settings_cont :is(
+  div:has(> div > [role="radiogroup"] > [role="radio"]),
+  div:has(> mdui-checkbox)
+) > div:last-child:has(> div > button:first-child + button:last-child) {
+  border-radius: 18px !important;
+}
+
 .settings_cont :is(
   div:has(> div > [role="radiogroup"] > [role="radio"]),
   div:has(> mdui-checkbox)
@@ -2978,7 +3001,7 @@ mdui-checkbox:focus-visible::part(control) {
     min-height: 40px !important;
     padding: 0 !important;
     border: 0 !important;
-    border-radius: var(--borderRadius-full, 9999px) !important;
+    border-radius: 14px !important;
     display: grid !important;
     place-items: center;
     background: transparent !important;
@@ -3141,7 +3164,7 @@ mdui-checkbox:focus-visible::part(control) {
     min-height: 40px !important;
     padding: 0 !important;
     border: 0 !important;
-    border-radius: var(--borderRadius-full, 9999px) !important;
+    border-radius: 14px !important;
     display: grid !important;
     place-items: center;
     background: transparent !important;
