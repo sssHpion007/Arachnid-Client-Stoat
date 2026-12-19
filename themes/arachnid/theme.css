@@ -1215,21 +1215,23 @@
     border-radius: var(--arachnid-container-radius) !important;
     background: var(--md-sys-color-surface-container-lowest) !important;
   }
-  .main_bar[data-arachnid-home-collapsed] > .channel_bar.home { display: none !important; }
+  .main_bar[data-arachnid-home-relay] > .channel_bar.home { position: absolute !important; visibility: hidden; pointer-events: none; }
 
   /* Home and Friends repeat the selected tab as a heading. In Notes retain
      the action row (pins/search), but suppress only its duplicate title. */
-  .app_body[data-arachnid-home-body] > div:not(:has(> div + div > main)) > div:first-child:has(> div > svg:first-child) {
-    display: none !important;
-  }
-  /* The themed edge button replaces the native chevron even on DMs. */
-  .app_body[data-arachnid-home-body] > div > div:has(> div > svg:first-child + .material-symbols-outlined) > div > svg:first-child {
-    display: none !important;
+  .app_body[data-arachnid-home-body] > div:not(:has(> div + div > main)) > div:first-child:has(> [data-arachnid-sidebar-toggle]) {
+    box-sizing: border-box;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    visibility: hidden;
   }
   .app_body[data-arachnid-home-view="notes"] > div:has(> div + div > main) > div:has(+ div > main) {
     font-size: 0;
   }
-  .app_body[data-arachnid-home-view="notes"] > div:has(> div + div > main) > div:has(+ div > main) > div:has(> svg:first-child + .material-symbols-outlined) {
+  .app_body[data-arachnid-home-view="notes"] [data-arachnid-sidebar-toggle] > .material-symbols-outlined {
     display: none !important;
   }
   body > [data-arachnid-home-toolbar] {
@@ -1312,37 +1314,12 @@
     outline: 2px solid var(--md-sys-color-primary);
     outline-offset: -2px;
   }
-  body > [data-arachnid-home-toggle] {
-    position: fixed;
-    /* Unlike the native server chevron, this node is outside #root's
-       stacking context, so keep it below the floating modal layer (100). */
-    z-index: 10;
-    display: grid;
-    place-items: center;
-    box-sizing: border-box;
-    width: 24px;
-    height: 36px;
-    padding: 7px 1px;
-    transform: translateY(-50%);
-    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 44%, transparent);
-    border-radius: 12px;
-    background: var(--md-sys-color-surface-container-lowest);
-    color: var(--md-sys-color-on-surface-variant);
-    cursor: pointer;
-    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.16));
-  }
-  body > [data-arachnid-home-toggle]:hover { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); }
-  body > [data-arachnid-home-toggle]:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
-  body > [data-arachnid-home-toggle] svg { width: 100%; height: 100%; }
-  body > [data-arachnid-home-toggle][aria-expanded="false"] svg { transform: rotate(180deg); }
-  body > [data-arachnid-home-toggle][hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) {
     body > [data-arachnid-home-toolbar] > [data-arachnid-home-tabs]::before { transition: none; }
   }
 }
 @media (max-width: 600px) {
-  body > [data-arachnid-home-toolbar],
-  body > [data-arachnid-home-toggle] { display: none; }
+  body > [data-arachnid-home-toolbar] { display: none; }
 }
 
 /* Give the channel list and server splash matching card containers. Keep the
@@ -1450,7 +1427,11 @@
 
   /* The toggle remains part of HeaderIcon for Solid's click handler, but its
      chevron is pinned to the sidebar's right edge and vertically centered. */
+  [data-arachnid-sidebar-toggle] { pointer-events: none; }
+
   [data-arachnid-sidebar-toggle] > svg:first-child {
+    pointer-events: auto;
+    visibility: visible;
     position: fixed !important;
     z-index: 10020;
     top: var(--arachnid-sidebar-toggle-y, 50%);
@@ -1479,21 +1460,7 @@
     color: var(--md-sys-color-on-surface);
   }
 
-  #floating [data-arachnid-sidebar-tooltip] {
-    position: fixed !important;
-    top: var(--arachnid-sidebar-toggle-y, 50%) !important;
-    left: calc(
-      var(
-        --arachnid-sidebar-toggle-x,
-        calc(var(--layout-width-server-sidebar, 56px) + var(--layout-width-channel-sidebar, 240px))
-      ) + 1px + 24px + var(--gap-md, 8px)
-    ) !important;
-    right: auto !important;
-    bottom: auto !important;
-    z-index: 10021 !important;
-    transform: translateY(-50%) !important;
-    translate: none !important;
-  }
+
 }
 
 /* Keep related cards airy, while options inside a popover stay compact. */

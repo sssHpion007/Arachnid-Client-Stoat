@@ -26,8 +26,7 @@
   const HOME_TABS = "data-arachnid-home-tabs";
   const HOME_BODY = "data-arachnid-home-body";
   const HOME_VIEW = "data-arachnid-home-view";
-  const HOME_COLLAPSED = "data-arachnid-home-collapsed";
-  const HOME_TOGGLE = "data-arachnid-home-toggle";
+  const HOME_RELAY = "data-arachnid-home-relay";
   const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
   const SERVER_BANNER = "data-arachnid-server-banner";
   const SERVER_LIST = "data-arachnid-server-list";
@@ -36,7 +35,6 @@
   const ACTIVE_CHANNEL = "data-arachnid-active-channel";
   const PENDING_CHANNEL = "data-arachnid-pending-channel";
   const SIDEBAR_TOGGLE = "data-arachnid-sidebar-toggle";
-  const SIDEBAR_TOOLTIP = "data-arachnid-sidebar-tooltip";
   const WINDOW_TITLEBAR = "data-arachnid-window-titlebar";
   const WINDOW_SERVER_TITLE = "data-arachnid-window-server-title";
   const WINDOW_SERVER_ICON = "data-arachnid-window-server-icon";
@@ -70,7 +68,6 @@
   let homeTabs = null;
   let homeBody = null;
   let homeMainBar = null;
-  let homeToggle = null;
   let homeResizeObserver = null;
   let homeSources = [];
   let homeSignatures = [];
@@ -78,8 +75,8 @@
   let deferredHomeClick = null;
   let pendingHomeTimer = 0;
   let homeRemovalTimer = 0;
-  let floatingObserver = null;
-  let floatingRoot = null;
+  let anchoredToggle = null;
+  let originalToggleRect = null;
   let newMessagesResizeObserver = null;
   let newMessagesMain = null;
   let newMessagesParent = null;
@@ -849,47 +846,27 @@
     document.documentElement.style.setProperty("--arachnid-sidebar-toggle-y", `${y}px`);
   }
 
-  function clearSidebarTooltip() {
-    for (const tooltip of document.querySelectorAll(`[${SIDEBAR_TOOLTIP}]`)) {
-      tooltip.removeAttribute(SIDEBAR_TOOLTIP);
-      tooltip.style.removeProperty("translate");
+  // Floating UI anchors its tooltip to HeaderIcon, while the themed chevron
+  // is positioned independently. Expose the chevron's real rect to the
+  // native tooltip, without changing global DOM APIs or matching translations.
+  function anchorSidebarToggle(toggle) {
+    if (toggle === anchoredToggle) return;
+    if (anchoredToggle) {
+      if (originalToggleRect) Object.defineProperty(anchoredToggle, "getBoundingClientRect", originalToggleRect);
+      else delete anchoredToggle.getBoundingClientRect;
     }
-  }
-
-  function syncSidebarTooltip() {
-    const root = floatingRoot?.isConnected ? floatingRoot : document.getElementById("floating");
-    const toggle = document.querySelector(`[${SIDEBAR_TOGGLE}]`);
-    const label = toggle?.getAttribute("aria-label")?.trim();
-    if (!root || !label) {
-      clearSidebarTooltip();
-      return;
+    anchoredToggle = toggle;
+    originalToggleRect = toggle ? Object.getOwnPropertyDescriptor(toggle, "getBoundingClientRect") : null;
+    if (toggle) {
+      const nativeRect = toggle.getBoundingClientRect;
+      Object.defineProperty(toggle, "getBoundingClientRect", {
+        configurable: true,
+        value() {
+          const glyph = this.firstElementChild;
+          return glyph?.localName === "svg" ? glyph.getBoundingClientRect() : nativeRect.call(this);
+        },
+      });
     }
-
-    const tooltip = [...root.children].find((item) => item.textContent.trim() === label) ?? null;
-    for (const item of root.querySelectorAll(`[${SIDEBAR_TOOLTIP}]`)) {
-      if (item === tooltip) continue;
-      item.removeAttribute(SIDEBAR_TOOLTIP);
-      item.style.removeProperty("translate");
-    }
-    if (tooltip) {
-      tooltip.style.removeProperty("translate");
-      tooltip.setAttribute(SIDEBAR_TOOLTIP, "");
-    }
-  }
-
-  function watchFloatingRoot() {
-    const root = document.getElementById("floating");
-    if (root === floatingRoot) return;
-
-    floatingObserver?.disconnect();
-    floatingObserver = null;
-    clearSidebarTooltip();
-    floatingRoot = root;
-    if (root) {
-      floatingObserver = new MutationObserver(syncSidebarTooltip);
-      floatingObserver.observe(root, { childList: true, subtree: true });
-    }
-    syncSidebarTooltip();
   }
 
   function syncNavigationAfterWindowChange() {
@@ -908,11 +885,9 @@
     homeResizeObserver = null;
     homeBody?.removeAttribute(HOME_BODY);
     homeBody?.removeAttribute(HOME_VIEW);
-    homeMainBar?.removeAttribute(HOME_COLLAPSED);
+    homeMainBar?.removeAttribute(HOME_RELAY);
     homeMainBar = null;
     homeBody = null;
-    homeToggle?.remove();
-    homeToggle = null;
     homeToolbar?.remove();
     homeToolbar = null;
     homeTabs = null;
@@ -945,24 +920,9 @@
     ]) {
       const value = style.getPropertyValue(property).trim();
       set(property, value);
-      if (homeToggle && homeToggle.style.getPropertyValue(property) !== value) homeToggle.style.setProperty(property, value);
     }
     homeToolbar.hidden = rect.width <= 0 || rect.height <= 0;
-    if (homeToggle && homeMainBar) {
-      const panel = homeMainBar.querySelector(".channel_bar.home");
-      const collapsed = homeMainBar.hasAttribute(HOME_COLLAPSED);
-      const anchor = collapsed ? homeMainBar.firstElementChild : panel;
-      const edge = anchor?.getBoundingClientRect();
-      const shell = homeMainBar.getBoundingClientRect();
-      homeToggle.style.left = `${(edge?.right ?? shell.right) + 1}px`;
-      homeToggle.style.top = `${shell.top + shell.height / 2}px`;
-      homeToggle.setAttribute("aria-expanded", String(!collapsed));
-      const ru = (document.documentElement.lang || navigator.language).toLowerCase().startsWith("ru");
-      const label = collapsed ? (ru ? "Показать список сообщений" : "Show messages sidebar") : (ru ? "Скрыть список сообщений" : "Hide messages sidebar");
-      homeToggle.setAttribute("aria-label", label);
-      homeToggle.title = label;
-      homeToggle.hidden = homeToolbar.hidden;
-    }
+
   }
 
   function syncHomeNavigation(mainBar) {
@@ -977,8 +937,10 @@
       spacer1?.tagName === "DIV" && spacer2?.tagName === "DIV" &&
       notes?.matches("a, div") && heading && dmHeading;
     const body = mainBar?.nextElementSibling;
-    const canShow = valid && body?.classList.contains("app_body");
-    const nav = canShow ? [home, friends, notes] : [];
+    const nativeSidebarHidden = !panel && homeToolbar?.isConnected && homeBody === body &&
+      homeMainBar === mainBar && !/^\/server(?:\/|$)/.test(normalizedRoute());
+    const canShow = (valid || nativeSidebarHidden) && body?.classList.contains("app_body");
+    const nav = canShow ? (valid ? [home, friends, notes] : homeSources) : [];
     const path = normalizedRoute();
     if (!canShow && homeToolbar?.isConnected && homeBody === body &&
         homeMainBar === mainBar && !/^\/server(?:\/|$)/.test(path)) {
@@ -1009,15 +971,6 @@
         homeBody = body;
         homeMainBar = mainBar;
         homeBody.setAttribute(HOME_BODY, "");
-        homeToggle = document.createElement("button");
-        homeToggle.type = "button";
-        homeToggle.setAttribute(HOME_TOGGLE, "");
-        homeToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.293 6.293 7.586 12l5.707 5.707 1.414-1.414L10.414 12l4.293-4.293z"/></svg>';
-        homeToggle.addEventListener("click", () => {
-          homeMainBar?.toggleAttribute(HOME_COLLAPSED);
-          requestAnimationFrame(positionHomeToolbar);
-        });
-        document.body.append(homeToggle);
         homeToolbar = document.createElement("nav");
         homeToolbar.setAttribute(HOME_TOOLBAR, "");
         homeToolbar.setAttribute("aria-label", "Home navigation");
@@ -1048,7 +1001,17 @@
               deferredHomeClick = null;
               source.click();
             } else {
+              // Stoat unmounts the sidebar when hidden. Briefly restore it
+              // off-layout so its real navigation action can run, then let
+              // the native toggle hide it again.
               deferredHomeClick = index;
+              homeMainBar?.setAttribute(HOME_RELAY, "");
+              const toggle = document.querySelector(`[${SIDEBAR_TOGGLE}]`);
+              if (toggle) toggle.click();
+              else {
+                deferredHomeClick = null;
+                homeMainBar?.removeAttribute(HOME_RELAY);
+              }
             }
           });
           homeTabs.append(button);
@@ -1063,10 +1026,16 @@
       }
       positionHomeToolbar();
       homeSources = nav;
-      if (deferredHomeClick !== null) {
+      if (valid && deferredHomeClick !== null) {
         const source = homeSources[deferredHomeClick];
         deferredHomeClick = null;
         source?.click();
+        window.setTimeout(() => {
+          if (!enabled || !homeMainBar?.hasAttribute(HOME_RELAY)) return;
+          const toggle = document.querySelector(`[${SIDEBAR_TOGGLE}]`);
+          if (homeMainBar.querySelector(".channel_bar.home") && toggle) toggle.click();
+          homeMainBar?.removeAttribute(HOME_RELAY);
+        }, 120);
       }
       for (let index = 0; index < nav.length; index++) {
         const source = nav[index];
@@ -1193,18 +1162,22 @@
     }
 
     const serverRoute = /^\/server\/[^/]+(?:\/|$)/.test(normalizedRoute());
+    const homePage = homeBody?.isConnected ? homeBody : null;
+    const homeHeader = homePage
+      ? [...homePage.children].flatMap((page) => [...page.children]).find((header) => findSidebarToggle(header))
+      : null;
     const toggle = serverRoute && context?.header?.isConnected
       ? findSidebarToggle(context.header)
-      : null;
+      : homeHeader ? findSidebarToggle(homeHeader) : null;
     for (const item of document.querySelectorAll(`[${SIDEBAR_TOGGLE}]`)) {
       mark(item, SIDEBAR_TOGGLE, item === toggle);
     }
     mark(toggle, SIDEBAR_TOGGLE, Boolean(toggle));
-    updateSidebarTogglePosition(mainBar, panel);
+    anchorSidebarToggle(toggle);
+    updateSidebarTogglePosition(mainBar, panel ?? mainBar?.querySelector(".channel_bar.home"));
     syncWindowServerTitle(mainBar);
     syncNewMessagesWidth(context?.main);
     syncJumpToBottomWidth(context?.main);
-    syncSidebarTooltip();
   }
 
   function sync(ctx) {
@@ -1378,9 +1351,7 @@
     window.addEventListener("resize", syncNavigationAfterWindowChange);
     window.addEventListener("popstate", syncNavigationAfterWindowChange);
     window.addEventListener("scroll", positionHomeToolbar, true);
-    watchFloatingRoot();
     documentObserver = new MutationObserver((records) => {
-      if (!floatingRoot?.isConnected) watchFloatingRoot();
       syncNavigation();
       for (const record of records) {
         for (const node of record.addedNodes) {
@@ -1416,10 +1387,7 @@
     window.removeEventListener("scroll", positionHomeToolbar, true);
     documentObserver?.disconnect();
     documentObserver = null;
-    floatingObserver?.disconnect();
-    floatingObserver = null;
-    floatingRoot = null;
-    clearSidebarTooltip();
+    anchorSidebarToggle(null);
     clearPendingChannelTransition();
     clearPendingChannelLinks();
     activeChannelLink = null;

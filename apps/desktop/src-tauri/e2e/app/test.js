@@ -5273,7 +5273,10 @@ ${sidebarGroup("", [
       homeContentProbe.style.cssText = "width:100%;min-height:0;display:flex;flex-direction:column;";
       const homePageHeaderProbe = document.createElement("div");
       const homeHeaderIconProbe = document.createElement("div");
-      homeHeaderIconProbe.append(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+      const homeNativeChevron = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const homeNativeGlyph = document.createElement("span");
+      homeNativeGlyph.className = "material-symbols-outlined";
+      homeHeaderIconProbe.append(homeNativeChevron, homeNativeGlyph);
       homePageHeaderProbe.append(homeHeaderIconProbe, document.createTextNode("Home"));
       homeContentProbe.append(homePageHeaderProbe, document.createElement("main"));
       homeAppProbe.append(homeContentProbe);
@@ -5317,6 +5320,12 @@ ${sidebarGroup("", [
       homeScrollProbe.append(homeListProbe);
       homePanelProbe.append(homeScrollProbe);
       homeMainProbe.append(homeRailProbe, homePanelProbe);
+      let nativeToggleClicks = 0;
+      homeHeaderIconProbe.addEventListener("click", () => {
+        nativeToggleClicks++;
+        if (homePanelProbe.isConnected) homePanelProbe.remove();
+        else homeMainProbe.append(homePanelProbe);
+      });
       homeLayoutProbe.append(homeMainProbe, homeAppProbe);
       try {
         history.replaceState(null, "", "/app");
@@ -5344,7 +5353,7 @@ ${sidebarGroup("", [
           separateCards: getComputedStyle(toolbarProbe).borderTopWidth === "1px" && getComputedStyle(homeAppProbe).borderTopWidth === "0px" && getComputedStyle(homeContentProbe.lastElementChild).borderTopWidth === "1px",
           matchingHomeEdges: Math.abs(toolbarBox.left - contentBox.left) < 1 && Math.abs(toolbarBox.right - contentBox.right) < 1,
           cardGap: contentBox.top - toolbarBox.bottom,
-          homeHeaderHidden: getComputedStyle(homePageHeaderProbe).display === "none",
+          homeHeaderHidden: getComputedStyle(homePageHeaderProbe).visibility === "hidden",
           horizontalButtons: buttonBoxes.every((box) => Math.abs(box.top - buttonBoxes[0].top) < 0.1 && Math.abs(box.height - buttonBoxes[0].height) < 0.1) && buttonBoxes[0].right <= buttonBoxes[1].left && buttonBoxes[1].right <= buttonBoxes[2].left,
           initialActive: tabsProbe.children[0].getAttribute("aria-current") === "page",
           clickForwarded: homeClicks === 1,
@@ -5355,7 +5364,7 @@ ${sidebarGroup("", [
         history.replaceState(null, "", "/friends");
         window.dispatchEvent(new PopStateEvent("popstate"));
         homeMetrics.friendsActive = tabsProbe.children[1].getAttribute("aria-current") === "page";
-        homeMetrics.friendsHeaderHidden = getComputedStyle(homePageHeaderProbe).display === "none";
+        homeMetrics.friendsHeaderHidden = getComputedStyle(homePageHeaderProbe).visibility === "hidden";
         await frame();
         // Stoat can update the DOM before its route catches up. Its old route
         // must not pull the indicator back after the user presses Home.
@@ -5373,40 +5382,32 @@ ${sidebarGroup("", [
         homeMetrics.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
         homeMetrics.homeAnimationTarget = homeMetrics.homeAnimationPosition === "0" &&
           (homeMetrics.reducedMotion || homeMetrics.homeAnimationDuration !== "0s");
-        const toggleProbe = document.querySelector("body > [data-arachnid-home-toggle]");
-        const serverToggleProbe = document.createElement("div");
-        serverToggleProbe.setAttribute("data-arachnid-sidebar-toggle", "");
-        const serverChevronProbe = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        serverToggleProbe.append(serverChevronProbe);
-        document.body.append(serverToggleProbe);
-        const serverChevronStyle = getComputedStyle(serverChevronProbe);
-        const homeChevronBox = toggleProbe.querySelector("svg").getBoundingClientRect();
-        homeMetrics.arrowSameSize = Math.abs(homeChevronBox.width - (parseFloat(serverChevronStyle.width) - parseFloat(serverChevronStyle.paddingLeft) - parseFloat(serverChevronStyle.paddingRight) - parseFloat(serverChevronStyle.borderLeftWidth) - parseFloat(serverChevronStyle.borderRightWidth))) < 0.5 &&
-          Math.abs(homeChevronBox.height - (parseFloat(serverChevronStyle.height) - parseFloat(serverChevronStyle.paddingTop) - parseFloat(serverChevronStyle.paddingBottom) - parseFloat(serverChevronStyle.borderTopWidth) - parseFloat(serverChevronStyle.borderBottomWidth))) < 0.5;
-        serverToggleProbe.remove();
-        // The portal settings scrim is above the app root; the detached toggle
-        // must also be behind it, not merely visually hidden by its contents.
-        const modalScrimProbe = document.createElement("div");
-        modalScrimProbe.style.cssText = "position:fixed;left:20px;top:20px;width:100px;height:100px;z-index:100;background:black;";
-        document.getElementById("floating").append(modalScrimProbe);
-        const previousTogglePosition = [toggleProbe.style.left, toggleProbe.style.top];
-        toggleProbe.style.left = "40px";
-        toggleProbe.style.top = "50px";
-        homeMetrics.toggleBehindModal = document.elementFromPoint(45, 50) === modalScrimProbe;
-        [toggleProbe.style.left, toggleProbe.style.top] = previousTogglePosition;
-        modalScrimProbe.remove();
-        toggleProbe.click();
+        const toggleProbe = homeHeaderIconProbe;
+        const glyphBox = homeNativeChevron.getBoundingClientRect();
+        const anchorBox = toggleProbe.getBoundingClientRect();
+        homeMetrics.nativeToggleUsed = toggleProbe.hasAttribute("data-arachnid-sidebar-toggle") &&
+          !document.querySelector("[data-arachnid-home-toggle]");
+        homeMetrics.tooltipAnchoredToArrow = Math.abs(anchorBox.left - glyphBox.left) < 0.1 &&
+          Math.abs(anchorBox.top - glyphBox.top) < 0.1 && Math.abs(anchorBox.width - glyphBox.width) < 0.1;
+        homeMetrics.oldHitAreaDisabled = getComputedStyle(toggleProbe).pointerEvents === "none" &&
+          getComputedStyle(homeNativeChevron).pointerEvents === "auto";
+        homeNativeChevron.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         await frame();
         await frame();
         const collapsedToolbarBox = toolbarProbe.getBoundingClientRect();
         const collapsedContentBox = homeContentProbe.getBoundingClientRect();
-        homeMetrics.sidebarCollapsed = getComputedStyle(homePanelProbe).display === "none" && toggleProbe.getAttribute("aria-expanded") === "false" && toolbarProbe.isConnected;
+        homeMetrics.sidebarCollapsed = !homePanelProbe.isConnected && nativeToggleClicks === 1 && toolbarProbe.isConnected;
         homeMetrics.cardsExpandTogether = collapsedToolbarBox.width > toolbarBox.width &&
           Math.abs(collapsedToolbarBox.left - collapsedContentBox.left) < 1 &&
           Math.abs(collapsedToolbarBox.right - collapsedContentBox.right) < 1;
-        toggleProbe.click();
+        let hiddenNavigationClicks = 0;
+        friendsLinkProbe.addEventListener("click", (event) => { event.preventDefault(); hiddenNavigationClicks++; });
+        tabsProbe.children[1].click();
+        await waitFor(() => hiddenNavigationClicks === 1 && !homePanelProbe.isConnected, 2000, 25);
+        homeMetrics.hiddenNavigationUsesNativeControl = hiddenNavigationClicks === 1 && !homePanelProbe.isConnected && nativeToggleClicks === 3;
+        homeNativeChevron.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         await frame();
-        homeMetrics.sidebarReopened = getComputedStyle(homePanelProbe).display !== "none" && toggleProbe.getAttribute("aria-expanded") === "true";
+        homeMetrics.sidebarReopened = homePanelProbe.isConnected && nativeToggleClicks === 4;
         homePanelProbe.remove();
         await frame();
         homeMetrics.toolbarRetainedDuringSidebarRemount = toolbarProbe.isConnected && homeAppProbe.hasAttribute("data-arachnid-home-body");
@@ -5438,12 +5439,12 @@ ${sidebarGroup("", [
           Math.abs(notesToolbarBox.right - notesCardBox.right) < 1 &&
           Math.abs(notesCardBox.top - notesToolbarBox.bottom - 8) < 1;
         homeMetrics.notesTitleHiddenActionsKept = getComputedStyle(notesHeaderProbe).fontSize === "0px" &&
-          getComputedStyle(notesIconProbe).display === "none" && getComputedStyle(notesActionProbe).display !== "none";
+          getComputedStyle(notesGlyphProbe).display === "none" && getComputedStyle(notesActionProbe).display !== "none";
         history.replaceState(null, "", "/channel/e2e-dm");
         window.dispatchEvent(new PopStateEvent("popstate"));
         homeMetrics.dmHasNoNavSelection = !toolbarProbe.querySelector('[aria-current="page"]');
         homeMetrics.dmHeaderRestored = getComputedStyle(notesHeaderProbe).fontSize !== "0px" && getComputedStyle(notesIconProbe).display !== "none";
-        homeMetrics.nativeDmChevronHidden = getComputedStyle(notesIconProbe.firstElementChild).display === "none";
+        homeMetrics.nativeDmChevronMoved = getComputedStyle(notesIconProbe.firstElementChild).position === "fixed";
         let fallbackClicks = 0;
         const notesFallbackProbe = document.createElement("div");
         notesFallbackProbe.textContent = "Saved Notes";
@@ -5468,18 +5469,20 @@ ${sidebarGroup("", [
         }
         homeMetrics.singlePageAfterSwitches = homeAppProbe.children.length === 1 && homeAppProbe.firstElementChild?.dataset.e2eHomePage === "home";
         homeMetrics.toolbarSurvivedSwitches = toolbarProbe.isConnected;
+        history.replaceState(null, "", "/server/e2e/channel/e2e");
         homePanelProbe.remove();
+        window.dispatchEvent(new PopStateEvent("popstate"));
         await waitFor(() => !document.querySelector("body > [data-arachnid-home-toolbar]"), 2000, 25);
         homeMetrics.toolbarRemovedOnLeavingHome = !document.querySelector("body > [data-arachnid-home-toolbar]");
         await check("беседы: горизонтальная навигация над контентом и отдельный список сообщений",
           homeMetrics.marked && homeMetrics.originalControlsHidden && homeMetrics.toolbarOnRight &&
           homeMetrics.toolbarAboveContent && homeMetrics.centered && homeMetrics.buttonContentCentered && homeMetrics.separateCards && homeMetrics.matchingHomeEdges && Math.abs(homeMetrics.cardGap - 8) < 1 && homeMetrics.homeHeaderHidden &&
           homeMetrics.horizontalButtons && homeMetrics.initialActive && homeMetrics.pendingHomeStable && homeMetrics.homeAnimationTarget &&
-          homeMetrics.arrowSameSize && homeMetrics.toggleBehindModal && homeMetrics.cardsExpandTogether &&
+          homeMetrics.nativeToggleUsed && homeMetrics.tooltipAnchoredToArrow && homeMetrics.oldHitAreaDisabled && homeMetrics.cardsExpandTogether && homeMetrics.hiddenNavigationUsesNativeControl &&
           homeMetrics.sidebarCollapsed && homeMetrics.sidebarReopened && homeMetrics.toolbarRetainedDuringSidebarRemount && homeMetrics.toolbarReusedAfterSidebarRemount &&
           homeMetrics.clickForwarded && homeMetrics.badgePresent && homeMetrics.dmStillInScrollTarget &&
           homeMetrics.scrollable && homeMetrics.friendsActive && homeMetrics.friendsHeaderHidden && homeMetrics.notesActive &&
-          homeMetrics.chatEdgesMatchToolbar && homeMetrics.notesTitleHiddenActionsKept && homeMetrics.dmHeaderRestored && homeMetrics.nativeDmChevronHidden &&
+          homeMetrics.chatEdgesMatchToolbar && homeMetrics.notesTitleHiddenActionsKept && homeMetrics.dmHeaderRestored && homeMetrics.nativeDmChevronMoved &&
           homeMetrics.dmHasNoNavSelection && homeMetrics.fallbackMarked && homeMetrics.fallbackClicks === 1 &&
           homeMetrics.badgeUpdates && homeMetrics.toolbarOutsideManagedRoot && homeMetrics.singlePageAfterSwitches &&
           homeMetrics.toolbarSurvivedSwitches && homeMetrics.toolbarRemovedOnLeavingHome,
