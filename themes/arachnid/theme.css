@@ -1668,6 +1668,86 @@ mdui-checkbox:focus-visible::part(control) {
   border-radius: 14px !important;
 }
 
+/* Stoat's permission override is an icon-only radiogroup. Its native
+   container stretches to the description's height while its rows stay 36px,
+   exposing the container background below them. Keep the native radios and
+   their checked/disabled state; size the group as a single centered control. */
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined) {
+  position: relative !important;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-self: center;
+  flex: 0 0 142px;
+  width: 142px;
+  height: 56px;
+  min-height: 56px;
+  max-height: 56px;
+  margin: 0;
+  padding: 5px;
+  gap: 0;
+  direction: ltr;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface)) !important;
+}
+
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined)::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset-block: 5px;
+  inset-inline-start: 5px;
+  width: calc((100% - 10px) / 3);
+  border-radius: 14px;
+  background: var(--md-sys-color-primary);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 320ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease;
+}
+
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined):has(> [role="radio"][aria-checked="true"])::before { opacity: 1; }
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined):has(> [role="radio"]:nth-child(1)[aria-checked="true"])::before { transform: translateX(0); }
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined):has(> [role="radio"]:nth-child(2)[aria-checked="true"])::before { transform: translateX(100%); }
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined):has(> [role="radio"]:nth-child(3)[aria-checked="true"])::before { transform: translateX(200%); }
+
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined) > [role="radio"] {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  border-radius: 14px;
+  background: transparent !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
+  fill: currentColor;
+  transition: color 180ms ease;
+}
+
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined) > [role="radio"][aria-checked="true"] {
+  color: var(--md-sys-color-on-primary) !important;
+}
+
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined):not([aria-disabled="true"]) > [role="radio"]:not([aria-checked="true"]):hover {
+  color: var(--md-sys-color-on-surface) !important;
+}
+
+.settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined) > [role="radio"]:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined)::before,
+  .settings_cont [role="radiogroup"]:has(> [role="radio"]:nth-child(3):last-child):has(> [role="radio"]:first-child > .material-symbols-outlined):has(> [role="radio"]:last-child > .material-symbols-outlined) > [role="radio"] { transition: none !important; }
+}
+
 /*
  * Restyle for-web's existing Light / Dark / System buttons as one segmented
  * control. The row is identified structurally (title span + exactly three

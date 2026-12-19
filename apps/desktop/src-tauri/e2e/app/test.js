@@ -6204,6 +6204,112 @@ ${sidebarGroup("", [
       await frame();
       filler.remove();
 
+      // for-web Switch.Override uses three native div[role=radio] elements.
+      // Its flex parent stretches when a permission description wraps; model
+      // the upstream styles and keep the actual radio click/state semantics.
+      const permissionProbeStyles = document.createElement("style");
+      permissionProbeStyles.textContent = `
+        .e2e-permission-row { display:flex; gap:8px; }
+        .e2e-permission-description { flex-grow:1; }
+        .e2e-permission-switch { flex-shrink:0; display:inline-flex; margin:4px 0; overflow:hidden; border-radius:8px; background:rgb(0, 60, 0); }
+        .e2e-permission-switch[aria-disabled=true] { opacity:0.38; }
+        .e2e-permission-radio { position:relative; width:36px; height:36px; flex:0 0 36px; display:flex; align-items:center; justify-content:center; background:rgb(40, 45, 40); cursor:pointer; }
+        .e2e-permission-radio[aria-checked=true] { background:rgb(0, 255, 0); color:rgb(255, 0, 0); }
+      `;
+      document.head.append(permissionProbeStyles);
+      const permissionFixture = document.createElement("div");
+      permissionFixture.style.cssText = "--md-sys-color-surface:rgb(30,30,30);--md-sys-color-on-surface:rgb(240,240,240);--md-sys-color-on-surface-variant:rgb(160,160,160);--md-sys-color-primary:rgb(100,220,190);--md-sys-color-on-primary:rgb(0,0,0);";
+      const makePermission = (descriptionHeight, initial, disabled = false) => {
+        const row = document.createElement("div");
+        row.className = "e2e-permission-row";
+        const description = document.createElement("div");
+        description.className = "e2e-permission-description";
+        description.style.minHeight = `${descriptionHeight}px`;
+        description.textContent = "Permission with description";
+        const group = document.createElement("div");
+        group.className = "e2e-permission-switch";
+        group.setAttribute("role", "radiogroup");
+        group.setAttribute("aria-disabled", String(disabled));
+        let changes = 0;
+        for (const [index, name] of ["check", "remove", "close"].entries()) {
+          const radio = document.createElement("div");
+          radio.className = "e2e-permission-radio";
+          radio.setAttribute("role", "radio");
+          radio.setAttribute("aria-checked", String(index === initial));
+          radio.setAttribute("aria-disabled", String(disabled));
+          const ripple = document.createElement("md-ripple");
+          const symbol = document.createElement("span");
+          symbol.className = "material-symbols-outlined";
+          symbol.textContent = name;
+          radio.append(ripple, symbol);
+          radio.addEventListener("click", () => {
+            if (disabled) return;
+            changes++;
+            for (const item of group.children) item.setAttribute("aria-checked", String(item === radio));
+          });
+          group.append(radio);
+        }
+        row.append(description, group);
+        permissionFixture.append(row);
+        return { row, group, changes: () => changes };
+      };
+      const longPermission = makePermission(100, 0);
+      const shortPermission = makePermission(56, 2);
+      const disabledPermission = makePermission(100, 1, true);
+      const unrelatedRadioGroup = document.createElement("div");
+      unrelatedRadioGroup.setAttribute("role", "radiogroup");
+      unrelatedRadioGroup.style.height = "30px";
+      unrelatedRadioGroup.innerHTML = '<div role="radio">One</div><div role="radio">Two</div><div role="radio">Three</div>';
+      permissionFixture.append(unrelatedRadioGroup);
+      settingsColumn.append(permissionFixture);
+      await frame();
+      const permissionGroup = longPermission.group;
+      const permissionRadios = [...permissionGroup.children];
+      const groupBox = permissionGroup.getBoundingClientRect();
+      const rowBox = longPermission.row.getBoundingClientRect();
+      const radioBoxes = permissionRadios.map((radio) => radio.getBoundingClientRect());
+      const groupStyle = getComputedStyle(permissionGroup);
+      const sliderStyle = () => getComputedStyle(permissionGroup, "::before");
+      const sliderX = () => new DOMMatrixReadOnly(sliderStyle().transform === "none" ? undefined : sliderStyle().transform).m41;
+      const permissionMetrics = {
+        groupSize: [Math.round(groupBox.width), Math.round(groupBox.height)],
+        centeredOnLongDescription: Math.abs((groupBox.top + groupBox.bottom - rowBox.top - rowBox.bottom) / 2) < 1,
+        shortGroupHeight: Math.round(shortPermission.group.getBoundingClientRect().height),
+        equalRadioHeight: radioBoxes.every((box) => Math.abs(box.height - 46) < 0.1),
+        noExtraColoredStrip: radioBoxes.every((box) => Math.abs(groupBox.bottom - box.bottom - 5) < 0.1) && groupStyle.backgroundColor !== "rgb(0, 60, 0)",
+        radioBackgroundsTransparent: permissionRadios.every((radio) => getComputedStyle(radio).backgroundColor === "rgba(0, 0, 0, 0)"),
+        sliderDuration: sliderStyle().transitionDuration,
+        sliderStartsAllow: Math.abs(sliderX()) < 0.5,
+        iconsUnchanged: permissionRadios.map((radio) => radio.querySelector(".material-symbols-outlined")?.textContent).join() === "check,remove,close",
+        ripplesKept: permissionRadios.every((radio) => radio.querySelector("md-ripple")),
+        unrelatedUnchanged: Math.round(unrelatedRadioGroup.getBoundingClientRect().height) === 30,
+        reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+      };
+      permissionRadios[1].click();
+      await sleep(380);
+      permissionMetrics.neutralSelected = permissionRadios[1].getAttribute("aria-checked") === "true" &&
+        permissionRadios[0].getAttribute("aria-checked") === "false" && longPermission.changes() === 1;
+      permissionMetrics.sliderMovesNeutral = Math.abs(sliderX() - 44) < 1;
+      permissionRadios[2].click();
+      await sleep(380);
+      permissionMetrics.denySelected = permissionRadios[2].getAttribute("aria-checked") === "true" && longPermission.changes() === 2;
+      permissionMetrics.sliderMovesDeny = Math.abs(sliderX() - 88) < 1;
+      disabledPermission.group.firstElementChild.click();
+      permissionMetrics.disabledUnchanged = disabledPermission.changes() === 0 &&
+        disabledPermission.group.children[1].getAttribute("aria-checked") === "true" &&
+        getComputedStyle(disabledPermission.group).opacity === "0.38";
+      await check("права: компактный анимированный трёхпозиционный переключатель без цветной полосы",
+        permissionMetrics.groupSize.join() === "142,56" && permissionMetrics.centeredOnLongDescription &&
+        permissionMetrics.shortGroupHeight === 56 && permissionMetrics.equalRadioHeight && permissionMetrics.noExtraColoredStrip &&
+        permissionMetrics.radioBackgroundsTransparent && permissionMetrics.sliderStartsAllow && permissionMetrics.iconsUnchanged &&
+        permissionMetrics.ripplesKept && permissionMetrics.unrelatedUnchanged &&
+        (permissionMetrics.reducedMotion || permissionMetrics.sliderDuration.includes("0.32s")) &&
+        permissionMetrics.neutralSelected && permissionMetrics.sliderMovesNeutral && permissionMetrics.denySelected &&
+        permissionMetrics.sliderMovesDeny && permissionMetrics.disabledUnchanged,
+        permissionMetrics, { measured: true });
+      permissionFixture.remove();
+      permissionProbeStyles.remove();
+
       // Server and channel settings use the same upstream SettingsSidebar and
       // SettingsContent components, but have a BackCard instead of an account
       // card. Exercise the real bridge against both variants, including a
