@@ -5327,11 +5327,19 @@ ${sidebarGroup("", [
       homePanelProbe.append(homeScrollProbe);
       homeMainProbe.append(homeRailProbe, homePanelProbe);
       let nativeToggleClicks = 0;
+      let delayedSidebarMountMs = 0;
       homeHeaderIconProbe.addEventListener("click", () => {
         nativeToggleClicks++;
         if (homePanelProbe.isConnected) {
           homePanelProbe.remove();
           setHomeChevronClosed(true);
+        } else if (delayedSidebarMountMs) {
+          const delay = delayedSidebarMountMs;
+          delayedSidebarMountMs = 0;
+          setTimeout(() => {
+            homeMainProbe.append(homePanelProbe);
+            setHomeChevronClosed(false);
+          }, delay);
         } else {
           homeMainProbe.append(homePanelProbe);
           setHomeChevronClosed(false);
@@ -5510,12 +5518,26 @@ ${sidebarGroup("", [
         const delayedOpenWasNotToggled = nativeToggleClicks === beforeBootstrapClicks &&
           !document.querySelector("body > [data-arachnid-home-toolbar]");
         setHomeChevronClosed(true);
+        delayedSidebarMountMs = 250;
         window.dispatchEvent(new PopStateEvent("popstate"));
+        // Before the delayed native sidebar exists, the theme must already
+        // reserve and paint the final layout instead of showing Stoat's header.
+        const earlyBootstrapMetrics = {
+          sidebarStillAbsent: !homePanelProbe.isConnected,
+          themeApplied: homeAppProbe.hasAttribute("data-arachnid-home-body"),
+          placeholderVisible: getComputedStyle(homeAppProbe, "::before").content !== "none",
+          headerHidden: getComputedStyle(homePageHeaderProbe).visibility === "hidden",
+          nativeArrowMarked: homeHeaderIconProbe.hasAttribute("data-arachnid-sidebar-toggle"),
+        };
+        await frame();
+        earlyBootstrapMetrics.stillThemedNextFrame = homeAppProbe.hasAttribute("data-arachnid-home-initializing") &&
+          getComputedStyle(homePageHeaderProbe).visibility === "hidden";
         const bootstrappedToolbar = await waitFor(() => {
           const toolbar = document.querySelector("body > [data-arachnid-home-toolbar]");
           return toolbar && !homePanelProbe.isConnected && nativeToggleClicks >= beforeBootstrapClicks + 2 ? toolbar : null;
         }, 3000, 25);
         const bootstrapMetrics = {
+          ...earlyBootstrapMetrics,
           delayedOpenWasNotToggled,
           toolbarCreated: Boolean(bootstrappedToolbar),
           sidebarRemainsClosed: !homePanelProbe.isConnected,
@@ -5530,7 +5552,9 @@ ${sidebarGroup("", [
         await waitFor(() => hiddenNavigationClicks > previousHiddenNavClicks && !homePanelProbe.isConnected, 3000, 25);
         bootstrapMetrics.navigationWorksWhileClosed = hiddenNavigationClicks === previousHiddenNavClicks + 1 && !homePanelProbe.isConnected;
         await check("беседы: вход с уже скрытой панелью сохраняет тему и штатную навигацию",
-          bootstrapMetrics.delayedOpenWasNotToggled && bootstrapMetrics.toolbarCreated && bootstrapMetrics.sidebarRemainsClosed &&
+          bootstrapMetrics.delayedOpenWasNotToggled && bootstrapMetrics.sidebarStillAbsent && bootstrapMetrics.themeApplied &&
+          bootstrapMetrics.placeholderVisible && bootstrapMetrics.headerHidden && bootstrapMetrics.nativeArrowMarked &&
+          bootstrapMetrics.stillThemedNextFrame && bootstrapMetrics.toolbarCreated && bootstrapMetrics.sidebarRemainsClosed &&
           bootstrapMetrics.temporaryNativeToggles === 2 && bootstrapMetrics.noRelayLeft &&
           bootstrapMetrics.selected?.includes("Home") && bootstrapMetrics.headerHidden &&
           bootstrapMetrics.arrowAvailable && bootstrapMetrics.navigationWorksWhileClosed,

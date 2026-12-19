@@ -25,6 +25,7 @@
   const HOME_TOOLBAR = "data-arachnid-home-toolbar";
   const HOME_TABS = "data-arachnid-home-tabs";
   const HOME_BODY = "data-arachnid-home-body";
+  const HOME_INITIALIZING = "data-arachnid-home-initializing";
   const HOME_VIEW = "data-arachnid-home-view";
   const HOME_RELAY = "data-arachnid-home-relay";
   const SERVER_SIDEBAR = "data-arachnid-server-sidebar";
@@ -887,7 +888,7 @@
     homeResizeObserver = null;
     homeBody?.removeAttribute(HOME_BODY);
     homeBody?.removeAttribute(HOME_VIEW);
-    homeMainBar?.removeAttribute(HOME_RELAY);
+    if (!homeBootstrap || homeBootstrap.bar !== homeMainBar) homeMainBar?.removeAttribute(HOME_RELAY);
     homeMainBar = null;
     homeBody = null;
     homeToolbar?.remove();
@@ -958,8 +959,15 @@
       findHomeHeaderToggle(bootstrap.body)?.click();
     }
     bootstrap.bar.removeAttribute(HOME_RELAY);
+    bootstrap.body.removeAttribute(HOME_INITIALIZING);
     if (homeToolbar?.isConnected && homeBody === bootstrap.body) {
       homeBootstrapAttempted.delete(bootstrap.body);
+    } else if (homeBody === bootstrap.body) {
+      clearHomeToolbar();
+      if (anchoredToggle && bootstrap.body.contains(anchoredToggle)) {
+        mark(anchoredToggle, SIDEBAR_TOGGLE, false);
+        anchorSidebarToggle(null);
+      }
     }
   }
 
@@ -990,6 +998,16 @@
         homeBootstrapAttempted.add(body);
         mainBar.setAttribute(HOME_RELAY, "");
         homeBootstrap = { bar: mainBar, body, timer: 0 };
+        homeBody = body;
+        homeMainBar = mainBar;
+        body.setAttribute(HOME_BODY, "");
+        body.setAttribute(HOME_INITIALIZING, "");
+        const glyph = toggle.querySelector(".material-symbols-outlined")?.textContent.trim();
+        if (glyph === "note_stack") body.setAttribute(HOME_VIEW, "notes");
+        else if (path === "/" || path === "/friends") body.setAttribute(HOME_VIEW, path === "/" ? "home" : "friends");
+        mark(toggle, SIDEBAR_TOGGLE, true);
+        anchorSidebarToggle(toggle);
+        updateSidebarTogglePosition(mainBar, null);
         homeBootstrap.timer = window.setTimeout(finishHomeBootstrap, 1500);
         toggle.click();
         return;
@@ -1141,6 +1159,7 @@
       for (const item of items) mark(item, attribute, true);
     }
     if (valid && homeBootstrap?.bar === mainBar && !homeBootstrap.closing) {
+      body.removeAttribute(HOME_INITIALIZING);
       const bootstrap = homeBootstrap;
       bootstrap.closing = true;
       requestAnimationFrame(() => {
@@ -1235,7 +1254,10 @@
     }
     mark(toggle, SIDEBAR_TOGGLE, Boolean(toggle));
     anchorSidebarToggle(toggle);
-    updateSidebarTogglePosition(mainBar, panel ?? mainBar?.querySelector(".channel_bar.home"));
+    const positionedPanel = mainBar?.hasAttribute(HOME_RELAY)
+      ? null
+      : panel ?? mainBar?.querySelector(".channel_bar.home");
+    updateSidebarTogglePosition(mainBar, positionedPanel);
     syncWindowServerTitle(mainBar);
     syncNewMessagesWidth(context?.main);
     syncJumpToBottomWidth(context?.main);

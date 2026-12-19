@@ -1197,6 +1197,33 @@
     padding-left: 0 !important;
     background: transparent !important;
   }
+  /* Paint the same card grid immediately while the native sidebar mounts.
+     The transient placeholder has no controls and never enters Solid's DOM. */
+  .app_body[data-arachnid-home-initializing] { position: relative; }
+  .app_body[data-arachnid-home-initializing]::before,
+  .app_body[data-arachnid-home-initializing]::after {
+    content: "";
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+  .app_body[data-arachnid-home-initializing]::before {
+    inset-inline: var(--arachnid-container-gap);
+    top: var(--arachnid-container-gap);
+    height: 72px;
+    border: 1px solid var(--arachnid-container-outline);
+    border-radius: var(--arachnid-container-radius);
+    background: var(--md-sys-color-surface-container-lowest);
+  }
+  .app_body[data-arachnid-home-initializing]::after {
+    top: calc(var(--arachnid-container-gap) + 8px);
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    width: min(720px, calc(100% - 2 * var(--arachnid-container-gap) - 16px));
+    height: 56px;
+    border-radius: var(--arachnid-container-radius);
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, var(--md-sys-color-surface));
+  }
   /* Home and Friends use a different upstream layout than chat. Give their
      content the same outer gutter and card frame, without nesting chat cards. */
   .app_body[data-arachnid-home-body] > div:not(:has(> div + div > main)) {
