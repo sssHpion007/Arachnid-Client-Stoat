@@ -5507,6 +5507,38 @@ ${sidebarGroup("", [
           homeMetrics.toolbarSurvivedSwitches && homeMetrics.toolbarRemovedOnLeavingHome,
           homeMetrics, { measured: true });
 
+        // Solid Router renders the destination inside a transition before it
+        // commits pushState. Keep the old server URL throughout this probe;
+        // unlike popstate, a normal pushState emits no route event.
+        setHomeChevronClosed(true);
+        homeNativeGlyph.textContent = "home";
+        delayedSidebarMountMs = 250;
+        const oldServerPath = location.pathname;
+        const beforeTransitionClicks = nativeToggleClicks;
+        homeAppProbe.replaceChildren(homeContentProbe);
+        await frame();
+        const transitionMetrics = {
+          serverUrlStillPresent: location.pathname === oldServerPath,
+          homeLayoutOnFirstFrame: homeAppProbe.hasAttribute("data-arachnid-home-body"),
+          headerHiddenOnFirstFrame: getComputedStyle(homePageHeaderProbe).visibility === "hidden",
+          arrowMovedOnFirstFrame: homeHeaderIconProbe.hasAttribute("data-arachnid-sidebar-toggle"),
+          initializationStarted: nativeToggleClicks === beforeTransitionClicks + 1,
+        };
+        const transitionToolbar = await waitFor(() => {
+          const toolbar = document.querySelector("body > [data-arachnid-home-toolbar]");
+          return toolbar && !homePanelProbe.isConnected && nativeToggleClicks === beforeTransitionClicks + 2 ? toolbar : null;
+        }, 1200, 25);
+        transitionMetrics.toolbarBeforeHistoryCommit = Boolean(transitionToolbar) && location.pathname === oldServerPath;
+        transitionMetrics.sidebarStillClosed = !homePanelProbe.isConnected;
+        transitionMetrics.noRelayLeft = !homeMainProbe.hasAttribute("data-arachnid-home-relay");
+        await check("беседы: оформление до обновления адреса при переходе со скрытой панели сервера",
+          Object.values(transitionMetrics).every(Boolean), transitionMetrics, { measured: true });
+
+        // Restore a server page before testing an ordinary committed Home URL.
+        const serverTransitionPage = document.createElement("div");
+        homeAppProbe.replaceChildren(serverTransitionPage);
+        await waitFor(() => !document.querySelector("body > [data-arachnid-home-toolbar]"), 2000, 25);
+        homeNativeGlyph.textContent = "";
         // Enter Home after a server left the native primary sidebar closed.
         // Start without a HomeSidebar or cached toolbar, as in a fresh load.
         homeAppProbe.replaceChildren(homeContentProbe);

@@ -939,6 +939,19 @@
     return null;
   }
 
+  function navigationRoute(mainBar) {
+    const path = normalizedRoute();
+    if (!/^\/server(?:\/|$)/.test(path) || mainBar?.querySelector(".channel_bar.server")) return path;
+    // Solid Router can render the destination before committing the browser
+    // history entry. A Home header is an authoritative indication that its
+    // page is already on screen even while pathname still names the server.
+    const body = mainBar?.nextElementSibling;
+    const toggle = findHomeHeaderToggle(body);
+    return toggle?.querySelector(".material-symbols-outlined")?.textContent.trim() === "home"
+      ? "/"
+      : path;
+  }
+
   function sidebarIsClosed(toggle) {
     // HeaderIcon renders Boxicons' right chevron only when the native primary
     // sidebar is closed. Do not toggle during a merely delayed sidebar mount.
@@ -955,7 +968,7 @@
     if (bootstrap.bar.isConnected && bootstrap.body.isConnected &&
         bootstrap.bar.nextElementSibling === bootstrap.body &&
         bootstrap.bar.querySelector(".channel_bar.home") &&
-        !/^\/server(?:\/|$)/.test(normalizedRoute())) {
+        !/^\/server(?:\/|$)/.test(navigationRoute(bootstrap.bar))) {
       findHomeHeaderToggle(bootstrap.body)?.click();
     }
     bootstrap.bar.removeAttribute(HOME_RELAY);
@@ -983,7 +996,7 @@
       spacer1?.tagName === "DIV" && spacer2?.tagName === "DIV" &&
       notes?.matches("a, div") && heading && dmHeading;
     const body = mainBar?.nextElementSibling;
-    const path = normalizedRoute();
+    const path = navigationRoute(mainBar);
     const homeRoute = path === "/" || path === "/friends" || /^\/channel\/[^/]+(?:\/|$)/.test(path);
     if (homeBootstrap && (homeBootstrap.bar !== mainBar || homeBootstrap.body !== body || !homeRoute)) {
       finishHomeBootstrap();
@@ -1015,7 +1028,7 @@
     }
     if (homeBootstrap && !valid && homeBootstrap.bar === mainBar) return;
     const nativeSidebarHidden = !panel && homeToolbar?.isConnected && homeBody === body &&
-      homeMainBar === mainBar && !/^\/server(?:\/|$)/.test(normalizedRoute());
+      homeMainBar === mainBar && !/^\/server(?:\/|$)/.test(path);
     const canShow = (valid || nativeSidebarHidden) && body?.classList.contains("app_body");
     const nav = canShow ? (valid ? [home, friends, notes] : homeSources) : [];
     if (!canShow && homeToolbar?.isConnected && homeBody === body &&
@@ -1244,7 +1257,7 @@
       syncActiveChannel(panel);
     }
 
-    const serverRoute = /^\/server\/[^/]+(?:\/|$)/.test(normalizedRoute());
+    const serverRoute = /^\/server\/[^/]+(?:\/|$)/.test(navigationRoute(mainBar));
     const homePage = homeBody?.isConnected ? homeBody : null;
     const toggle = serverRoute && context?.header?.isConnected
       ? findSidebarToggle(context.header)
