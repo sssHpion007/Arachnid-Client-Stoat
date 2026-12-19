@@ -954,8 +954,7 @@
     }
     clearTimeout(homeRemovalTimer);
     homeRemovalTimer = 0;
-    if (pendingHomeNavigation &&
-        (pendingHomeNavigation.toPath ? path === pendingHomeNavigation.toPath : path !== pendingHomeNavigation.fromPath)) {
+    if (pendingHomeNavigation && path !== pendingHomeNavigation.fromPath) {
       clearTimeout(pendingHomeTimer);
       pendingHomeTimer = 0;
       pendingHomeNavigation = null;
