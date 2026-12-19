@@ -1,5 +1,5 @@
 // Надёжная загрузка истории чата: часть встроенного плагина «Quality of
-// Life» (выполняется вместе с emoji.js, gifs.js и hotkeys.js), настройка
+// Life» (выполняется вместе с emoji.js и gifs.js), настройка
 // `history`.
 //
 // for-web подгружает историю запросом GET /channels/<id>/messages

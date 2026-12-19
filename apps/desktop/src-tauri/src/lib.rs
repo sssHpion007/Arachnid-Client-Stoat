@@ -23,7 +23,6 @@ mod emoji_packs;
 mod emoji_raster;
 mod extensions;
 mod favorite_gifs;
-mod hotkeys;
 #[cfg(windows)]
 mod http;
 mod icon;
@@ -113,6 +112,9 @@ const BRIDGE_PERMISSIONS: &[&str] = &[
     "allow-extensions-catalog",
     "allow-extensions-catalog-saved",
     "allow-extensions-install-plugin",
+    "allow-extensions-themes-catalog",
+    "allow-extensions-themes-catalog-saved",
+    "allow-extensions-install-theme",
     "allow-plugin-storage-get",
     "allow-plugin-storage-set",
     "allow-plugin-native-call",
@@ -121,22 +123,9 @@ const BRIDGE_PERMISSIONS: &[&str] = &[
     "allow-emoji-pack-download",
     "allow-emoji-pack-cancel",
     "allow-emoji-pack-delete",
-    "allow-favorite-gifs-list",
-    "allow-favorite-gifs-add",
-    "allow-favorite-gifs-describe",
-    "allow-favorite-gifs-remove",
-    "allow-favorite-gifs-move",
-    "allow-favorite-gifs-sent",
-    "allow-favorite-gifs-set-preview",
     "allow-favorite-gifs-resolve",
     "allow-favorite-gifs-download",
-    "allow-favorite-gifs-previews",
-    "allow-favorite-gifs-clear-previews",
     "allow-image-save",
-    "allow-hotkeys-overview",
-    "allow-hotkeys-activate",
-    "allow-hotkeys-set",
-    "allow-hotkeys-record",
     "allow-media-transcode",
     "allow-media-report",
     "allow-scroll-report",
@@ -358,12 +347,6 @@ pub fn run() {
             // до создания окна: оно отдаёт картинки эмодзи из этих наборов
             let emoji_dir = data_dir.join(emoji_packs::DIR);
             app.manage(Arc::new(emoji_packs::EmojiPacks::new(emoji_dir)));
-            // избранные GIF «Quality of Life»: список и превью
-            let gifs_dir = data_dir.join(favorite_gifs::DIR);
-            app.manage(Arc::new(favorite_gifs::FavoriteGifs::new(gifs_dir)));
-            // горячие клавиши «Quality of Life»: до создания окна, оно
-            // подключает к ним WebView2
-            app.manage(hotkeys::start(app.handle(), &data_dir));
             // перекодирование видео, которые WebView2 не показывает (плеер)
             app.manage(Arc::new(transcode::Transcoder::in_temp_dir()));
 
@@ -405,6 +388,9 @@ pub fn run() {
             catalog::extensions_catalog,
             catalog::extensions_catalog_saved,
             catalog::extensions_install_plugin,
+            catalog::extensions_themes_catalog,
+            catalog::extensions_themes_catalog_saved,
+            catalog::extensions_install_theme,
             extensions::plugin_storage_get,
             extensions::plugin_storage_set,
             extensions::plugin_native_call,
@@ -413,22 +399,9 @@ pub fn run() {
             emoji_packs::emoji_pack_download,
             emoji_packs::emoji_pack_cancel,
             emoji_packs::emoji_pack_delete,
-            favorite_gifs::favorite_gifs_list,
-            favorite_gifs::favorite_gifs_add,
-            favorite_gifs::favorite_gifs_describe,
-            favorite_gifs::favorite_gifs_remove,
-            favorite_gifs::favorite_gifs_move,
-            favorite_gifs::favorite_gifs_sent,
-            favorite_gifs::favorite_gifs_set_preview,
             favorite_gifs::favorite_gifs_resolve,
             favorite_gifs::favorite_gifs_download,
-            favorite_gifs::favorite_gifs_previews,
-            favorite_gifs::favorite_gifs_clear_previews,
             image_save::image_save,
-            hotkeys::hotkeys_overview,
-            hotkeys::hotkeys_activate,
-            hotkeys::hotkeys_set,
-            hotkeys::hotkeys_record,
             transcode::media_transcode,
             transcode::media_report,
             desktop::scroll_report,

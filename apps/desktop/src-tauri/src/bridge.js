@@ -189,8 +189,7 @@
 
   // ─────────────────────────────── события ───────────────────────────────
   // Раздел «Плагины» и выбор темы (settings.js) узнают отсюда, что темы,
-  // плагины или пункты AviaMenu изменились, «Quality of Life» (hotkeys.js) —
-  // что нажата горячая клавиша.
+  // плагины или пункты AviaMenu изменились.
   const listeners = new Set();
 
   function emit(type, detail) {
@@ -453,12 +452,9 @@
       openQuickCss: () => emit("open-quickcss"),
       // скачивание, удаление и ход загрузки наборов эмодзи (emoji_packs.rs)
       emojiPacksChanged: () => emit("emoji-packs"),
-      // ход скачивания плагина из каталога (catalog.rs): { id, received, total }
+      // ход скачивания плагина или темы из каталога (catalog.rs)
       catalogProgress: (progress) => emit("catalog-progress", progress),
-      // горячие клавиши (hotkeys.rs): нажатое действие звонка выполняет
-      // hotkeys.js, записанное сочетание показывает settings.js
-      hotkey: (action) => emit("hotkey", String(action)),
-      hotkeysChanged: () => emit("hotkeys"),
+      themeCatalogProgress: (progress) => emit("theme-catalog-progress", progress),
       subscribe(listener) {
         listeners.add(listener);
         return () => listeners.delete(listener);

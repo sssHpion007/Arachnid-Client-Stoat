@@ -1,5 +1,5 @@
 // Меню форматирования: часть встроенного плагина «Quality of Life»
-// (выполняется вместе с emoji.js, gifs.js, hotkeys.js, history.js и
+// (выполняется вместе с emoji.js, gifs.js, history.js и
 // player.js), настройки `format_menu`, `live_formatting` и
 // `colored_text_font`.
 //
