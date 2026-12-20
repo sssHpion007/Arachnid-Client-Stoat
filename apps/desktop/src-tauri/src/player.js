@@ -1,5 +1,5 @@
 // Улучшенный медиаплеер: часть встроенного плагина «Quality of Life»
-// (выполняется вместе с emoji.js, gifs.js, hotkeys.js и history.js),
+// (выполняется вместе с emoji.js, gifs.js и history.js),
 // настройка `media_player`.
 //
 // Плеер встаёт поверх элементов for-web, не заменяя их: <video>/<audio>
@@ -578,6 +578,11 @@
     const hours = Math.floor(seconds / 3600);
     const pad = (n) => String(n).padStart(2, "0");
     return hours ? `${hours}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  }
+
+  /** Не заменять текстовый узел, если отображаемая секунда не изменилась. */
+  function setTextContent(element, value) {
+    if (element.textContent !== value) element.textContent = value;
   }
 
   /** «1,5×» — с десятичным разделителем языка интерфейса */
@@ -1376,8 +1381,8 @@
     }
 
     function paintTime() {
-      now.textContent = time(video.currentTime);
-      total.textContent = `\u00a0/ ${time(video.duration)}`;
+      setTextContent(now, time(video.currentTime));
+      setTextContent(total, `\u00a0/ ${time(video.duration)}`);
       seek.paint();
     }
 
@@ -1686,8 +1691,8 @@
     let intent = !audio.paused;
 
     function paintTime() {
-      current.textContent = time(audio.currentTime);
-      total.textContent = Number.isFinite(audio.duration) ? time(audio.duration) : UNKNOWN_TIME;
+      setTextContent(current, time(audio.currentTime));
+      setTextContent(total, Number.isFinite(audio.duration) ? time(audio.duration) : UNKNOWN_TIME);
       seek.paint();
     }
     // Загрузка: аудио должно играть, а данных ещё нет (медленная сеть) — на
@@ -1994,22 +1999,79 @@
     placeBar();
   }
 
-  /**
-   * Плашка видна, пока играет аудио или видео вне чата. Место — в ленте
-   * чата (main for-web, без списка участников), поверх первых сообщений,
-   * как плашка «Новые сообщения» for-web: держатель нулевой высоты первым
-   * ребёнком, сама плашка — над ним, поэтому чат не сдвигается.
-   */
+  // Home and Friends do not have a message column. Keep our node outside
+  // Solid's managed page and reserve a real row between its native header and
+  // content; the fixed anchor follows the page as sidebars and window resize.
+  let barPage = null;
+  let barPageHeader = null;
+  let barPageResize = null;
+  let placementFrame = 0;
+
+  function clearBarPage() {
+    barPageResize?.disconnect();
+    barPageResize = null;
+    barPage?.removeAttribute("data-ap-playback-page");
+    barPage = null;
+    barPageHeader = null;
+    bar?.anchor.classList.remove("ap-now-page-anchor");
+    bar?.anchor.style.removeProperty("--ap-page-surface");
+  }
+
+  function positionPageBar() {
+    if (!barPage?.isConnected || !barPageHeader?.isConnected || !bar) return;
+    const page = barPage.getBoundingClientRect();
+    const header = barPageHeader.getBoundingClientRect();
+    const surface = getComputedStyle(barPage).getPropertyValue("--md-sys-color-surface-container-lowest").trim();
+    if (surface) bar.anchor.style.setProperty("--ap-page-surface", surface);
+    else bar.anchor.style.removeProperty("--ap-page-surface");
+    bar.anchor.style.left = `${page.left}px`;
+    bar.anchor.style.top = `${header.bottom}px`;
+    bar.anchor.style.width = `${page.width}px`;
+  }
+
+  function scheduleBarPlacement() {
+    if (placementFrame) return;
+    placementFrame = requestAnimationFrame(() => {
+      placementFrame = 0;
+      placeBar();
+    });
+  }
+
+  /** Chat banners overlay messages; non-chat pages reserve their own row. */
   function placeBar() {
     if (!bar) return;
     const media = now.media;
     const visible = active && media && !now.closed && (media instanceof HTMLAudioElement || keep.contains(media));
-    const chat = visible ? document.querySelector(".app_body main") : null;
-    if (!chat) {
-      bar.anchor.remove();
+    const path = location.pathname.replace(/\/+$/, "").replace(/^\/app(?=\/|$)/, "") || "/";
+    const home = path === "/" || path === "/friends";
+    const page = visible && home ? document.querySelector(".app_body > div") : null;
+    // A real chat has a header followed by a content column containing main.
+    const chat = visible ? document.querySelector(".app_body > div > div + div > main") : null;
+    if (chat) {
+      clearBarPage();
+      bar.anchor.style.removeProperty("left");
+      bar.anchor.style.removeProperty("top");
+      bar.anchor.style.removeProperty("width");
+      if (chat.firstElementChild !== bar.anchor) chat.prepend(bar.anchor);
       return;
     }
-    if (chat.firstElementChild !== bar.anchor) chat.prepend(bar.anchor);
+    if (page?.firstElementChild && page.children.length >= 2) {
+      if (barPage !== page || barPageHeader !== page.firstElementChild) {
+        clearBarPage();
+        barPage = page;
+        barPageHeader = page.firstElementChild;
+        page.setAttribute("data-ap-playback-page", "");
+        bar.anchor.classList.add("ap-now-page-anchor");
+        barPageResize = new ResizeObserver(positionPageBar);
+        barPageResize.observe(page);
+        barPageResize.observe(barPageHeader);
+      }
+      if (bar.anchor.parentElement !== document.body) document.body.append(bar.anchor);
+      positionPageBar();
+      return;
+    }
+    clearBarPage();
+    bar.anchor.remove();
   }
 
   /** Плашка: есть, пока настройка включена */
@@ -2049,10 +2111,11 @@
       const media = bound?.media;
       if (!media) return;
       const total = Number.isFinite(media.duration) ? time(media.duration) : UNKNOWN_TIME;
-      clock.textContent = `${time(media.currentTime)} / ${total}`;
+      setTextContent(clock, `${time(media.currentTime)} / ${total}`);
       bound.seek.paint();
     }
     function tick() {
+      if (!bound) return;
       paintTime();
       bound.frame = bound.media.paused ? 0 : requestAnimationFrame(tick);
     }
@@ -3143,6 +3206,20 @@
       height: 0;
     }
 
+    /* Outside chat this is a real reserved row, not an overlay over actions.
+       The anchor is outside the framework-managed page to preserve reconciliation. */
+    .app_body > [data-ap-playback-page] {
+      row-gap: 56px !important;
+    }
+    .ap-now-anchor.ap-now-page-anchor {
+      position: fixed;
+      height: 0;
+    }
+    .ap-now-page-anchor > .ap-now {
+      top: 4px;
+      box-sizing: border-box;
+    }
+
     /* поверх первых сообщений, по ширине ленты — как «Новые сообщения» */
     .ap-now {
       position: absolute;
@@ -3375,15 +3452,30 @@
   }
 
   function onMutations(records) {
-    let removed = false;
+    let structureChanged = false;
+    let removedElement = false;
     for (const record of records) {
-      for (const node of record.addedNodes) scan(node);
-      if (record.removedNodes.length) removed = true;
+      for (const node of record.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        structureChanged = true;
+        scan(node);
+      }
+      for (const node of record.removedNodes) {
+        if (!(node instanceof Element)) continue;
+        structureChanged = true;
+        removedElement = true;
+        break;
+      }
     }
+    // textContent на каждом кадре заменяет Text-узел, но не меняет структуру
+    // сообщений. Не запускать из-за него обход всех плееров и поиск main.
+    if (!structureChanged) return;
     // играющий элемент for-web убрал (сменили канал) — играет дальше вне чата
-    if (removed && now.media && !now.media.isConnected && !now.closed) adopt();
-    if (removed && attached.size) sweep();
+    if (removedElement && now.media && !now.media.isConnected && !now.closed) adopt();
+    if (removedElement && attached.size) sweep();
     placeBar();
+    // Solid can change the page just before it updates the browser URL.
+    scheduleBarPlacement();
   }
 
   function start() {
@@ -3396,6 +3488,9 @@
     document.body.append(keep);
     bar = createBar();
     document.addEventListener("play", onPlay, true);
+    window.addEventListener("popstate", scheduleBarPlacement);
+    window.addEventListener("resize", positionPageBar);
+    window.addEventListener("scroll", positionPageBar, true);
     observer = new MutationObserver(onMutations);
     observer.observe(document.body, { childList: true, subtree: true });
     scan(document.body);
@@ -3404,6 +3499,11 @@
   function stop() {
     observer?.disconnect();
     observer = null;
+    window.removeEventListener("popstate", scheduleBarPlacement);
+    window.removeEventListener("resize", positionPageBar);
+    window.removeEventListener("scroll", positionPageBar, true);
+    cancelAnimationFrame(placementFrame);
+    placementFrame = 0;
     closeBar();
     bar?.destroy();
     bar = null;

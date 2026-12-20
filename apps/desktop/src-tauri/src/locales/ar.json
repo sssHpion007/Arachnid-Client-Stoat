@@ -57,54 +57,27 @@
           "label": "صور GIF المفضلة",
           "hint": "احفظ صور GIF المفضلة لديك ووصل إليها بسرعة."
         },
+        "gif_star_position": {
+          "label": "موضع نجمة GIF",
+          "options": {
+            "top-left": "أعلى اليسار",
+            "top-right": "أعلى اليمين",
+            "bottom-left": "أسفل اليسار",
+            "bottom-right": "أسفل اليمين",
+            "hidden": "إخفاء"
+          }
+        },
         "gifs_open_favorites": {
           "label": "فتح منتقي GIF على المفضلة",
           "hint": "سهم الرجوع يفتح Gifbox."
-        },
-        "gif_previews": {
-          "label": "معاينات صور GIF المفضلة",
-          "hint": "التحميل من الإنترنت لا يترك ملفات على القرص، والتخزين على الحاسوب أسرع.",
-          "options": {
-            "remote": "التحميل من الإنترنت",
-            "local": "التخزين على هذا الحاسوب"
-          }
-        },
-        "hotkeys": {
-          "label": "اختصارات المفاتيح",
-          "hint": "تحكّم في المكالمات ونافذة العميل من لوحة المفاتيح والفأرة، حتى عندما تكون مصغّرة."
         }
       }
-    },
-    "clearGifPreviews": "مسح مجلد المعاينات",
-    "gifPreviewsSize": "المساحة المستخدمة: {0}",
-    "gifPreviewsEmpty": "مجلد المعاينات فارغ",
-    "hotkeys": "اختصارات المفاتيح",
-    "hotkeysIntro": "تعمل في كل مكان، حتى عندما يكون العميل مصغّرًا أو مخفيًا في علبة النظام. في نافذة العميل ينفّذ الاختصار إجراءه فقط؛ وتستقبله البرامج الأخرى أيضًا. تعمل إجراءات المكالمة مثل أزرار بطاقة المكالمة.",
-    "hotkeysInactive": "ستعمل اختصارات المفاتيح عندما يعمل «جودة الحياة» مجددًا — بعد إعادة تحميل العميل.",
-    "hotkeyActions": {
-      "toggle_mute": "الميكروفون",
-      "toggle_deafen": "الصوت",
-      "disconnect": "إنهاء المكالمة",
-      "toggle_camera": "الكاميرا",
-      "toggle_screenshare": "مشاركة الشاشة",
-      "toggle_window": "إخفاء النافذة في علبة النظام"
-    },
-    "hotkeyNone": "غير معيّن",
-    "hotkeyRecording": "اضغط تركيبة مفاتيح أو زرًّا من أزرار الفأرة… Esc للإلغاء",
-    "assignHotkey": "تعيين",
-    "clearHotkey": "إزالة الاختصار",
-    "keyNames": {
-      "win": "Win",
-      "space": "مسافة",
-      "middle": "زر الفأرة الأوسط",
-      "x1": "زر الرجوع في الفأرة",
-      "x2": "زر التقدّم في الفأرة",
-      "key": "المفتاح {0}"
     },
     "needsGrant": "بانتظار إذن الشبكة",
     "broken": "لم يُحمَّل: {0}",
     "allow": "سماح",
     "cancel": "إلغاء",
+    "back": "رجوع",
     "pluginSettings": "الإعدادات: {0}",
     "resetPlugin": "إعادة تعيين الإعدادات",
     "permissionsTitle": "هل تسمح لـ «{0}» بالوصول إلى الشبكة؟",
@@ -116,7 +89,17 @@
     "willStop": "يتوقف بعد إعادة التحميل",
     "pluginActions": "إجراءات المكوّنات",
     "openPlugins": "مجلد المكوّنات",
+    "pluginCatalogButton": "الكتالوج",
+    "pluginsFolderButton": "المجلد",
     "catalog": "كتالوج الإضافات",
+    "themeCatalog": "كتالوج السمات",
+    "themeCatalogLoading": "جارٍ تحميل كتالوج السمات…",
+    "themeCatalogEmpty": "لا توجد سمات في الكتالوج بعد.",
+    "themeCatalogFailed": "تعذّر تحميل كتالوج السمات: {0}",
+    "themeCatalogChecking": "جارٍ التحقق من تحديثات كتالوج السمات…",
+    "themeCatalogStale": "تعذّر تحديث كتالوج السمات: {0}. تُعرض القائمة المحفوظة.",
+    "themeActive": "نشطة",
+    "useTheme": "استخدام السمة",
     "catalogLoading": "جارٍ تحميل الكتالوج…",
     "catalogEmpty": "لا توجد إضافات في الكتالوج بعد.",
     "catalogFailed": "لم يُحمَّل الكتالوج: {0}",
@@ -213,10 +196,14 @@
     "remove": "إزالة من المفضلة",
     "send": "إرسال",
     "moveTop": "نقل إلى الأعلى",
+    "moveBottom": "نقل إلى الأسفل",
     "describe": "تعديل الوصف",
     "copyLink": "نسخ الرابط",
     "emptyTitle": "لا توجد صور GIF مفضلة بعد",
     "emptyBody": "أضف صور GIF من قائمة النقر بزر الفأرة الأيمن — في الدردشة وفي Gifbox — أو عبر رابط بالزر +.",
+    "nativeFavorites": "المفضلة",
+    "invalidSync": "أعاد Stoat إعداد المفضلة غير قابل للقراءة؛ لم يتم تغيير أي شيء.",
+    "syncConflict": "تغيّرت المفضلة على عميل آخر. تعذّر التحقق من التحديث؛ حاول مرة أخرى.",
     "notFound": "لا توجد مفضلة مطابقة",
     "dialogAdd": "صورة GIF عبر رابط",
     "dialogDescribe": "وصف صورة GIF",
@@ -237,14 +224,6 @@
     "badMedia": "لا يمكن فتح الملف كصورة ولا كفيديو"
   },
   "errors": {
-    "listNotSaved": "لم تُحفظ القائمة: {0}",
-    "badSize": "حجم صورة GIF غير صالح",
-    "full": "تحتوي المفضلة بالفعل على {0} صورة GIF",
-    "missing": "صورة GIF هذه ليست في المفضلة",
-    "previewTooLarge": "المعاينة أكبر من 512 ك.ب",
-    "previewNotWebp": "المعاينة ليست بصيغة WebP",
-    "previewNotSaved": "لم تُحفظ المعاينة: {0}",
-    "previewsNotCleared": "لم تُحذف المعاينات: {0}",
     "longUrl": "الرابط طويل جدًا",
     "notUrl": "هذا ليس رابطًا",
     "notHttp": "يلزم رابط http:// أو https://",
@@ -267,10 +246,12 @@
     "quickCssUnreadable": "تتعذّر قراءة quickcss.css أو أنه أكبر من 8 م.ب — افتحه في محرّر",
     "quickCssTooLarge": "QuickCSS أكبر من 8 م.ب",
     "quickCssNotSaved": "{0}",
-    "hotkeyUnknown": "لا يوجد إجراء كهذا",
-    "hotkeyInvalid": "لا يمكن تعيين هذه التركيبة",
-    "hotkeysOff": "اختصارات المفاتيح معطّلة أو لا يوجد إجراء كهذا",
     "catalogUnsupported": "كتالوج الإضافات متاح في Windows فقط",
+    "themeCatalogUnsupported": "كتالوج السمات متاح على Windows فقط",
+    "themeCatalogMissing": "لم تعد هذه السمة موجودة في الكتالوج",
+    "themeCatalogThemeTooLarge": "السمة أكبر من 64 م.ب أو تحتوي على أكثر من 256 ملفًا",
+    "themeNotWritten": "لم تُحفَظ السمة: {0}",
+    "themeInvalid": "تعذّرت قراءة السمة التي تم تنزيلها: {0}",
     "catalogUnreachable": "تعذّر الوصول إلى GitHub (رمز Windows ‏{0})",
     "catalogLimit": "يقيّد GitHub الطلبات مؤقتًا — حاول لاحقًا",
     "catalogStatus": "ردّ GitHub بـ {0}",

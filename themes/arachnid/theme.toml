@@ -1,0 +1,4 @@
+name = "Arachnid"
+version = "1.6.33"
+description = "Rounded-square toggles, compact top-aligned descriptions in setting cards with vertically centered switches, consistent spacing for settings and popovers, Stoat-colored Material You swatches, a pinned settings header with independent scroll panes, sliding page transitions, and a centered desktop settings window with an animated blurred backdrop."
+main = "theme.css"
