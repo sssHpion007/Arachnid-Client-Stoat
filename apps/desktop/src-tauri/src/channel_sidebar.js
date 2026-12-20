@@ -1494,14 +1494,21 @@
     window.addEventListener("scroll", positionHomeToolbar, true);
     documentObserver = new MutationObserver((records) => {
       let navigationChanged = false;
+      let pageChanged = false;
       let indicatorsChanged = false;
       for (const record of records) {
         const target = record.target instanceof Element ? record.target : null;
         // main_bar has its own observer. Only changes to the page's outer
         // structure require the expensive full navigation reconciliation.
-        if (target === document.body || target === document.documentElement ||
-            target?.classList.contains("app_body") || target?.parentElement?.classList.contains("app_body")) {
-          navigationChanged = true;
+        if (target?.classList.contains("app_body") || target?.parentElement?.classList.contains("app_body")) {
+          // The page may be painted before the URL changes (notably Home).
+          // Its shell and native arrow must be ready in this same microtask.
+          pageChanged = true;
+        } else if (target === document.body || target === document.documentElement) {
+          navigationChanged ||= [...record.addedNodes, ...record.removedNodes].some((node) =>
+            node instanceof Element &&
+            (node.matches(".main_bar, .app_body") || node.querySelector(".main_bar, .app_body")),
+          );
         }
         if (context?.main?.contains(target)) {
           for (const node of [...record.addedNodes, ...record.removedNodes]) {
@@ -1529,7 +1536,8 @@
           else if (parent?.parentElement?.classList.contains("app_body")) inspectSearchInputs(parent);
         }
       }
-      if (navigationChanged) queueNavigation();
+      if (pageChanged) syncNavigation();
+      else if (navigationChanged) queueNavigation();
       else if (indicatorsChanged) {
         syncNewMessagesWidth(context?.main);
         syncJumpToBottomWidth(context?.main);
