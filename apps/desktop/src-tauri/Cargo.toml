@@ -12,6 +12,8 @@ default-run = "arachnid-client"
 [features]
 # Одиночный файл из релиза: данные всегда рядом с ним (portable-режим, src/lib.rs)
 portable = []
+# Only for an explicitly requested diagnostic build; never enabled in releases.
+diagnostics = ["tauri/devtools"]
 
 [lib]
 name = "arachnid_client_lib"

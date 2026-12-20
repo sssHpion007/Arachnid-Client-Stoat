@@ -541,6 +541,10 @@ pub fn create_main_window(
     }
 
     let window = builder.build()?;
+    // DevTools can inspect account data. Only the separate, opt-in diagnostic
+    // build enables it; ordinary portable and release builds remain unchanged.
+    #[cfg(feature = "diagnostics")]
+    window.open_devtools();
     icon::apply_window(&window);
     media::allow_for_client(&window, instance);
     emoji_packs::serve(&window, Arc::clone(&app.state::<Arc<EmojiPacks>>()));
