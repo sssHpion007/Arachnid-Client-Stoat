@@ -8320,6 +8320,7 @@ ${sidebarGroup("", [
         stillPlaying: !firstTrack.audio.paused,
         aboveButton: Boolean(friendsBarBox && friendsBarBox.bottom <= friendButtonBox.top),
         buttonUnobstructed: friendHit === friendsPlayback.addFriend,
+        hitDetails: { element: friendHit?.outerHTML?.slice(0, 300) ?? null, x: friendButtonBox.left, y: friendButtonBox.top, width: friendButtonBox.width, height: friendButtonBox.height, viewport: [innerWidth, innerHeight] },
         clicked: addFriendClicks === 1,
         matchingSurface: friendsPlaybackBar && getComputedStyle(friendsPlaybackBar).backgroundColor === getComputedStyle(friendsPlayback.content).backgroundColor,
       };
