@@ -8268,6 +8268,67 @@ ${sidebarGroup("", [
         { measured: true },
       );
 
+      // Home has no main at all, while Friends has a main that is not chat.
+      // The playing element survives both transitions and the action row must
+      // occupy space rather than cover the Friends navigation rail.
+      const pageRouteBefore = `${location.pathname}${location.search}${location.hash}`;
+      const makePlaybackPage = (friends) => {
+        const page = document.createElement("div");
+        page.style.cssText = "display:flex;flex-direction:column;width:100%;height:400px;min-height:0";
+        const header = document.createElement("div");
+        header.style.cssText = "height:40px;flex:0 0 40px";
+        const content = document.createElement(friends ? "main" : "div");
+        content.style.cssText = "flex:1;min-height:0;background:rgb(250,250,250)";
+        const addFriend = document.createElement("button");
+        addFriend.textContent = "Add friend";
+        addFriend.style.cssText = "width:100px;height:40px";
+        content.append(addFriend);
+        page.append(header, content);
+        return { page, header, content, addFriend };
+      };
+      const homePlayback = makePlaybackPage(false);
+      const friendsPlayback = makePlaybackPage(true);
+      let addFriendClicks = 0;
+      friendsPlayback.addFriend.addEventListener("click", () => addFriendClicks++);
+      await firstTrack.audio.play();
+      await waitFor(() => nowBar(), 3000, 50);
+      history.replaceState(null, "", "/app");
+      barPage.replaceWith(homePlayback.page);
+      const homePlaybackBar = await waitFor(() => document.querySelector("body > .ap-now-page-anchor > .ap-now"), 3000, 50);
+      await frame();
+      const homeBarBox = homePlaybackBar?.getBoundingClientRect();
+      const homeContentBox = homePlayback.content.getBoundingClientRect();
+      const homePlaybackMetrics = {
+        shown: Boolean(homePlaybackBar),
+        stillPlaying: !firstTrack.audio.paused,
+        aboveContent: Boolean(homeBarBox && homeBarBox.bottom <= homeContentBox.top),
+        fillsPage: Boolean(homeBarBox && Math.abs(homeBarBox.width - homePlayback.page.getBoundingClientRect().width) < 1),
+        matchingSurface: homePlaybackBar && getComputedStyle(homePlaybackBar).backgroundColor === getComputedStyle(homePlayback.content).backgroundColor,
+      };
+      history.replaceState(null, "", "/friends");
+      homePlayback.page.replaceWith(friendsPlayback.page);
+      const friendsPlaybackBar = await waitFor(() => friendsPlayback.page.hasAttribute("data-ap-playback-page") && document.querySelector("body > .ap-now-page-anchor > .ap-now"), 3000, 50);
+      await frame();
+      const friendsBarBox = friendsPlaybackBar?.getBoundingClientRect();
+      const friendButtonBox = friendsPlayback.addFriend.getBoundingClientRect();
+      const friendHit = document.elementFromPoint(friendButtonBox.left + friendButtonBox.width / 2, friendButtonBox.top + friendButtonBox.height / 2);
+      friendsPlayback.addFriend.click();
+      const friendsPlaybackMetrics = {
+        shown: Boolean(friendsPlaybackBar),
+        stillPlaying: !firstTrack.audio.paused,
+        aboveButton: Boolean(friendsBarBox && friendsBarBox.bottom <= friendButtonBox.top),
+        buttonUnobstructed: friendHit === friendsPlayback.addFriend,
+        clicked: addFriendClicks === 1,
+        matchingSurface: friendsPlaybackBar && getComputedStyle(friendsPlaybackBar).backgroundColor === getComputedStyle(friendsPlayback.content).backgroundColor,
+      };
+      friendsPlaybackBar?.querySelector(":scope > .ap-edge")?.click();
+      const pagePlaybackClosed = Boolean(await waitFor(() => !document.querySelector(".ap-now") && !friendsPlayback.page.hasAttribute("data-ap-playback-page") && firstTrack.audio.paused, 3000, 50));
+      history.replaceState(null, "", pageRouteBefore);
+      friendsPlayback.page.replaceWith(barPage);
+      await check("панель воспроизведения: отдельная строка на главной и во друзьях не перекрывает действия и совпадает с цветом контейнера",
+        Object.values(homePlaybackMetrics).every(Boolean) && Object.values(friendsPlaybackMetrics).every(Boolean) && pagePlaybackClosed,
+        { home: homePlaybackMetrics, friends: friendsPlaybackMetrics, closed: pagePlaybackClosed }, { measured: true });
+
       newMessagesPill.click();
       const newMessagesDismissed = Boolean(
         await waitFor(() => !newMessagesPill.isConnected && newMessagesDismissals === 1, 1000, 50),

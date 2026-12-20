@@ -1021,6 +1021,10 @@ mdui-button::part(button) { border-radius: 14px !important; }
   border-radius: 12px !important;
 }
 
+/* Playback shares the surrounding content card's surface in this theme,
+   including the separately positioned Home/Friends row. */
+.ap-now { background: var(--ap-page-surface, var(--md-sys-color-surface-container-lowest)) !important; }
+
 /* Continue the channel frame below its title row. The chat's own padding
    (var(--gap-md)) and 1px side border are compensated so both banners meet
    the header's outer edges; their stacked tops have no gap or rounded corners. */
