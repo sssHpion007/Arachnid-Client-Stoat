@@ -88,7 +88,7 @@
     let placeBarMainLookups = 0;
     const originalQuerySelector = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector, ...args) {
-      if (this === document && selector === ".app_body main") placeBarMainLookups++;
+      if (this === document && selector === ".app_body > div > div + div > main") placeBarMainLookups++;
       return originalQuerySelector.call(this, selector, ...args);
     };
 
@@ -5187,6 +5187,51 @@ ${sidebarGroup("", [
         );
         upstreamHeaderStyleProbe.remove();
 
+        // Solid may mount the new channel before committing the URL. A route
+        // commit must update the marker immediately, without waiting for an
+        // unrelated DOM mutation or a popstate event.
+        const nextChannelProbe = document.createElement("a");
+        nextChannelProbe.href = `/server/${nextServerIdProbe}/channel/e2e-next-channel`;
+        nextChannelProbe.style.setProperty("--md-sys-color-on-primary-container", "rgb(210, 240, 230)");
+        serverChannelListProbe.append(nextChannelProbe);
+        await frame();
+        history.pushState(null, "", `/server/${nextServerIdProbe}/channel/e2e-next-channel`);
+        const routeCommitMetrics = {
+          selectedImmediately: nextChannelProbe.hasAttribute("data-arachnid-active-channel"),
+          oldDeselected: !serverChannelLinkProbe.hasAttribute("data-arachnid-active-channel"),
+          selectedColor: getComputedStyle(nextChannelProbe).backgroundColor,
+        };
+        await check("тема: канал нового сервера выделяется сразу при записи маршрута без poststate и сторонних изменений",
+          routeCommitMetrics.selectedImmediately && routeCommitMetrics.oldDeselected &&
+          routeCommitMetrics.selectedColor === "rgb(210, 240, 230)",
+          routeCommitMetrics, { measured: true });
+        history.replaceState(null, "", `/server/${serverIdProbe}/channel/e2e-channel`);
+        nextChannelProbe.remove();
+        await frame();
+
+        // Message-like mutations outside navigation should not repeatedly read
+        // sidebar geometry and force a layout for every mutation delivery.
+        const unrelatedMutationRoot = document.createElement("div");
+        document.body.append(unrelatedMutationRoot);
+        await frame();
+        await frame();
+        let sidebarReads = 0;
+        const nativeSidebarRect = serverMainBarProbe.getBoundingClientRect;
+        serverMainBarProbe.getBoundingClientRect = function (...args) {
+          sidebarReads++;
+          return nativeSidebarRect.apply(this, args);
+        };
+        for (let i = 0; i < 30; i++) {
+          unrelatedMutationRoot.append(document.createElement("span"));
+          await Promise.resolve();
+        }
+        await frame();
+        await frame();
+        delete serverMainBarProbe.getBoundingClientRect;
+        unrelatedMutationRoot.remove();
+        await check("тема: посторонние изменения страницы не запускают повторные измерения навигации",
+          sidebarReads <= 1, { sidebarReads, mutations: 30 }, { measured: true });
+
         const stopProbeServerNavigation = (event) => {
           const target = event.target instanceof Element ? event.target : event.target?.parentElement;
           if (!target?.closest('[data-arachnid-server-list] a[href*="/server/"]')) return;
@@ -7862,8 +7907,17 @@ ${sidebarGroup("", [
         limited.status === 200 && limited.body?.request === 2 && limited.ms >= 650 && limited.ms < 5000,
         limited,
       );
+      // Disable while a request is stuck: the original caller must receive a
+      // normal response immediately, without waiting for the retry timer.
+      const cancelledChannel = `E2ESTALLDISABLED${runId}`;
+      const cancelledRequest = fetchHistory(cancelledChannel);
+      await waitFor(async () => (await historyCount(cancelledChannel)) === 1, 3000, 25);
       qolInput("history")?.click();
       await waitFor(async () => (await pluginInfo("builtin:qol"))?.values.history === "0", 3000, 50);
+      const disabledInFlight = await cancelledRequest;
+      await check("история: выключение освобождает уже ожидающий запрос без пятисекундного повтора",
+        disabledInFlight.status === 200 && disabledInFlight.body?.request === 2 && disabledInFlight.ms < 4000,
+        disabledInFlight, { measured: true });
       await sleep(500); // значение доходит до страницы вызовом из клиента
       const unguarded = await fetchHistory(`E2ELIMITOFF${runId}`);
       await check(

@@ -65,6 +65,8 @@
   let navigationResizeObserver = null;
   let navigationRoot = null;
   let navigationPanel = null;
+  let navigationFrame = 0;
+  let restoreRouteEvents = null;
   let homeToolbar = null;
   let homeTabs = null;
   let homeBody = null;
@@ -1181,6 +1183,16 @@
     }
   }
 
+  // Reconcile bursts of sidebar mutations once per frame. Direct clicks still
+  // update the selected item synchronously in onClick.
+  function queueNavigation() {
+    if (!enabled || navigationFrame) return;
+    navigationFrame = requestAnimationFrame(() => {
+      navigationFrame = 0;
+      syncNavigation();
+    });
+  }
+
   function syncNavigation() {
     if (!enabled) return;
     const mainBar = document.querySelector(".main_bar");
@@ -1196,7 +1208,7 @@
       if (mainBar) {
         navigationObserver = new MutationObserver(() => {
           titlebarDirty = true;
-          syncNavigation();
+          queueNavigation();
         });
         navigationObserver.observe(mainBar, {
           childList: true,
@@ -1446,16 +1458,59 @@
     }
   }
 
+  // pushState/replaceState do not emit popstate. Solid can render the next
+  // sidebar before committing its URL, so listen to the actual route commit
+  // instead of waiting for an unrelated DOM mutation. The wrapper is installed
+  // only while the theme is active and leaves return values/errors untouched.
+  function watchRouteChanges() {
+    const originals = new Map();
+    const wrappers = new Map();
+    for (const name of ["pushState", "replaceState"]) {
+      const original = history[name];
+      const wrapped = function (...args) {
+        const before = location.href;
+        const result = Reflect.apply(original, this, args);
+        if (enabled && location.href !== before) syncNavigation();
+        return result;
+      };
+      originals.set(name, original);
+      wrappers.set(name, wrapped);
+      history[name] = wrapped;
+    }
+    return () => {
+      for (const [name, wrapped] of wrappers) {
+        if (history[name] === wrapped) history[name] = originals.get(name);
+      }
+    };
+  }
+
   function activate() {
     if (enabled) return;
     enabled = true;
+    restoreRouteEvents = watchRouteChanges();
     document.addEventListener("click", onClick, true);
     window.addEventListener("resize", syncNavigationAfterWindowChange);
     window.addEventListener("popstate", syncNavigationAfterWindowChange);
     window.addEventListener("scroll", positionHomeToolbar, true);
     documentObserver = new MutationObserver((records) => {
-      syncNavigation();
+      let navigationChanged = false;
+      let indicatorsChanged = false;
       for (const record of records) {
+        const target = record.target instanceof Element ? record.target : null;
+        // main_bar has its own observer. Only changes to the page's outer
+        // structure require the expensive full navigation reconciliation.
+        if (target === document.body || target === document.documentElement ||
+            target?.classList.contains("app_body") || target?.parentElement?.classList.contains("app_body")) {
+          navigationChanged = true;
+        }
+        if (context?.main?.contains(target)) {
+          for (const node of [...record.addedNodes, ...record.removedNodes]) {
+            if (node instanceof Element && (node.matches("md-ripple, .cm-editor") || node.querySelector("md-ripple, .cm-editor"))) {
+              indicatorsChanged = true;
+              break;
+            }
+          }
+        }
         for (const node of record.addedNodes) {
           if (node.nodeType !== Node.ELEMENT_NODE) continue;
           if (node.matches(SEARCH)) {
@@ -1474,6 +1529,11 @@
           else if (parent?.parentElement?.classList.contains("app_body")) inspectSearchInputs(parent);
         }
       }
+      if (navigationChanged) queueNavigation();
+      else if (indicatorsChanged) {
+        syncNewMessagesWidth(context?.main);
+        syncJumpToBottomWidth(context?.main);
+      }
     });
     documentObserver.observe(document.documentElement, { childList: true, subtree: true });
     inspectSearchInputs(document.documentElement);
@@ -1485,6 +1545,10 @@
     finishHomeBootstrap();
     homeBootstrapAttempted = new WeakSet();
     enabled = false;
+    restoreRouteEvents?.();
+    restoreRouteEvents = null;
+    cancelAnimationFrame(navigationFrame);
+    navigationFrame = 0;
     document.removeEventListener("click", onClick, true);
     window.removeEventListener("resize", syncNavigationAfterWindowChange);
     window.removeEventListener("popstate", syncNavigationAfterWindowChange);

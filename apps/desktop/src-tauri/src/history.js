@@ -101,6 +101,8 @@
   const blockedUntil = new Map();
   /** Запросы истории, которые ждут ответа: { channel, opened, since, retryAt } */
   const pending = new Set();
+  /** Все запросы функции, включая ожидающие остановки прокрутки. */
+  const jobs = new Set();
   /** Каналы, чья подгрузка пришла и ждёт остановки ленты: канал → сколько */
   const holding = new Map();
 
@@ -147,7 +149,7 @@
    * Итог — первый ответ с телом ({ result }) или ошибка, когда ждать больше
    * некого ({ error }); остальные попытки отменяются.
    */
-  function race(input, init) {
+  function race(job, input, init) {
     return new Promise((resolve) => {
       const running = new Set();
       let done = false;
@@ -156,9 +158,13 @@
         if (done) return;
         done = true;
         clearTimeout(timer);
+        job.cancel.signal.removeEventListener("abort", onDisabled);
         for (const controller of running) controller.abort();
         resolve(outcome);
       };
+      const onDisabled = () => finish({ disabled: true });
+      if (job.cancel.signal.aborted) return onDisabled();
+      job.cancel.signal.addEventListener("abort", onDisabled, { once: true });
       const launch = () => {
         if (running.size >= MAX_PARALLEL) {
           const oldest = running.values().next().value;
@@ -199,7 +205,17 @@
   async function pause(job, ms) {
     job.retryAt = Date.now() + ms;
     notice.update();
-    await sleep(ms);
+    await new Promise((resolve) => {
+      const signal = job.cancel.signal;
+      if (signal.aborted) return resolve();
+      const finish = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      signal.addEventListener("abort", finish, { once: true });
+    });
     job.retryAt = 0;
   }
 
@@ -209,14 +225,18 @@
   async function settle(job, input, init) {
     let limited = false;
     for (;;) {
+      if (job.cancel.signal.aborted) return Reflect.apply(pageFetch, window, [input, init]);
       const wait = (blockedUntil.get(job.channel) ?? 0) - Date.now();
       if (wait > 0) await pause(job, wait);
+      if (job.cancel.signal.aborted) return Reflect.apply(pageFetch, window, [input, init]);
       if (limited && abandoned(job)) throw new DOMException("канал закрыт", "AbortError");
 
-      const { result, error } = await race(input, init);
+      const { result, error, disabled } = await race(job, input, init);
+      if (disabled) return Reflect.apply(pageFetch, window, [input, init]);
       if (!result) {
         console.warn("[Arachnid] история чата: запрос не завершился, повтор", error);
         await pause(job, RETRY_MS);
+        if (job.cancel.signal.aborted) return Reflect.apply(pageFetch, window, [input, init]);
         if (abandoned(job)) throw error;
         continue;
       }
@@ -232,6 +252,7 @@
       if (RETRY_STATUSES.has(response.status) && !abandoned(job)) {
         console.warn("[Arachnid] история чата: сервер недоступен, повтор", response.status);
         await pause(job, RETRY_MS);
+        if (job.cancel.signal.aborted) return Reflect.apply(pageFetch, window, [input, init]);
         if (!abandoned(job)) continue;
       }
       if (response.ok && response.headers.get("X-RateLimit-Remaining") === "0" && delay !== null) {
@@ -291,7 +312,7 @@
     const started = performance.now();
     for (;;) {
       const now = performance.now();
-      if (!active || abandoned(job) || now - started >= SCROLL_HOLD_MAX_MS) return;
+      if (!active || job.cancel.signal.aborted || abandoned(job) || now - started >= SCROLL_HOLD_MAX_MS) return;
       const quiet = now - lastScroll;
       if (!pressed && quiet >= SCROLL_SETTLE_MS) return;
       await sleep(pressed ? PRESS_POLL_MS : Math.max(PRESS_POLL_MS, SCROLL_SETTLE_MS - quiet));
@@ -324,6 +345,15 @@
    * JUMP_WATCH_MS уехало дальше высоты ленты, это прыжок: он попадает в
    * журнал клиента (scroll_report), чтобы было видно, при каких условиях.
    */
+  const jumpTimers = new Set();
+  function scheduleJumpCheck(step) {
+    const timer = setTimeout(() => {
+      jumpTimers.delete(timer);
+      step();
+    }, 100);
+    jumpTimers.add(timer);
+  }
+
   function watchJump(heldMs) {
     const scroller = chatScroller();
     const reference = scroller && middleMessage(scroller);
@@ -337,12 +367,12 @@
     };
     const step = () => {
       const now = performance.now();
-      if (now - start.at > JUMP_WATCH_MS || lastInput > start.at || !scroller.isConnected) return;
+      if (!active || now - start.at > JUMP_WATCH_MS || lastInput > start.at || !scroller.isConnected) return;
       // for-web создаёт элементы сообщений заново — искать по id
       const element = document.getElementById(reference.id);
       const shift = element ? element.getBoundingClientRect().top - offset() - start.top : 0;
       if (Math.abs(shift) <= scroller.clientHeight) {
-        requestAnimationFrame(step);
+        scheduleJumpCheck(step);
         return;
       }
       const detail = JSON.stringify({
@@ -358,32 +388,37 @@
         void window.__TAURI_INTERNALS__?.invoke("scroll_report", { detail }).catch(() => {});
       }
     };
-    requestAnimationFrame(step);
+    scheduleJumpCheck(step);
   }
 
   async function reliableFetch(channel, input, init) {
-    const job = { channel, opened: openChannel(), since: Date.now(), retryAt: 0 };
+    const job = { channel, opened: openChannel(), since: Date.now(), retryAt: 0, cancel: new AbortController() };
+    jobs.add(job);
     pending.add(job);
-    let response;
     try {
-      response = await settle(job, input, init);
+      let response;
+      try {
+        response = await settle(job, input, init);
+      } finally {
+        pending.delete(job);
+        notice.update();
+      }
+      if (job.cancel.signal.aborted || !active || !isPaging(input)) return response;
+      // ответ уже пришёл: «Подождите…» не нужна, а заглушку не показывать заново
+      holding.set(channel, (holding.get(channel) ?? 0) + 1);
+      const held = performance.now();
+      try {
+        await untilSettled(job);
+      } finally {
+        const left = holding.get(channel) - 1;
+        if (left > 0) holding.set(channel, left);
+        else holding.delete(channel);
+      }
+      if (active && !job.cancel.signal.aborted && !abandoned(job) && job.opened === channel) watchJump(Math.round(performance.now() - held));
+      return response;
     } finally {
-      pending.delete(job);
-      notice.update();
+      jobs.delete(job);
     }
-    if (!isPaging(input)) return response;
-    // ответ уже пришёл: «Подождите…» не нужна, а заглушку не показывать заново
-    holding.set(channel, (holding.get(channel) ?? 0) + 1);
-    const held = performance.now();
-    try {
-      await untilSettled(job);
-    } finally {
-      const left = holding.get(channel) - 1;
-      if (left > 0) holding.set(channel, left);
-      else holding.delete(channel);
-    }
-    if (!abandoned(job) && job.opened === channel) watchJump(Math.round(performance.now() - held));
-    return response;
   }
 
   window.fetch = function fetch(input, init) {
@@ -525,10 +560,18 @@ main:has(> .ap-now-anchor) > .arachnid-wait-anchor > .arachnid-wait {
   // сверху], список сообщений, [заглушка снизу]. Заглушки — блоки без
   // указателя (pointer-events: none) с мерцающими «сообщениями».
 
+  let cachedChat = null;
+  let cachedScroller = null;
   /** Прокручиваемая лента открытого чата или null */
   function chatScroller() {
     const chat = document.querySelector(".app_body main");
-    if (!chat) return null;
+    if (!chat) {
+      cachedChat = cachedScroller = null;
+      return null;
+    }
+    if (cachedChat === chat && cachedScroller?.isConnected && chat.contains(cachedScroller)) return cachedScroller;
+    cachedChat = chat;
+    cachedScroller = null;
     let message = null;
     for (const element of chat.querySelectorAll("[id]")) {
       if (MESSAGE_ID.test(element.id)) {
@@ -537,7 +580,10 @@ main:has(> .ap-now-anchor) > .arachnid-wait-anchor > .arachnid-wait {
       }
     }
     for (let node = message?.parentElement; node && node !== chat; node = node.parentElement) {
-      if (/^(auto|scroll)$/.test(getComputedStyle(node).overflowY)) return node;
+      if (/^(auto|scroll)$/.test(getComputedStyle(node).overflowY)) {
+        cachedScroller = node;
+        return node;
+      }
     }
     return null;
   }
@@ -614,6 +660,11 @@ main:has(> .ap-now-anchor) > .arachnid-wait-anchor > .arachnid-wait {
     if (active) watch.start();
     else {
       watch.stop();
+      for (const job of jobs) job.cancel.abort();
+      for (const timer of jumpTimers) clearTimeout(timer);
+      jumpTimers.clear();
+      blockedUntil.clear();
+      cachedChat = cachedScroller = null;
       notice.remove();
     }
   });
