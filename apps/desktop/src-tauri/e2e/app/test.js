@@ -4897,6 +4897,29 @@ ${sidebarGroup("", [
       try {
         history.replaceState(null, "", `/server/${serverIdProbe}/channel/e2e-channel`);
         document.body.prepend(serverMainBarProbe, titlebarRootProbe);
+        // Check before MutationObserver runs: the native server DOM already
+        // gets its card styling even though theme markers do not exist yet.
+        const earlyPanelStyle = getComputedStyle(serverPanelProbe);
+        const earlyHeaderStyle = getComputedStyle(serverPanelHeaderProbe);
+        const earlyListStyle = getComputedStyle(serverChannelListProbe);
+        const earlyServerCards = {
+          panelMarked: serverPanelProbe.hasAttribute("data-arachnid-server-sidebar"),
+          listMarked: serverChannelListProbe.hasAttribute("data-arachnid-channel-list"),
+          panelBackground: earlyPanelStyle.backgroundColor,
+          headerRadius: earlyHeaderStyle.borderTopLeftRadius,
+          listRadius: earlyListStyle.borderTopLeftRadius,
+          headerBorder: earlyHeaderStyle.borderTopWidth,
+          listBorder: earlyListStyle.borderTopWidth,
+        };
+        await check(
+          "сервер: карточки оформлены CSS до разметки наблюдателем",
+          !earlyServerCards.panelMarked && !earlyServerCards.listMarked &&
+            earlyServerCards.panelBackground === "rgba(0, 0, 0, 0)" &&
+            earlyServerCards.headerRadius === "18px" && earlyServerCards.listRadius === "18px" &&
+            earlyServerCards.headerBorder === "1px" && earlyServerCards.listBorder === "1px",
+          earlyServerCards,
+          { measured: true },
+        );
         const titlebarBadgeProbe = await waitFor(
           () => titlebarBaseProbe.querySelector("[data-arachnid-window-server-title]"),
           2000,
