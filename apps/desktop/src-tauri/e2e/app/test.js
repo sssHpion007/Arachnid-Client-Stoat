@@ -8290,6 +8290,10 @@ ${sidebarGroup("", [
       const friendsPlayback = makePlaybackPage(true);
       const playbackFixtureStyle = appBody.style.cssText;
       appBody.style.cssText += ";position:fixed;left:20px;top:20px;width:600px;height:400px;";
+      // The settings dialog from earlier test steps is unrelated to this page
+      // and otherwise legitimately covers it during the hit test.
+      const existingScrims = [...document.querySelectorAll(".arachnid-scrim")].map((element) => [element, element.style.visibility]);
+      for (const [element] of existingScrims) element.style.visibility = "hidden";
       let addFriendClicks = 0;
       friendsPlayback.addFriend.addEventListener("click", () => addFriendClicks++);
       await firstTrack.audio.play();
@@ -8329,6 +8333,7 @@ ${sidebarGroup("", [
       history.replaceState(null, "", pageRouteBefore);
       friendsPlayback.page.replaceWith(barPage);
       appBody.style.cssText = playbackFixtureStyle;
+      for (const [element, visibility] of existingScrims) element.style.visibility = visibility;
       await check("панель воспроизведения: отдельная строка на главной и во друзьях не перекрывает действия и совпадает с цветом контейнера",
         Object.values(homePlaybackMetrics).every(Boolean) && Object.values(friendsPlaybackMetrics).every(Boolean) && pagePlaybackClosed,
         { home: homePlaybackMetrics, friends: friendsPlaybackMetrics, closed: pagePlaybackClosed }, { measured: true });
